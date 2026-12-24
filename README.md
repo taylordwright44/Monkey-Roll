@@ -88,6 +88,7 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 | Carnival | Circus | music_for_videos |
 | Candy Land | Candy Bubbles | 51703654 (a number is all its file name gives) |
 | Sky High | Dangerous Love (Eurobeat) | ztmusic |
+| Monkey Casino | Upbeat Jazz | aurec |
 | Haunted House | Haunted Halloween | nastelbom |
 
 ## The models

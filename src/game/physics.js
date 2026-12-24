@@ -13,7 +13,7 @@ const BOUNCE = 0.42, SOFT = 1.6; // how much of a knock comes back; m/s: slower 
 const BUMPER = 13; // m/s: how fast a bumper sends the ball off
 const ICE = 0.5, ICE_ROLL = 0.03; // on ice: how much of the tipping is felt; how fast rolling dies away
 /** what a triangle is: how it's drawn, and for ice, trampolines (pad) and mushroom caps, how it feels */
-export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19, spook: 20, spookpad: 21, balloon: 22 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different. spook: haunted floor: down is into it, whichever way it faces; spookpad: a trampoline of it)
+export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19, spook: 20, spookpad: 21, balloon: 22, face: 23 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different. spook: haunted floor: down is into it, whichever way it faces; spookpad: a trampoline of it)
 export const JUMP = [ 0, 7.5, 12.5 ], BOOST = 9, BOOST_TOP = 20; // m/s: up, for a jump (1.3 m) and a super jump (3.7 m); on, for a boost; no faster than this with one
 // track to ride (KIND.ride): fast enough, the ball holds to it, up a wall or over a ceiling. m/s: from how fast, and no faster than;
 // m/s²: how hard it's held, and how hard it steers across; 1/s: how fast going sideways dies away, and going on
@@ -22,7 +22,7 @@ const HOLD = 45, GRIP = 170, STEER = 22, SETTLE = 2.2, RIDE_ROLL = 0.05, KEEP = 
 const AIR = 0.55; // where there's less gravity: how much of the tipping is felt in the air (jumps are long there: all of it would double them)
 const CELL = 2.5;
 
-export const newBall = ( x = 0, y = 0, z = 0 ) => ( { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, air: 0, on: - 1, hit: 0, bumped: 0, sprung: 0, by: - 1, ice: false, loop: false, boosted: null, warped: null, ride: 0, up: [ 0, 1, 0 ], way: [ 0, 0, 1 ], head: [ 0, 1 ], flip: 1, grip: HOLD, frame: null, road: null, thrown: 0, look: 0, spun: 0, lost: 0, open: 0, pressed: 0 } ); // (ride: s still held to a track; up, way: from it, and along it; head: the way ( x, z ) that's "forward" to whoever steers: the same over the top of a loop, where the ball comes back: flip −1; frame: null, or while down isn't down: its own x, up and z, in the world's; look: the yaw, in its frame, whoever steers looks; spun: how far its frame had turned about when it came back to the world's; lost: s in the air like that; open: a bit for each button pressed)
+export const newBall = ( x = 0, y = 0, z = 0 ) => ( { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, air: 0, on: - 1, hit: 0, bumped: 0, sprung: 0, by: - 1, ice: false, loop: false, boosted: null, warped: null, crushed: 0, ride: 0, up: [ 0, 1, 0 ], way: [ 0, 0, 1 ], head: [ 0, 1 ], flip: 1, grip: HOLD, frame: null, road: null, thrown: 0, look: 0, spun: 0, lost: 0, open: 0, pressed: 0 } ); // (ride: s still held to a track; up, way: from it, and along it; head: the way ( x, z ) that's "forward" to whoever steers: the same over the top of a loop, where the ball comes back: flip −1; frame: null, or while down isn't down: its own x, up and z, in the world's; look: the yaw, in its frame, whoever steers looks; spun: how far its frame had turned about when it came back to the world's; lost: s in the air like that; open: a bit for each button pressed)
 
 // ---- which way down is
 const dot3 = ( a, b ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ], cross3 = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
@@ -42,7 +42,7 @@ export function turnTo( b, n, v = null ) {
 
 }
 /** off the stage for good? */
-export const fallen = ( stage, b ) => { const o = stage.box; return b.y < stage.low || !! b.frame && ( b.lost > 1.5 || b.y > o.y1 + 14 || b.x < o.x0 - 14 || b.x > o.x1 + 14 || b.z < o.z0 - 14 || b.z > o.z1 + 14 ); };
+export const fallen = ( stage, b ) => { const o = stage.box; return b.y < stage.low || !! b.crushed || !! b.frame && ( b.lost > 1.5 || b.y > o.y1 + 14 || b.x < o.x0 - 14 || b.x > o.x1 + 14 || b.z < o.z0 - 14 || b.z > o.z1 + 14 ); };
 
 // ---- where a moving part is: { x, y, z, yaw, pitch, roll } at T; to and from its own space (turned: yaw, then pitch, then roll)
 export function poseOf( g, T ) {
@@ -218,6 +218,7 @@ export function blown( C, b, T, dt ) {
 
 export function stepBall( C, b, lean, T, dt = DT ) {
 
+	if ( b.crushed ) { b.y -= 5 * dt; b.ground = b.ice = b.loop = false; b.hit = b.bumped = b.sprung = b.wind = b.ride = 0; b.boosted = b.warped = null; return; } // (flat, under a card)
 	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) * ( b.ice ? ICE : C.g < G && b.air > 0.1 ? AIR : 1 ) : 0;
 	b.ride = Math.max( 0, b.ride - dt );
 	if ( b.ride ) { // (its own up and down: tipping steers across the track, wherever that is, and gravity only pulls along it)
@@ -266,6 +267,17 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 			if ( tri < 0 ) break;
 			if ( o ) { const m = o.m, x = nx, y = ny, z = nz; nx = m[ 0 ] * x + m[ 1 ] * y + m[ 2 ] * z; ny = m[ 3 ] * x + m[ 4 ] * y + m[ 5 ] * z; nz = m[ 6 ] * x + m[ 7 ] * y + m[ 8 ] * z; }
 			let out = R - best;
+			if ( g.crush && ny < - 0.05 && b.ground ) { // (a card coming down: flat under it; or, half in its hole already, let the rest of the way in)
+
+				if ( ny < - 0.9 ) { b.crushed = 1; return; }
+				const l = Math.hypot( nx, nz ); out = Math.min( 0.12, out / l ); nx /= l; ny = 0; nz /= l;
+
+			}
+			if ( g.shoves && ny < - 0.05 ) { // (dice, coins: rolling over it, they shove it out from under them, not down through the floor)
+
+				const x = b.x - o.x, z = b.z - o.z, l = Math.hypot( x, z ) || 1; out = Math.min( 0.12, out / Math.max( 0.3, ( nx * x + nz * z ) / l ) ); nx = x / l; ny = 0; nz = z / l;
+
+			}
 			const kd = c.K[ tri * 3 ];
 			if ( b.ride && kd === KIND.rail ) { // (a rail beside a track it's held to: straight back in, not up and over)
 

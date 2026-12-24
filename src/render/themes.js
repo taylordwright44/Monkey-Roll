@@ -59,6 +59,11 @@ export const THEMES = {
 		ground: 0xffffff, rock: 0xffffff, cap: 0xffffff, capAt: 90, grass: 0xffffff, blades: 0, land: 'sky', trees: [], leaves: [ 0xffffff ], pines: [ 0xffffff ],
 		tiles: { tileA: 0x38a4f0, tileB: 0xf2fbff, moveA: 0xff9d2e, moveB: 0xffe9bd, side: 0x3f6fc4, sideB: 0x5a8ade, rail: 0xffc93d, wall: 0xf4583e, bumper: 0xffffff, stem: 0xfff6e6, pad: 0xff5a4a, padB: 0xffe9d0, boost: 0xf2392f, boostB: 0xffe14a }
 	},
+	casino: { // (a city of neon by night, no land: its towers stand about the stage)
+		sun: [ 0.4, 0.68, - 0.3 ], sunCol: 0xffe2c4, strength: 2.7, zenith: 0x0d0628, horizon: 0x5a1a78, golden: 0, cover: - 1, haze: 700, stars: 0.6, fill: [ 0xc7a4ff, 0x9a4f9c, 1.75 ],
+		ground: 0x000000, rock: 0x4a4260, cap: 0x000000, capAt: 90, grass: 0x000000, blades: 0, land: 'casino', trees: [], leaves: [ 0xffffff ], pines: [ 0xffffff ],
+		tiles: { tileA: 0x0f8a50, tileB: 0x1fb46c, moveA: 0xc21f3a, moveB: 0xffd36a, side: 0x5a1846, sideB: 0x7a2560, rail: 0xffc73a, wall: 0x7d2fd6, bumper: 0xff2f92, stem: 0xfff8ea, pad: 0x2f6fff, padB: 0xffe14a, boost: 0xe8246c, boostB: 0xffe14a }
+	},
 	haunted: { // (a graveyard by moonlight, old houses with their lights on)
 		sun: [ - 0.42, 0.55, 0.62 ], sunCol: 0xc9d4ff, strength: 2.5, zenith: 0x140c33, horizon: 0x5c4590, golden: 0, cover: - 1, haze: 260, mottle: 0.6, stars: 0.8, fill: [ 0xa698f0, 0x8c7cc0, 1.9 ], apart: true,
 		ground: 0x3c4a4a, rock: 0x4a4260, cap: 0x5a5270, capAt: 60, grass: 0x4d6a58, blades: 0.8, land: 'hills', seed: 13,

@@ -25,7 +25,7 @@
 //   S.asteroid( x, y, z, r, move )   a rock afloat   S.satellite( x, y, z, { reach, speed, arms, upright, phase } )   its wings sweep the floor, or (upright) go round like a fan's, across the way
 //   S.ferris( x, y, z, { r, speed, n, yaw, phase } )   a big wheel, its middle there, to go through (+z, as it's yawed) between n spokes; all of it solid
 //   S.moving( x, y, z, move, yaw )   → the same builder, for a part of its own that moves: move( T ) → { x, y, z, yaw, pitch, roll }
-//        (its .group.gone = ( T ) => true: not solid then, only drawn)
+//        (its .group.gone = ( T ) => true: not solid then, only drawn; its .group.look = ( T ) => …: drawn so instead, like move, and only drawn: a shake before it goes)
 //   S.slab( x, y, z, w, d, faces, { pad: v, … } )   a haunted floor (KIND.spook), the middle of its top there; faces 'up' 'down' 'left' (−x) 'right' or an angle rolled (+: its top toward −x);
 //        down is into it for whoever's on it. pad: a trampoline of it instead (w: across; v m/s; to: [ x, y, z ], a point of the floor across from it: it throws there). A path or a box can be haunted too: kind: KIND.spook; a path's bank may go right round (one width all along: straight on follows its edges)
 //   S.button( x, y, z, id, up )   rolled over: opens S.part( x, y, z, { lock: id } ) and makes S.part( x, y, z, { need: id } ) be there, for whoever did, till they fall (ids 1 … 9)
@@ -37,6 +37,11 @@
 //   S.tornado( x, y, z, { r, h, out, hand, v, lift, show } )   its foot there, r wide at its top: takes whoever comes near round it (hand 1: on its −x side going +z) and up h m, and lets go toward `out` (a yaw); show: only to look at
 //   S.balloon( x, y, z, { r, v, move } )   a hot-air balloon, its top there: throws the ball up like a trampoline
 //   S.propeller( x, y, z, { reach, speed, arms, upright, phase, yaw } )   lying flat, its blades sweep the floor there; upright: goes round across the way, its hub at y
+//   S.card( x, y, z, { w, d, yaw, pitch, face, turn, holes } )   a playing card to roll on (turn: lying sideways; on a part with .group.crush = true: whoever it comes down on is out, unless they're in a hole of it)   S.chip( x, y, z, r, h )   a stack of chips, h high
+//   S.die( size )   on a part of its own, about its middle   S.coin( r, t )   a chip on its edge, t thick, facing ±z (both: tumble(), rolls() in levels.js)   S.orb( r, kind )   a sphere there
+//   S.wheel( r0, r1, n, ( k ) => FACE.red … or null )   a ring of n pockets, y 0, about its middle (null: no floor there)
+//   S.flipper( x, y, z, side, { L, dir, flip } )   a pinball flipper: hinged at x (side 1: the +x one), dir ±1: which way the table falls (z); flip( T ) 0 … 1
+//   S.reel( x, y, z, w, h, face, open )   one of a slot machine's: a slab across the way that's sunk in the floor while open( T ) is 1
 //   S.ghost( ( T ) => [ x, y, z ] )   floats about; to be rolled through
 //   S.banana( x, y, z )   S.bananas( [ x, y, z ], [ x, y, z ], n )   S.bunch( x, y, z )   (worth 10)
 
@@ -44,6 +49,10 @@ import { KIND, G, poseOf, toWorld } from './physics.js';
 import { cutOut } from './cut.js';
 import { createTrack } from './track.js';
 export { KIND };
+/** the casino's pictures: cells of a sheet 4 across, 5 down (render/faces.js draws it) */
+export const FACE = { ace: 0, king: 1, queen: 2, jack: 3, back: 4, seven: 5, cherry: 6, bell: 7, one: 8, two: 9, three: 10, four: 11, five: 12, six: 13, red: 14, black: 15, green: 16, gold: 17, ivory: 18, chip: 19 };
+export const cellAt = ( c, u, v ) => [ ( c % 4 + 0.02 + 0.96 * u ) / 4, 1 - ( Math.floor( c / 4 ) + 0.98 - 0.96 * v ) / 5 ];
+const CORNERS = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ];
 const RAIL = { h: 0.42, w: 0.24 }, THICK = 0.5;
 
 const cross = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
@@ -151,7 +160,7 @@ const beam = ( G, a, b, w, kind ) => {
 export function buildStage( level ) {
 
 	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [], fans = [], storms = [];
-	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, fans, storms, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, posts: [] };
+	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, fans, storms, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, sun: level.sun ?? null, posts: [] };
 
 	const builder = ( g ) => {
 
@@ -491,6 +500,96 @@ export function buildStage( level ) {
 				for ( let j = 0; j < M; j ++ ) for ( let k = 0; k < n; k ++ ) { const q = [ [ j, k ], [ j + 1, k ], [ j + 1, k + 1 ], [ j, k + 1 ] ], P = q.map( ( a ) => p( ...a ) ), N = q.map( ( a ) => nr( ...a ) ), U = q.map( ( a ) => [ a[ 1 ] / n, a[ 0 ] / M ] ); b.tri( P[ 0 ], P[ 1 ], P[ 2 ], KIND.balloon, U.slice( 0, 3 ), N.slice( 0, 3 ) ); if ( j ) b.tri( P[ 0 ], P[ 2 ], P[ 3 ], KIND.balloon, [ U[ 0 ], U[ 2 ], U[ 3 ] ], [ N[ 0 ], N[ 2 ], N[ 3 ] ] ); }
 				const low = prof( M )[ 1 ], w = r * 0.2, B = builder( b ); B.box( 0, low - r * 0.45, 0, w * 2, w * 2, { h: r * 0.32, kind: KIND.stem, side: KIND.side } );
 				for ( const s of [ - 1, 1 ] ) for ( const q of [ - 1, 1 ] ) beam( b, [ s * w * 0.9, low - r * 0.5, q * w * 0.9 ], [ s * r * 0.42, low + 0.1, q * r * 0.42 ], 0.09, KIND.rail );
+				return S;
+
+			},
+			// (a picture on a quad: its corners as they're looked at, bottom left, bottom right, top right, top left)
+			pic( q, c ) { g.quad( ...q, KIND.face, CORNERS.map( ( [ u, v ] ) => cellAt( c, u, v ) ) ); return S; },
+			card( x, y, z, { w = 5, d = 7, yaw = 0, pitch = 0, h = 0.16, face = FACE.ace, turn = false, holes = null } = {} ) {
+
+				const from = g.kind.length; S.box( x, y, z, w, d, { h, yaw, pitch, side: KIND.stem } );
+				const lay = ( at, uv, c ) => uv.forEach( ( [ u, v ], i ) => { g.kind[ from + at + i ] = KIND.face; [ g.uv[ ( from + at + i ) * 2 ], g.uv[ ( from + at + i ) * 2 + 1 ] ] = turn ? cellAt( c, v, 1 - u ) : cellAt( c, u, v ); } );
+				// (upright to whoever comes up from −z, where +x is on the left)
+				lay( 0, [ [ 1, 0 ], [ 1, 1 ], [ 0, 1 ], [ 1, 0 ], [ 0, 1 ], [ 0, 0 ] ], face ); lay( 6, [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 0 ], [ 1, 1 ], [ 0, 1 ] ], FACE.back );
+				cut( from, holes );
+				return S;
+
+			},
+			chip( x, y, z, r = 2.6, h = 2, c = FACE.red ) {
+
+				const n = 32, p = ( k, yy ) => [ x + Math.sin( k / n * Math.PI * 2 ) * r, yy, z + Math.cos( k / n * Math.PI * 2 ) * r ], uv = ( k ) => cellAt( FACE.chip, 0.5 - Math.sin( k / n * Math.PI * 2 ) / 2, 0.5 + Math.cos( k / n * Math.PI * 2 ) / 2 ), flat = ( a ) => Array( 4 ).fill( cellAt( a, 0.5, 0.5 ) ), m = Math.max( 1, Math.round( h / 0.45 ) );
+				g.pieces.push( g.kind.length );
+				for ( let k = 0; k < n; k ++ ) {
+
+					g.tri( [ x, y, z ], p( k, y ), p( k + 1, y ), KIND.face, [ cellAt( FACE.chip, 0.5, 0.5 ), uv( k ), uv( k + 1 ) ] ); g.tri( [ x, y - h, z ], p( k + 1, y - h ), p( k, y - h ), KIND.side );
+					for ( let j = 0; j < m; j ++ ) g.quad( p( k, y - h * ( j + 1 ) / m ), p( k + 1, y - h * ( j + 1 ) / m ), p( k + 1, y - h * j / m ), p( k, y - h * j / m ), KIND.face, flat( ( k + j * 2 ) % 8 < 2 ? FACE.ivory : j % 2 ? FACE.black : c ) );
+
+				}
+				return S;
+
+			},
+			die( s ) {
+
+				const a = s / 2, P = ( f ) => [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ u, v ] ) => f( u * a, v * a ) );
+				g.pieces.push( g.kind.length );
+				for ( const [ f, c ] of [ [ ( u, v ) => [ - u, a, v ], FACE.one ], [ ( u, v ) => [ - u, - a, - v ], FACE.six ], [ ( u, v ) => [ - u, v, - a ], FACE.two ], [ ( u, v ) => [ u, v, a ], FACE.five ], [ ( u, v ) => [ a, v, - u ], FACE.three ], [ ( u, v ) => [ - a, v, u ], FACE.four ] ] ) S.pic( P( f ), c );
+				g.shoves = true;
+				return S;
+
+			},
+			coin( r, t ) {
+
+				const n = 32, p = ( k, z ) => [ Math.cos( k / n * Math.PI * 2 ) * r, Math.sin( k / n * Math.PI * 2 ) * r, z ], uv = ( k, s ) => cellAt( FACE.chip, 0.5 + s * Math.cos( k / n * Math.PI * 2 ) / 2, 0.5 + Math.sin( k / n * Math.PI * 2 ) / 2 ), o = cellAt( FACE.chip, 0.5, 0.5 );
+				g.pieces.push( g.kind.length );
+				for ( let k = 0; k < n; k ++ ) { g.tri( [ 0, 0, t / 2 ], p( k, t / 2 ), p( k + 1, t / 2 ), KIND.face, [ o, uv( k, 1 ), uv( k + 1, 1 ) ] ); g.tri( [ 0, 0, - t / 2 ], p( k + 1, - t / 2 ), p( k, - t / 2 ), KIND.face, [ o, uv( k + 1, - 1 ), uv( k, - 1 ) ] ); g.quad( p( k, t / 2 ), p( k, - t / 2 ), p( k + 1, - t / 2 ), p( k + 1, t / 2 ), KIND.face, Array( 4 ).fill( cellAt( k % 8 < 2 ? FACE.ivory : FACE.gold, 0.5, 0.5 ) ) ); }
+				g.shoves = true;
+				return S;
+
+			},
+			orb( r, kind = KIND.stem ) {
+
+				const n = 20, m = 12, p = ( j, k ) => { const a = j / m * Math.PI, t = k / n * Math.PI * 2; return [ Math.sin( a ) * Math.sin( t ) * r, Math.cos( a ) * r, Math.sin( a ) * Math.cos( t ) * r ]; };
+				g.pieces.push( g.kind.length );
+				for ( let j = 0; j < m; j ++ ) for ( let k = 0; k < n; k ++ ) { const q = [ p( j, k ), p( j + 1, k ), p( j + 1, k + 1 ), p( j, k + 1 ) ], N = q.map( unit ); if ( j < m - 1 ) g.tri( q[ 0 ], q[ 1 ], q[ 2 ], kind, null, N.slice( 0, 3 ) ); if ( j ) g.tri( q[ 0 ], q[ 2 ], q[ 3 ], kind, null, [ N[ 0 ], N[ 2 ], N[ 3 ] ] ); }
+				g.shoves = true;
+				return S;
+
+			},
+			wheel( r0, r1, n, cell, { h = THICK } = {} ) {
+
+				const sub = Math.max( 2, Math.ceil( r1 * 5 / n ) ), M = n * sub, p = ( k, q, y ) => [ Math.sin( k / M * Math.PI * 2 ) * q, y, Math.cos( k / M * Math.PI * 2 ) * q ], c = ( k ) => cell( ( ( k % n ) + n ) % n );
+				g.pieces.push( g.kind.length );
+				for ( let i = 0; i < n; i ++ ) {
+
+					const f = c( i ); if ( f === null ) continue;
+					for ( let j = 0; j < sub; j ++ ) {
+
+						const k = i * sub + j, u = j / sub, v = ( j + 1 ) / sub;
+						if ( r0 ) { g.quad( p( k, r0, 0 ), p( k, r1, 0 ), p( k + 1, r1, 0 ), p( k + 1, r0, 0 ), KIND.face, [ cellAt( f, u, 0 ), cellAt( f, u, 1 ), cellAt( f, v, 1 ), cellAt( f, v, 0 ) ] ); g.quad( p( k + 1, r0, - h ), p( k + 1, r1, - h ), p( k, r1, - h ), p( k, r0, - h ), KIND.side ); g.quad( p( k, r0, 0 ), p( k + 1, r0, 0 ), p( k + 1, r0, - h ), p( k, r0, - h ), KIND.rail ); }
+						else { g.tri( [ 0, 0, 0 ], p( k, r1, 0 ), p( k + 1, r1, 0 ), KIND.face, [ cellAt( f, 0.5, 0 ), cellAt( f, u, 1 ), cellAt( f, v, 1 ) ] ); g.tri( [ 0, - h, 0 ], p( k + 1, r1, - h ), p( k, r1, - h ), KIND.side ); }
+						g.quad( p( k, r1, - h ), p( k + 1, r1, - h ), p( k + 1, r1, 0 ), p( k, r1, 0 ), KIND.rail );
+
+					}
+					const a = i * sub, b = a + sub;
+					if ( c( i - 1 ) === null ) g.quad( p( a, r0, 0 ), p( a, r0, - h ), p( a, r1, - h ), p( a, r1, 0 ), KIND.rail );
+					if ( c( i + 1 ) === null ) g.quad( p( b, r1, 0 ), p( b, r1, - h ), p( b, r0, - h ), p( b, r0, 0 ), KIND.rail );
+
+				}
+				return S;
+
+			},
+			flipper( x, y, z, side, { L = 4.2, dir = 1, flip, rest = 0.45, up = 0.5 } = {} ) {
+
+				const m = S.moving( x, y, z, ( T ) => ( { yaw: side * dir * ( rest - ( rest + up ) * flip( T ) ) } ) );
+				m.box( - side * L / 2, 1, 0, L, 0.75, { h: 1.6, kind: KIND.bumper, side: KIND.bumper } ).disc( 0, 1.06, 0, 0.62, { h: 1.7, kind: KIND.rail, side: KIND.rail } ).disc( - side * L, 1, 0, 0.375, { h: 1.6, n: 14, kind: KIND.bumper, side: KIND.bumper } );
+				return S;
+
+			},
+			reel( x, y, z, w, h, face, open, t = 1 ) {
+
+				const m = S.moving( x, y, z, ( T ) => ( { y: - ( h + 0.06 ) * open( T ) } ) ), a = w / 2, b = t / 2 + 0.01, s = Math.min( w, h * 0.6 ) * 0.46, c = h * 0.52;
+				m.box( 0, h, 0, w, t, { h, kind: KIND.stem, side: KIND.stem } );
+				m.pic( [ [ s, c - s, - b ], [ - s, c - s, - b ], [ - s, c + s, - b ], [ s, c + s, - b ] ], face ); m.pic( [ [ - s, c - s, b ], [ s, c - s, b ], [ s, c + s, b ], [ - s, c + s, b ] ], face );
 				return S;
 
 			},

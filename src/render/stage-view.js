@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, uv, vec2, vec3, vec4, fract, abs, fwidth, smoothstep, mix, float, step, max, sin, atan, positionLocal, positionWorld, normalLocal, normalView, texture, mrt, mx_noise_float, cameraPosition, modelWorldMatrixInverse } from 'three/tsl';
 import { U, toon } from './shade.js';
+import { faces } from './faces.js';
 import { poseOf, GOAL } from '../game/physics.js';
 
 const TILE = 1.25, NEARER = 0.0002; // (a layer: this much of the way to the camera)
@@ -36,9 +37,10 @@ const tileMaterial = () => {
 	const haunted = mix( mix( U.spook, U.spookB, check ), U.glow, vein.mul( 0.75 ).mul( breathe ) ).mul( 1.12 ), ghostly = mix( U.spookB.mul( 0.8 ), U.glow, smoothstep( 0.4, 0.6, abs( fract( r.mul( 0.8 ).sub( U.time.mul( 0.9 ) ) ).sub( 0.5 ) ).mul( 2 ) ) ).mul( 1.2 );
 	// a balloon: stripes from its crown down, a band round it
 	const gore = step( 0.5, fract( uv().x.mul( 6 ) ) ), belt = smoothstep( 0.05, 0.045, abs( uv().y.sub( 0.62 ) ) ), gores = mix( mix( U.wall, U.stem, gore ), U.rail, belt );
+	const pics = texture( faces(), uv() ).rgb;
 	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( rideway.mul( is( 12 ).add( is( 16 ) ) ) ).add( planks.mul( is( 13 ) ) ).add( cells.mul( is( 14 ) ) ).add( rocky.mul( is( 15 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
-		.add( ice.mul( is( 6 ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ).add( gores.mul( is( 22 ) ) ) } );
-	m.emissiveNode = m.emissiveNode.add( haunted.mul( is( 20 ) ).add( ghostly.mul( is( 21 ) ) ).mul( 0.42 ) ); // (its own light: walls and ceilings are out of the moon's)
+		.add( ice.mul( is( 6 ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ).add( gores.mul( is( 22 ) ) ).add( pics.mul( is( 23 ) ) ) } );
+	m.emissiveNode = m.emissiveNode.add( haunted.mul( is( 20 ) ).add( ghostly.mul( is( 21 ) ) ).mul( 0.42 ) ).add( pics.mul( is( 23 ) ).mul( 0.16 ) ); // (its own light: walls and ceilings are out of the moon's)
 	// (pieces lying in one another: each layer drawn nearer the camera along its own line of sight, so it covers the same
 	// pixels; the shadows see them where they are)
 	m.positionNode = mix( positionLocal, modelWorldMatrixInverse.mul( vec4( cameraPosition, 1 ) ).xyz, attribute( 'layer', 'float' ).mul( NEARER ) );
@@ -125,7 +127,7 @@ export function createStageView( scene ) {
 				mesh.castShadow = mesh.receiveShadow = true;
 				mesh.matrixAutoUpdate = false; mesh.visible = g.pos.length > 0; // (a part that only carries a mine)
 				scene.add( mesh );
-				return { g, mesh, still: ! g.move, kick: 0, there: g.need ? 0 : 1 };
+				return { g, seen: g.look ? { x: g.x, y: g.y, z: g.z, yaw: g.yaw, move: g.look } : g, mesh, still: ! g.move, kick: 0, there: g.need ? 0 : 1 };
 
 			} );
 			goal.visible = !! st.goal; tape.visible = true; plates.count = st.buttons.length; plates.visible = plates.count > 0; pressed = - 1;
@@ -153,7 +155,7 @@ export function createStageView( scene ) {
 				if ( p.still && ! all && ! p.kick ) continue;
 				// (a gate sinks away once it's open to me; a bridge grows once it's there)
 				if ( p.g.lock || p.g.need ) { const to = p.g.need ? open >> p.g.need & 1 : open >> p.g.lock & 1 ? 0 : 1; p.there += Math.sign( to - p.there ) * Math.min( Math.abs( to - p.there ), dt * 1.8 ); p.mesh.visible = p.there > 0.01; }
-				const o = poseOf( p.g, T ), m = o.m, k = ( 1 + 0.18 * p.kick ) * ( p.g.need ? Math.max( 0.01, p.there ) : 1 ), h = p.g.spring ? 1 - 0.3 * p.kick : 1; // (a spring: squashed)
+				const o = poseOf( p.seen, T ), m = o.m, k = ( 1 + 0.18 * p.kick ) * ( p.g.need ? Math.max( 0.01, p.there ) : 1 ), h = p.g.spring ? 1 - 0.3 * p.kick : 1; // (a spring: squashed)
 				p.kick = p.kick > 0.02 ? p.kick * Math.exp( - 9 * dt ) : 0;
 				p.mesh.matrix.set( m[ 0 ] * k, m[ 1 ] * h, m[ 2 ] * k, o.x, m[ 3 ] * k, m[ 4 ] * h, m[ 5 ] * k, o.y - ( 1 - h ) * 1.2 - ( p.g.lock ? 4 * ( 1 - p.there ) : 0 ), m[ 6 ] * k, m[ 7 ] * h, m[ 8 ] * k, o.z, 0, 0, 0, 1 );
 				p.mesh.matrixWorldNeedsUpdate = true;

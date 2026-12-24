@@ -3,7 +3,7 @@
 //   a hole: { x, z, r } round, { x, z, w, d, yaw } square, { x, z, star: r }, { x, z, flat: shape, r }   (right through, top to bottom)
 //           { x, y, z, arch: w, h, d, yaw }   a doorway: w wide, h to the top of its round head, d deep
 //           { x, y, z, up: shape, r, d }   through a wall (along z), standing on the floor at y: big enough for a ball
-//   shapes: round, heart, star, square, triangle, flower, monkey
+//   shapes: round, heart, star, square, triangle, flower, diamond, spade, club, monkey
 import { BufferGeometry, Float32BufferAttribute, CylinderGeometry, BoxGeometry, ExtrudeGeometry, Shape } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
@@ -21,6 +21,9 @@ export const SHAPES = {
 	square: [ 0.95, [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ] ],
 	triangle: [ 0.75, [ [ - 1.3, - 0.8 ], [ 1.3, - 0.8 ], [ 0, 1.4 ] ] ],
 	flower: [ 0.7, around( ( t ) => 0.84 + 0.16 * Math.cos( 5 * ( t - Math.PI / 2 ) ), 60 ) ],
+	diamond: [ 0.9, [ [ 0, - 1.05 ], [ 0.95, 0 ], [ 0, 1.05 ], [ - 0.95, 0 ] ] ],
+	spade: [ 0.8, [ [ 0.32, - 1 ], [ 0.14, - 0.55 ], [ 0.5, - 0.72 ], [ 0.86, - 0.56 ], [ 0.98, - 0.2 ], [ 0.8, 0.2 ], [ 0.4, 0.62 ], [ 0, 1.1 ], [ - 0.4, 0.62 ], [ - 0.8, 0.2 ], [ - 0.98, - 0.2 ], [ - 0.86, - 0.56 ], [ - 0.5, - 0.72 ], [ - 0.14, - 0.55 ], [ - 0.32, - 1 ] ] ],
+	club: [ 0.8, around( ( t ) => Math.max( ...[ [ 0, 0.5, 0.52 ], [ - 0.5, - 0.2, 0.52 ], [ 0.5, - 0.2, 0.52 ], [ 0, - 0.75, 0.3 ] ].map( ( [ x, y, r ] ) => { const b = x * Math.cos( t ) + y * Math.sin( t ), d = r * r - ( x * x + y * y - b * b ); return d < 0 ? 0.05 : b + Math.sqrt( d ); } ) ), 72 ) ],
 	monkey: [ 1, around( ( t ) => Math.max( ...HEADS.map( ( [ x, y, r ] ) => { const b = x * Math.cos( t ) + y * Math.sin( t ), d = r * r - ( x * x + y * y - b * b ); return d < 0 ? 0.05 : b + Math.sqrt( d ); } ) ), 72 ) ]
 };
 const outline = ( name, r ) => { const s = new Shape(); SHAPES[ name ][ 1 ].forEach( ( [ x, y ], i ) => s[ i ? 'lineTo' : 'moveTo' ]( x * r, y * r ) ); s.closePath(); return s; };

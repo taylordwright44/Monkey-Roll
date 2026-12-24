@@ -1,6 +1,6 @@
 // The courses and their stages (stage.js builds them). Every one can be finished: test/levels.test.js rolls a bot through
 // each, along its route.
-import { buildStage, smoothLine, pipeLine, KIND } from './stage.js';
+import { buildStage, smoothLine, pipeLine, KIND, FACE } from './stage.js';
 
 const { sin, cos, PI, abs, max, min, floor } = Math;
 const smooth = ( t ) => { t = max( 0, min( 1, t ) ); return t * t * ( 3 - 2 * t ); };
@@ -24,6 +24,43 @@ const roam = ( x, y, z, dx, dz, w = 0.5, p = 0 ) => ( T ) => [ x + dx * sin( T *
 // (a fan in the floor and what floats over it, h up; and the bot's way up one, till it's that high)
 const lift = ( S, x, y, z, h, r = 2.6 ) => { S.fan( x, y, z, { h, r } ); for ( let k = 1; k < 4; k ++ ) S.fruit( [ x, y + 0.5 + h * k / 3.4, z ] ); };
 const rise = ( x, z, y ) => [ x, z, { v: 4, r: 1, wait: ( T, b ) => b.y > y } ];
+// ---- the casino's
+// (a card that's turned over every P s, in the last `go` of them; and when there's time to cross it)
+const flips = ( P, p = 0, go = 0.7 ) => ( T ) => { const t = ( T + p ) / P, k = floor( t ); return { roll: PI * ( k + smooth( ( ( t - k ) * P - P + go ) / go ) ) }; }, steady = ( P, p, need, go = 0.7 ) => ( T ) => { const t = ( ( T + p ) % P + P ) % P; return t > 0.05 && t < P - go - need; };
+// (a die of size s rolling over its edges: how it lies d faces on, along x or z)
+const tumble = ( d, s, z = false ) => { const k = floor( d ), a = ( d - k ) * PI / 2, far = k * s + s / 2 + s / Math.SQRT2 * cos( 0.75 * PI - a ), y = s / Math.SQRT2 * sin( 0.75 * PI - a ); return z ? { z: far, y, pitch: d * PI / 2 } : { x: far, y, roll: - d * PI / 2 }; };
+const die = ( S, x, y, z, s, d, down = false ) => S.moving( x, y, z, ( T ) => tumble( d( T ), s, down ) ).die( s );
+// (such a card, lying at y: for 0.9 s before it goes over it's seen to shake, harder and harder; only seen to: the ball on it isn't)
+const flipCard = ( S, y, z, P, p, o = {}, go = 0.7 ) => { const m = S.moving( 0, y, z, flips( P, p, go ) ); m.card( 0, 0.08, 0, o ); m.group.look = ( T ) => { const q = flips( P, p, go )( T ), t = ( ( T + p ) % P + P ) % P - ( P - go - 0.9 ), k = t > 0 && t < 0.9 ? 0.4 + 0.6 * t / 0.9 : 0; return { roll: q.roll + 0.055 * k * sin( t * 48 ), yaw: 0.03 * k * sin( t * 37 ) }; }; };
+// (a flipper's beat: up in 0.3 s, held, down)
+const flick = ( P, p = 0 ) => ( T ) => { const t = ( ( T + p ) % P + P ) % P; return t < 0.3 ? t / 0.3 : t < 0.5 ? 1 : t < 0.9 ? 1 - ( t - 0.5 ) / 0.4 : 0; };
+// a pinball table from z on, the way dir ±1, len m long and falling 1 in 8, w wide, walled; bumpers at [ across, along, r? ]; pairs of flippers so far along, a way between them;
+// → the floor's height so far along
+const table = ( S, x, y, z, dir, len, { w = 15, bumpers = [], flippers = [], P = 3, mouth = 4.6 } = {} ) => {
+
+	const at = ( s ) => y - s / 8, a = Math.atan( 1 / 8 ), bar = ( x0, s0, x1, s1, h = 1.1 ) => { const X = x1 - x0, Z = dir * ( s1 - s0 ); S.box( x + ( x0 + x1 ) / 2, at( ( s0 + s1 ) / 2 ) + h, z + dir * ( s0 + s1 ) / 2, Math.hypot( X, Z ), 0.5, { h: h + 0.6, yaw: Math.atan2( - Z, X ), kind: KIND.wall, side: KIND.wall } ); };
+	S.path( [ [ x, y, z, w ], [ x, at( len / 2 ), z + dir * len / 2, w ], [ x, at( len ), z + dir * len, w ] ], { smooth: false } );
+	for ( const s of [ - 1, 1 ] ) {
+
+		S.box( x + s * ( w / 2 + 0.25 ), at( len / 2 ) + 1.6, z + dir * len / 2, 0.5, len / cos( a ), { h: 2.1, pitch: dir * a, kind: KIND.wall, side: KIND.wall } );
+		bar( s * mouth / 2, 0.25, s * w / 2, 0.25, 1.4 ); bar( s * w / 2, len - 5, s * 3.4, len - 0.3, 1.3 );
+		for ( const f of flippers ) { const p = 5.2; bar( s * w / 2, f - ( w / 2 - p ) * 0.7, s * p, f ); S.flipper( x + s * p, at( f ), z + dir * f, s, { dir, flip: flick( P, f * 0.13 ) } ); }
+
+	}
+	for ( const [ u, s, r = 0.85 ] of bumpers ) S.bumper( x + u, at( s ), z + dir * s, r );
+	return at;
+
+};
+// a slot machine across a road 9 m wide: three reels, one of them down at a time, P s each, in turn; middle( T, need ): the middle one's down for that much longer
+const slots = ( S, y, z, P, faces, order = [ 1, 0, 2 ], x = 0 ) => {
+
+	const open = ( k ) => ( T ) => { const t = ( ( T - order[ k ] * P ) % ( 3 * P ) + 3 * P ) % ( 3 * P ); return t < 0.35 ? smooth( t / 0.35 ) : t < P - 0.1 ? 1 : 1 - smooth( ( t - P + 0.1 ) / 0.45 ); };
+	for ( const k of [ 0, 1, 2 ] ) S.reel( x + ( k - 1 ) * 3, y, z, 2.98, 4.3, faces[ k ], open( k ) );
+	for ( const s of [ - 1, 1 ] ) S.wall( x + s * 4.95, y - 0.5, z, 0.9, 1.6, 7 );
+	S.box( x, y + 7.4, z, 10.8, 1.8, { h: 2.6, kind: KIND.bumper, side: KIND.rail } );
+	return ( T, need = 0.9 ) => { const t = ( ( T - order[ 1 ] * P ) % ( 3 * P ) + 3 * P ) % ( 3 * P ); return t > 0.3 && t < P - need; };
+
+};
 
 export const COURSES = [
 	{ name: 'Meadow', level: 'Easy', theme: 'meadow', stages: [
@@ -1360,6 +1397,187 @@ export const COURSES = [
 			const mid = ( T, k ) => { const a = two.w * T + PI / 2 + k * PI; return [ cos( a ) * 5.5, two.z - sin( a ) * 5.5 ]; }, near = ( T, k ) => Math.hypot( mid( T, k )[ 0 ], mid( T, k )[ 1 ] - two.z + 5.5 ); let k = 0;
 			S.route( [ 0, 21, past( 24, 22 ) ], [ 0, 74, past( 72, 16 ) ], [ 0, 88, { v: 6 } ], rise( 0, 97.8, 16.5 ), [ 0, 107.6, { v: 4, r: 0.6, wait: ( T ) => { k = near( T, 0 ) < near( T, 1 ) ? 0 : 1; return near( T, k ) < 2.2 && mid( T, k )[ 0 ] < 0; } } ], [ 0, 0, { v: 3, at: ( T ) => mid( T, k ), on: ( b ) => b.z > two.z + 4 } ], [ 0, 127.8, { v: 7, on: ( b ) => b.z > 126 } ], [ 0, 128.8, { v: 5, r: 0.7, wait: calm } ], [ 0, 138.4, { v: 7 } ],
 				...[ 0, 1, 2 ].map( ( k ) => [ k % 2 ? 1.4 : - 1.4, 144.8 + k * 7, { land: 15.4 + k * 1.8 } ] ), [ 0, 165.4, { land: 20.6, r: 2.4 } ], [ 0, 170.4, { v: 5 } ], [ 0, 192.4, past( 195.4, 26 ) ], [ 0, 267.4, past( 273.4, 24 ) ], [ 0, 319.4, { v: 10 } ] );
+
+		} }
+	] },
+	{ name: 'Monkey Casino', level: 'Lucky', theme: 'casino', stages: [
+		{ name: 'House of Cards', limit: 100, make( S ) {
+
+			const F = [ FACE.ace, FACE.king, FACE.queen, FACE.jack ];
+			pad( S, 0, 6, 0 );
+			// laid out one after another; three that are turned over; under a tent of them; and out over a hand held like a fan
+			[ [ 0, 0 ], [ 1.4, - 0.16 ], [ - 0.2, 0.14 ], [ 0, 0 ] ].forEach( ( [ x, yaw ], k ) => { S.card( x, 5.8 - k * 0.25, 7.1 + k * 7.05, { yaw, w: 6.6, d: 7.4, face: F[ k ] } ); if ( k ) S.banana( x, 5.8 - k * 0.25, 7.1 + k * 7.05 ); } );
+			const y = 4.7, Z = [ 35.6, 50, 64.4 ];
+			Z.forEach( ( z, k ) => { flipCard( S, y, z, 4.2, k * 1.1, { face: F[ k ] } ); S.banana( 0, y, z ); S.card( 0, y, z + 7.2, { w: 6, face: F[ ( k + 2 ) % 4 ] } ); } );
+			S.card( 0, y, 78.9, { w: 6, face: FACE.ace } ); S.card( 0, y, 86, { w: 6, face: FACE.king } );
+			for ( const z of [ 78.9, 86 ] ) for ( const s of [ - 1, 1 ] ) S.moving( s * 1.72, y + 2.3, z, () => ( { roll: s * 2 } ) ).card( 0, 0, 0, { w: 5.2, d: 6.6, face: z > 80 ? FACE.queen : FACE.jack } );
+			S.bananas( [ 0, y, 77 ], [ 0, y, 88 ], 4 );
+			const R = 16, c = [ 16, 89.5 ], at = ( a, r = R ) => [ c[ 0 ] - cos( a ) * r, c[ 1 ] + sin( a ) * r ], n = 9;
+			for ( let k = 0; k < n; k ++ ) { const a = 0.05 + k * 0.19, [ x, z ] = at( a + 0.1, 16 ); S.card( x, y - 0.05 - k * 0.17, z, { w: 6.6, d: 4.4, yaw: a + 0.1, face: F[ k % 4 ] } ); if ( k % 2 ) S.banana( x, y - k * 0.17, z ); }
+			const Y = y - 1.7; end( S, c[ 0 ] + 5.6, Y, c[ 1 ] + R, PI / 2, 8 ); S.bunch( c[ 0 ] + 4, Y, c[ 1 ] + R + 2.6 );
+			S.route( [ 0, 7 ], [ 1.2, 14 ], [ - 0.1, 21 ], ...Z.flatMap( ( z, k ) => [ [ 0, z - 5, { v: 5, r: 0.8, wait: steady( 4.2, k * 1.1, 1.9 ) } ], [ 0, z + 5.4, { v: 7 } ] ] ), [ 0, 78, { v: 6 } ], [ 0, 88, { v: 6 } ], ...[ 0.3, 0.6, 0.9, 1.2, 1.5 ].map( ( a ) => [ ...at( a ), { v: 5.5, r: 1.5 } ] ), [ c[ 0 ] + 12, c[ 1 ] + R ] );
+
+		} },
+		{ name: 'Tilt!', limit: 110, make( S ) {
+
+			pad( S, 0, 12, 0 );
+			// the plunger: up the lane, round the top, and down the table: bumpers, flippers, more of both, and the drain is the way out
+			const t = S.track( 0, 12, 3.4, { kind: KIND.glide } );
+			t.go( 8, { boost: true } ).go( 44, { rise: 4, fruit: 4 } ).go( 44, { turn: PI, bank: 1.3, fruit: 5 } ).go( 12 );
+			S.route( [ 0, 0, { track: t, v: 26 } ] );
+			const e = t.end(), X = e.x, Z = e.z, L = 58, B = [ [ 0, 9 ], [ - 3.6, 13 ], [ 3.6, 13 ], [ 0, 17, 1.1 ], [ - 5.4, 19 ], [ 5.4, 19 ], [ - 3, 34 ], [ 3, 34 ], [ 0, 38.5, 1.1 ], [ - 5.2, 41 ], [ 5.2, 41 ] ], y = table( S, X, e.y - 0.1, Z, - 1, L, { bumpers: B, flippers: [ 27, 50 ], P: 3 } ), T = ( u, s ) => [ X + u, y( s ), Z - s ];
+			for ( const [ u, s ] of [ [ - 6, 9 ], [ 6, 9 ], [ - 1.8, 13 ], [ 1.8, 13 ], [ - 6, 34 ], [ 6, 34 ], [ 0, 34 ], [ - 2.6, 41 ], [ 2.6, 41 ] ] ) S.banana( ...T( u, s ) ); S.bunch( ...T( 0, 22 ) );
+			S.box( X, y( L ), Z - L - 4, 9, 8.4 ); S.goal( X, y( L ), Z - L - 4, PI );
+			S.route( [ X, Z - 4, { v: 5 } ], ...[ [ 1.8, 8 ], [ 1.9, 12 ], [ 2.1, 17 ], [ 1.4, 21 ], [ 0, 24 ], [ 0, 29 ], [ 0, 34 ], [ 1.8, 38 ], [ 1.4, 42 ], [ 0, 46.5 ], [ 0, 53 ] ].map( ( [ u, s ] ) => [ X + u, Z - s, { v: 5, r: 1.1 } ] ), [ X, Z - L - 9 ] );
+
+		} },
+		{ name: 'Red or Black', limit: 110, make( S ) {
+
+			pad( S, 0, 4, 0 );
+			// (the way onto a wheel lies a bit over its edge, the way off a bit under: no gap to slip into)
+			S.path( [ [ 0, 4, 3.5 ], [ 0, 4, 8 ], [ 0, 4, 11.4, 6 ] ], { w: 5 } );
+			// the wheel turns, its ball runs round it the other way
+			const spin = ( S, z, y, R, w, make ) => { const m = S.moving( 0, y, z, ( T ) => ( { yaw: w * T } ) ); make( m ); return m; }, pocket = ( k ) => ( k === 0 ? FACE.green : k % 2 ? FACE.red : FACE.black );
+			const orb = ( y, z, q, r, w, p = 0 ) => S.moving( 0, y + r, z, ( T ) => ( { x: q * sin( w * T + p ), z: q * cos( w * T + p ), pitch: 3 * T } ) ).orb( r ), post = ( y, z, r, h ) => S.disc( 0, y + h, z, r, { h, kind: KIND.rail, side: KIND.wall } ).disc( 0, y + h + 0.7, z, r * 0.45, { h: 0.7, kind: KIND.rail, side: KIND.rail } );
+			spin( S, 22, 3.8, 12, 0.35, ( m ) => m.wheel( 0, 5, 1, () => FACE.gold ).wheel( 5, 12, 25, pocket ) ); post( 3.8, 22, 2.4, 1.3 ); orb( 3.8, 22, 8.6, 1.1, - 0.8 );
+			S.ring( 0, 4, 22, 5, 8 );
+			S.path( [ [ 0, 3.55, 32.4, 10 ], [ 0, 3.55, 36, 8 ], [ 0, 3.55, 43.9, 6 ] ] );
+			// one with half its pockets gone: across by the spokes, or round by the rim
+			const W = 55.4; spin( S, W, 3.35, 13, - 0.3, ( m ) => m.wheel( 0, 4.6, 1, () => FACE.gold ).wheel( 4.6, 9.4, 8, ( k ) => ( k % 2 ? null : k ? FACE.red : FACE.green ) ).wheel( 9.4, 13, 26, pocket ) ); S.bunch( 0, 3.35, W ); S.ring( 0, 3.35, W, 11.2, 8 );
+			S.path( [ [ 0, 3.1, 67, 10 ], [ 0, 3.1, 71, 8 ], [ 0, 3.1, 76.4, 5 ] ] );
+			// and three small ones, each the other way, a ball on the middle one
+			[ 81.6, 98, 114.4 ].forEach( ( z, k ) => { S.path( [ [ 0, 2.7 - k * 0.4, z + 5, 7 ], [ 0, 2.7 - k * 0.4, z + 11.3, 5 ] ] ); spin( S, z, 2.9 - k * 0.4, 6.1, k % 2 ? - 0.8 : 0.8, ( m ) => m.wheel( 0, 2, 1, () => FACE.gold ).wheel( 2, 6.1, 13, pocket ) ); if ( k !== 1 ) post( 2.9 - k * 0.4, z, 1.1, 1 ); } ); orb( 2.5, 98, 4, 0.9, 1.1 ); S.banana( 0, 2.5, 98 );
+			end( S, 0, 1.9, 129.6 );
+			const near = ( w, p, a, d = 1 ) => ( T ) => [ 0.3, 0.8, 1.3 ].every( ( t ) => cos( w * ( T + t ) + p - a ) < 1 - d );
+			S.route( [ 0, 8.6, { v: 5, r: 0.8, wait: near( - 0.8, 0, PI - 0.3, 0.6 ) } ], [ 4.4, 17.6, { v: 7 } ], [ 5, 23, { v: 7 } ], [ 3.6, 27.4, { v: 7, r: 1, wait: near( - 0.8, 0, 0.2, 0.6 ) } ], [ 0.6, 35, { v: 7 } ], [ 0, 41, { v: 5 } ],
+				...[ 0.35, 0.8, 1.25, 1.7, 2.15, 2.6, 3 ].map( ( a ) => [ - 11.2 * sin( a ), W - 11.2 * cos( a ), { v: 6, r: 1.2 } ] ), [ 0, 70, { v: 5 } ], [ 0, 74, { v: 5 } ], [ - 3.2, 81, { v: 6 } ], [ - 0.4, 90, { v: 5, r: 0.9, wait: near( 1.1, 0, PI, 0.7 ) } ], [ 0, 98, { v: 7 } ], [ 0, 106, { v: 6 } ], [ - 3.2, 114.4, { v: 6 } ], [ 0, 122, { v: 6 } ], [ 0, 134 ] );
+
+		} },
+		{ name: 'Loaded Dice', limit: 120, make( S ) {
+
+			const s = 3, cross = ( T, k ) => 4 * shuttle( T + k * 1.9, 2.2, 1.1 );
+			pad( S, 0, 8, 0 );
+			// rolled across the way, from one side to the other
+			S.box( 0, 8, 26.95, 9, 47 );
+			for ( let k = 0; k < 5; k ++ ) { die( S, - 6, 8, 10 + k * 7.6, s, ( T ) => cross( T, k ) ); S.bananas( [ - 2, 8, 10 + k * 7.6 ], [ 2, 8, 10 + k * 7.6 ], 2 ); }
+			// great ones to cross, each turned over now and then
+			const Q = 5, P = 6, turn = ( T, k ) => { const t = ( T + k * 1.3 ) / P, n = floor( t ); return n + smooth( ( ( t - n ) * P - P + 0.9 ) / 0.9 ); }, C = [ 53.2, 66.7, 80.2 ];
+			C.forEach( ( z, k ) => { S.moving( 0, 7.7 - k * 0.8 - Q / 2, z, ( T ) => ( { pitch: turn( T, k ) * PI / 2 } ) ).die( Q ).group.shoves = false; S.box( 0, 7.3 - k * 0.8, z + 6.98, 7, 7.55 ); S.banana( 0, 7.7 - k * 0.8, z ); } );
+			// and a table of them, coming and going down their lanes
+			const y = 5.4, z0 = 94, lane = ( T, k ) => 9 * shuttle( T + [ 0, 3.1, 1.6 ][ k ], 4.4, 1 );
+			S.path( [ [ 0, 5.7, 90.7, 7 ], [ 0, y, 94, 13 ] ] ); S.box( 0, y, 113, 13, 38 );
+			for ( const k of [ 0, 1, 2 ] ) die( S, ( k - 1 ) * 4, y, z0 + 5, s, ( T ) => lane( T, k ), true );
+			S.bananas( [ - 2, y, 101 ], [ - 2, y, 125 ], 5 ); S.bananas( [ 2, y, 101 ], [ 2, y, 125 ], 5 ); S.bunch( 5.9, y, 113 );
+			end( S, 0, y, 136 );
+			const clear = ( k ) => ( T ) => [ 0.2, 0.6, 1, 1.3 ].every( ( t ) => abs( - 6 + 3 * cross( T + t, k ) - 2.4 ) > 3.4 );
+			S.route( ...[ 0, 1, 2, 3, 4 ].flatMap( ( k ) => [ [ 2.4, 6.6 + k * 7.6, { v: 5, r: 0.7, wait: clear( k ) } ] ] ), [ 0, 45.6, { v: 5 } ],
+				...C.flatMap( ( z, k ) => [ [ 0, z - 6, { v: 4, r: 0.8, wait: ( T ) => { const t = ( T + k * 1.3 ) % P; return t > 0.05 && t < P - 2.9; } } ], [ 0, z + 5.6, { v: 8 } ] ] ), [ 2, 94, { v: 4, r: 0.7 } ], [ 2, 112, { v: 8 } ], [ 2, 128, { v: 8 } ], [ 0, 133, { v: 6 } ], [ 0, 141 ] );
+
+		} },
+		{ name: 'Chips Down', limit: 120, make( S ) {
+
+			const c = [ FACE.red, FACE.green, FACE.black, FACE.red, FACE.green ], H = 2.4, h = ( T, k ) => H * ( k + shuttle( T + ( k % 2 ? 3.2 : 0 ), 1.5, 1.7 ) );
+			pad( S, 0, 0, 0 );
+			// up, from stack to stack as they meet
+			for ( let k = 0; k < 5; k ++ ) { S.moving( 0, 0, 6.5 + k * 5.7, ( T ) => ( { y: h( T, k ) } ) ).chip( 0, 0, 0, 2.8, 3, c[ k ] ); S.banana( 0, H * ( k + 0.5 ), 6.5 + k * 5.7 ); }
+			const y = 5 * H; S.box( 0, y, 57, 8, 48.6 );
+			// chips on their edges, rolling to and fro over it
+			const r = 2.2, coin = ( T, k ) => 6.4 * ( 2 * shuttle( T + k * 1.7, 2.4, 0.7 ) - 1 );
+			for ( let k = 0; k < 4; k ++ ) { S.moving( 0, y + r, 42 + k * 8, ( T ) => ( { x: coin( T, k ), roll: - coin( T, k ) / r } ) ).coin( r, 0.9 ); S.bananas( [ - 2.4, y, 42 + k * 8 ], [ 2.4, y, 42 + k * 8 ], 2 ); }
+			// off the end, down onto a stack that throws you on, twice
+			ramp( S, 0, y, 81.2, 19, { mouth: 7.8 } );
+			S.trampoline( 0, y - 2, 112.4, 5.6, 15 ); S.trampoline( 0, y - 2, 124, 5.6, 15 ); for ( const z of [ 112.4, 124 ] ) { S.chip( 0, y - 2.4, z, 5.9, 4, FACE.black ); S.banana( 0, y + 1.6, z ); }
+			landing( S, 0, y - 2, 164, 14, 34 ); S.bunch( 0, y - 2, 148 );
+			const meet = ( k ) => ( T ) => { const lo = k ? h( T, k - 1 ) : 0; return abs( ( k < 5 ? h( T, k ) : y ) - lo ) < 0.02 && abs( ( k < 5 ? h( T + 0.8, k ) : y ) - ( k ? h( T + 0.7, k - 1 ) : 0 ) ) < 0.05; };
+			S.route( [ 0, 2.6, { v: 4, r: 0.6, wait: meet( 0 ) } ], ...[ 1, 2, 3, 4, 5 ].map( ( k ) => [ 0, 6.5 + ( k - 1 ) * 5.7, { v: 6, r: 0.7, wait: meet( k ) } ] ), ...[ 0, 1, 2, 3 ].map( ( k ) => [ 2, 38 + k * 8, { v: 5, r: 0.7, wait: ( T ) => [ 0.2, 0.5, 0.8, 1.1 ].every( ( t ) => abs( coin( T + t, k ) - 2 ) > 2.9 ) } ] ), [ 0, 80, { v: 5 } ], [ 0, 98, past( 101, 19 ) ], [ 0, 112.4, { land: y - 2 } ], [ 0, 124, { land: y - 2 } ], [ 0, 137, { land: y - 2 } ], [ 0, 168 ] );
+
+		} },
+		{ name: 'Jackpot', limit: 120, make( S ) {
+
+			const A = [ FACE.cherry, FACE.seven, FACE.bell ], y = 10;
+			pad( S, 0, y, 0 );
+			S.box( 0, y, 35, 10.8, 63 );
+			// three machines: through where a reel's down. Then all that pays out
+			const M = [ 2.9, 2.6, 2.4 ].map( ( P, k ) => slots( S, y, 18 + k * 18, P, [ A[ k ], A[ ( k + 1 ) % 3 ], A[ ( k + 2 ) % 3 ] ], [ [ 1, 0, 2 ], [ 0, 2, 1 ], [ 2, 1, 0 ] ][ k ] ) );
+			for ( let k = 0; k < 3; k ++ ) S.bananas( [ - 3, y, 18 + k * 18 ], [ 3, y, 18 + k * 18 ], 3 );
+			ramp( S, 0, y, 66.4, 25, { mouth: 10.6 } );
+			for ( let k = 0; k < 6; k ++ ) { const t = 0.12 + k * 0.17; S.fruit( [ 0, y + 2.7 + 6.5 * t - 10.5 * t * t, 85.6 + 14.5 * t ] ); }
+			S.box( 0, y - 5, 126, 13, 60 ); for ( const u of [ - 4, 0, 4 ] ) S.bananas( [ u, y - 5, 134 ], [ u, y - 5, 146 ], 4 ); S.bunch( 0, y - 5, 130 );
+			for ( const s of [ - 1, 1 ] ) for ( let k = 0; k < 3; k ++ ) S.moving( s * 11, y - 1, 118 + k * 14, ( T ) => ( { yaw: s * T * 1.4 + k } ) ).coin( 3, 0.7 );
+			// one more, quick, and home down the chute
+			const last = slots( S, y - 5, 152, 2.4, [ FACE.seven, FACE.seven, FACE.seven ] );
+			const t = S.track( 0, y - 5, 156, { kind: KIND.glide } ); t.go( 10, { boost: true } ).go( 10, { boost: true } ).go( 42, { loop: 1, shift: 6.5, fruit: 5 } ).go( 44, { roll: 1, heart: 1.4, fruit: 4 } ).go( 26 );
+			S.route( ...M.flatMap( ( m, k ) => [ [ 0, 14.6 + k * 18, { v: 6, r: 0.7, wait: ( T ) => m( T, 1.1 ) } ], [ 0, 20.5 + k * 18, { v: 8 } ] ] ), [ 0, 80, past( 85, 25 ) ], [ 0, 126, past( 124, 14 ) ], [ 0, 148.6, { v: 6, r: 0.7, wait: ( T ) => last( T, 1.1 ) } ], [ 0, 156, past( 156.5, 12 ) ] ); run( S, t );
+
+		} },
+		{ name: 'Flat Broke', limit: 130, sun: [ 0.012, 1, 0.012 ], make( S ) {
+
+			// cards come down flat on the road, suits cut out of them; the light's straight above, so the shadow says where: stand where it lets the light through
+			const P = 5.8, H = 14, W = 11, D = 8, up = 0.8, down = P - 1.0, fall = 0.5; // s, from when they lift: up by, falling till, for so long
+			const drop = ( p ) => ( T ) => { const t = ( ( T + p ) % P + P ) % P, f = t < up ? smooth( t / up ) : t < down - fall ? 1 : t < down ? 1 - ( ( t - down + fall ) / fall ) ** 2 : 0, shy = t > down - fall - 0.7 && t < down - fall ? 0.14 * sin( t * 55 ) : 0; return { x: shy, y: 0.2 + H * f }; };
+			const free = ( p, need ) => ( T ) => { const t = ( ( T + p ) % P + P ) % P; return t > 0.4 && t < down - need; };
+			const rows = [ // [ how long before the others, each card's [ hole's x, shape ] (none: nowhere to stand) ]
+				[ 0, [ [ 0, 'heart' ], [ 0, 'round' ] ] ],
+				[ 2.2, [ [ 2.1, 'diamond' ], [ - 2.1, 'spade' ], [ 2.1, 'heart' ] ] ],
+				[ 0.9, [ [ - 2.1, 'club' ], null, [ 0, 'diamond' ], [ 2.1, 'spade' ] ] ],
+				[ 3.4, [ [ 0, 'star' ], [ - 2.1, 'heart' ], [ 2.1, 'club' ], [ 0, 'diamond' ], [ - 2.1, 'spade' ] ] ]
+			], F = [ FACE.king, FACE.jack, FACE.queen, FACE.ace ], way = [];
+			pad( S, 0, 0, 0 );
+			let z = 10; rows.forEach( ( [ p, row ], j ) => {
+
+				way.push( [ 0, z - 2, { v: 5, r: 0.9, wait: free( p, 2.6 ) } ] );
+				row.forEach( ( h, k ) => {
+
+					const Z = z + D / 2 + k * D, m = S.moving( 0, 0, Z, drop( p ) ); m.group.crush = true;
+					m.card( 0, 0, 0, { w: W, d: D - 0.04, h: 0.2, turn: true, face: F[ ( j + k ) % 4 ], holes: h && [ { x: h[ 0 ], z: 0, flat: h[ 1 ], r: h[ 1 ] === 'round' ? 2.4 : 2.85, yaw: PI } ] } );
+					if ( ! h ) return;
+					S.banana( h[ 0 ], 0, Z ); way.push( [ h[ 0 ], Z, { v: 8, r: 0.8, wait: free( p, row[ k + 1 ] === null ? 2.9 : 2.3 ) } ] );
+
+				} );
+				z += row.length * D + 5; S.box( 0, 0.02, z - 2.5, 10, 0.5, { h: 0.1, kind: KIND.rail } );
+
+			} );
+			S.box( 0, 0, 3.5 + ( z - 3.5 ) / 2, 10, z - 3.5 ); end( S, 0, 0, z + 4, 0, 9 ); S.bunch( 3.4, 0, z - 1.5 );
+			S.route( ...way, [ 0, z + 1, { v: 7 } ], [ 0, z + 9 ] );
+
+		} },
+		{ name: 'High Roller', limit: 100, make( S ) {
+
+			pad( S, 0, 54, 0 );
+			// all in: down, over, round on the wall, over twice; off the end onto the cards; and all of it again, faster
+			const t = S.track( 0, 54, 3.4, { kind: KIND.glide } );
+			t.go( 6 ).go( 38, { rise: - 18, fruit: 4 } ).go( 14, { boost: true } ).go( 44, { loop: 1, shift: - 6.5, fruit: 5 } ).go( 12 ).go( 80, { turn: 1.5 * PI, bank: 1.45, rise: - 11, fruit: 6 } ).go( 14, { gust: 34 } ).go( 44, { roll: 1, heart: 1.5, fruit: 4 } ).go( 60, { turn: - 1.5 * PI, bank: 1.45, rise: - 8, fruit: 5 } ).go( 14, { boost: true } ).go( 18, { pitch: 0.28 } );
+			S.route( [ 0, 0, { track: t, v: 30 } ] );
+			const e = t.end(), X = e.x, Z = e.z, y = e.y - 3; for ( const d of [ 6, 13 ] ) S.fruit( [ X, e.y + 0.5 + 0.28 * d - 10.5 * ( d / 25 ) ** 2, Z + d ] );
+			for ( let k = 0; k < 4; k ++ ) for ( const s of [ - 1, 1 ] ) S.card( X + s * 4.5, y, Z + 15 + k * 13.02, { w: 9, d: 13, face: ( k * 2 + ( s > 0 ? 1 : 0 ) ) % 4 } );
+			S.path( [ [ X, y, Z + 60.5, 17 ], [ X, y, Z + 71, 4.6 ] ], { rail: 2 } ); S.bananas( [ X - 4, y, Z + 50 ], [ X + 4, y, Z + 50 ], 4 );
+			const u = S.track( X, y, Z + 71, { kind: KIND.glide } );
+			u.go( 8, { boost: true } ).go( 14, { gust: 35 } ).go( 88, { loop: 2, shift: - 13, fruit: 8 } ).go( 14, { boost: true } ).go( 80, { roll: - 2, heart: 1.3, fruit: 6, bunch: true } ).go( 10 );
+			S.route( [ X, Z + 48, past( Z + 45, 18 ) ], [ X, Z + 72, past( Z + 71.5, 12 ) ] ); run( S, u );
+
+		} },
+		{ name: 'The House Always Wins', limit: 180, make( S ) {
+
+			const F = [ FACE.ace, FACE.king, FACE.queen, FACE.jack ];
+			pad( S, 0, 20, 0 );
+			// cards; the wheel; a pinball table; dice; a machine; and everything on the last jump
+			S.card( 0, 20, 7.1, { w: 5.4 } ); flipCard( S, 19.9, 14.5, 4.4, 0, { face: FACE.queen } ); S.card( 0, 19.8, 21.9, { w: 5.4, face: FACE.king } ); S.banana( 0, 19.9, 14.5 );
+			S.path( [ [ 0, 19.7, 25.4 ], [ 0, 19.7, 27 ] ], { w: 5.4 } ); const W = 37; S.moving( 0, 19.45, W, ( T ) => ( { yaw: 0.4 * T } ) ).wheel( 0, 4, 1, () => FACE.gold ).wheel( 4, 11.3, 25, ( k ) => ( k ? k % 2 ? FACE.red : FACE.black : FACE.green ) );
+			S.disc( 0, 20.9, W, 2, { h: 1.3, kind: KIND.rail, side: KIND.wall } ); S.moving( 0, 20.7, W, ( T ) => ( { x: 8 * sin( - 0.8 * T ), z: 8 * cos( 0.8 * T ), pitch: 3 * T } ) ).orb( 1.1 ); S.ring( 0, 19.6, W, 4.6, 6 );
+			S.path( [ [ 0, 19.2, 46.8, 9 ], [ 0, 19.2, 50, 7 ], [ 0, 19.2, 53, 4.6 ] ] );
+			const y = table( S, 0, 19.2, 53, 1, 36, { bumpers: [ [ 0, 8 ], [ - 3.6, 12 ], [ 3.6, 12 ], [ 0, 16.5, 1.1 ], [ - 5.4, 18 ], [ 5.4, 18 ] ], flippers: [ 27 ], P: 3 } );
+			for ( const [ u, s ] of [ [ - 6, 8 ], [ 6, 8 ], [ - 1.8, 12 ], [ 1.8, 12 ], [ 0, 21 ] ] ) S.banana( u, y( s ), 53 + s );
+			const Y = y( 36 ); S.box( 0, Y, 121, 9.6, 64.4 );
+			const cross = ( T, k ) => 4 * shuttle( T + k * 1.9, 2.3, 1.1 ); for ( const k of [ 0, 1 ] ) { die( S, - 6, Y, 98 + k * 8, 3, ( T ) => cross( T, k ) ); S.banana( 0, Y, 98 + k * 8 ); }
+			const r = 2.2, coin = ( T ) => 6.4 * ( 2 * shuttle( T, 2.4, 0.7 ) - 1 ); S.moving( 0, Y + r, 116, ( T ) => ( { x: coin( T ), roll: - coin( T ) / r } ) ).coin( r, 0.9 );
+			const m = slots( S, Y, 134, 2.3, [ FACE.seven, FACE.seven, FACE.seven ] ); S.bananas( [ - 3, Y, 134 ], [ 3, Y, 134 ], 3 );
+			ramp( S, 0, Y, 153, 27, { mouth: 9.4 } ); for ( let k = 0; k < 5; k ++ ) { const t = 0.15 + k * 0.18; S.fruit( [ 0, Y + 2.7 + 7.2 * t - 10.5 * t * t, 172.2 + 17 * t ] ); }
+			for ( let k = 0; k < 4; k ++ ) for ( const s of [ - 1, 1 ] ) S.card( s * 4, Y - 5, 194 + k * 11.02, { w: 8, d: 11, face: F[ ( k + ( s > 0 ? 2 : 0 ) ) % 4 ] } );
+			landing( S, 0, Y - 5.1, 252, 16, 20 ); S.bunch( 0, Y - 5, 230 );
+			const near = ( a ) => ( T ) => [ 0.3, 0.8, 1.3 ].every( ( t ) => cos( - 0.8 * ( T + t ) - a ) < 0.4 ), clear = ( k ) => ( T ) => [ 0.2, 0.6, 1, 1.3 ].every( ( t ) => abs( - 6 + 3 * cross( T + t, k ) - 2.4 ) > 3.4 );
+			S.route( [ 0, 9.4, { v: 5, r: 0.8, wait: steady( 4.4, 0, 1.9 ) } ], [ 0, 20, { v: 7 } ], [ 0, 24.2, { v: 5, r: 0.8, wait: near( PI - 0.3 ) } ], [ 4.4, 33, { v: 7 } ], [ 5, 38, { v: 7 } ], [ 3.4, 42.6, { v: 7, r: 1, wait: near( 0.2 ) } ], [ 0.4, 49.4, { v: 6 } ], [ 0, 55, { v: 5 } ],
+				...[ [ 1.8, 7 ], [ 1.9, 11 ], [ 2.2, 16 ], [ 1.4, 20 ], [ 0, 23.5 ], [ 0, 31 ] ].map( ( [ u, s ] ) => [ u, 53 + s, { v: 5, r: 1.1 } ] ), [ 0, 90, { v: 5 } ], [ 2.4, 94.4, { v: 5, r: 0.7, wait: clear( 0 ) } ], [ 2.4, 102.2, { v: 5, r: 0.7, wait: clear( 1 ) } ], [ 2, 112, { v: 5, r: 0.7, wait: ( T ) => [ 0.2, 0.5, 0.8, 1.1 ].every( ( t ) => abs( coin( T + t ) - 2 ) > 2.9 ) } ],
+				[ 0, 130.6, { v: 6, r: 0.7, wait: ( T ) => m( T, 1.1 ) } ], [ 0, 137, { v: 8 } ], [ 0, 168, past( 172, 27 ) ], [ 0, 215, past( 212, 16 ) ], [ 0, 258 ] );
 
 		} }
 	] },

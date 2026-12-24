@@ -2,7 +2,7 @@
 // short grass. Only to look at: nothing rolls on it. Made again when the theme changes; moved under each stage.
 import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mrt, vec2, vec3, vec4, float, mix, pow, dot, sin, smoothstep, uv, mx_noise_float, attribute, color, normalView, positionLocal, positionGeometry, positionWorld, normalGeometry, cameraViewMatrix } from 'three/tsl';
+import { mrt, vec2, vec3, vec4, float, mix, pow, dot, sin, smoothstep, uv, mx_noise_float, attribute, color, normalView, cameraPosition, positionLocal, positionGeometry, positionWorld, normalGeometry, cameraViewMatrix } from 'three/tsl';
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { U, toon, mottled, sway } from './shade.js';
 
@@ -140,6 +140,22 @@ export function createLand( scene ) {
 	const drifting = () => { const t = U.time.value; floats.forEach( ( [ x, y, z, k ], i ) => aloft.setMatrixAt( i, m4.makeScale( k, k, k ).setPosition( x + 5 * Math.sin( t * 0.05 + i ), y + 2 * Math.sin( t * 0.3 + i * 2 ), z ) ) ); aloft.instanceMatrix.needsUpdate = true; };
 	sky.add( puffs, aloft ); root.add( sky );
 
+	// ---- the city: towers with their windows lit and bands of neon, streets of light far below
+	const city = new THREE.Group(), towers = new THREE.InstancedMesh( new THREE.BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 ), new THREE.MeshBasicNodeMaterial(), 190 ), streets = new THREE.Mesh( new THREE.PlaneGeometry( 1, 1 ).rotateX( - Math.PI / 2 ), new THREE.MeshBasicNodeMaterial() );
+	towers.geometry.setAttribute( 'tint', new THREE.InstancedBufferAttribute( new Float32Array( 570 ), 3 ) );
+	{
+
+		const w = positionWorld, u = mix( w.x, w.z, smoothstep( 0.4, 0.6, normalGeometry.x.abs() ) ), side = float( 1 ).sub( smoothstep( 0.4, 0.6, normalGeometry.y.abs() ) ), at = vec2( u.div( 3.2 ), w.y.div( 4 ) ), f = at.fract(), id = at.floor(), tint = attribute( 'tint', 'vec3' );
+		const pane = smoothstep( 0.16, 0.22, f.x ).mul( smoothstep( 0.84, 0.78, f.x ) ).mul( smoothstep( 0.22, 0.3, f.y ) ).mul( smoothstep( 0.8, 0.72, f.y ) ), on = smoothstep( 0.45, 0.5, sin( dot( id, vec2( 12.9898, 78.233 ) ) ).mul( 43758.5453 ).fract() );
+		const h = positionGeometry.y, neon = smoothstep( 0.972, 0.978, h ).add( smoothstep( 0.02, 0.012, h.sub( 0.8 ).abs() ) ).clamp( 0, 1 ), far = smoothstep( 520, 140, w.xz.sub( cameraPosition.xz ).length() );
+		towers.material.colorNode = mix( color( 0x35105c ), mix( color( 0x1a0c38 ), mix( color( 0xffd58a ), tint, 0.35 ), pane.mul( on ).mul( 0.75 ) ).add( tint.mul( neon ).mul( side ).mul( 1.2 ) ), far.mul( 0.75 ).add( 0.25 ) );
+		const g = w.xz.div( 46 ).fract().sub( 0.5 ).abs(), road = smoothstep( 0.45, 0.49, g.x.max( g.y ) );
+		streets.material.colorNode = mix( color( 0x35105c ), mix( color( 0x120726 ), color( 0xff5fb8 ), road.mul( 0.8 ) ), far );
+		for ( const o of [ towers, streets ] ) { o.material.mrtNode = mrt( { normal: vec4( normalView, 0 ) } ); o.frustumCulled = false; }
+
+	}
+	city.add( towers, streets ); root.add( city );
+
 	let theme = null, longer = 0, placed = '', heightAt = () => 0;
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3( 0, 1, 0 ), v = new THREE.Vector3(), s3 = new THREE.Vector3(), cc = new THREE.Color();
 	const api = {
@@ -165,8 +181,8 @@ export function createLand( scene ) {
 			if ( theme === T && longer === more && placed === as ) return;
 			theme = T; longer = more; placed = as;
 			wide.forEach( ( [ x, z ], i ) => { wheels.children[ i ].position.x = x; wheels.children[ i ].position.z = z; } );
-			const none = T.land === 'space' || T.land === 'sky';
-			ground.visible = grass.visible = ! none; space.visible = T.land === 'space'; sky.visible = T.land === 'sky'; wheels.visible = T.land === 'fair';
+			const none = T.land === 'space' || T.land === 'sky' || T.land === 'casino';
+			ground.visible = grass.visible = ! none; space.visible = T.land === 'space'; sky.visible = T.land === 'sky'; city.visible = T.land === 'casino'; wheels.visible = T.land === 'fair';
 			if ( sky.visible ) {
 
 				const r = mulberry32( 17 ); floats.length = 0;
@@ -179,6 +195,19 @@ export function createLand( scene ) {
 				puffs.instanceMatrix.needsUpdate = true;
 				for ( let i = 0; i < 16; i ++ ) { const x = ( i % 2 ? 1 : - 1 ) * ( 55 + 130 * r() ), z = ( ( i + 0.5 ) / 16 * 2 - 1 ) * ( 150 + more ); floats.push( [ x, - 8 + 50 * r(), z, 0.9 + 0.9 * r() ] ); cc.set( [ 0xf4583e, 0x2f7fe8, 0x8f4dff, 0x21b8a6, 0xff5fa2, 0xff8a1f ][ i % 6 ] ).toArray( aloft.geometry.attributes.tint.array, i * 3 ); }
 				aloft.geometry.attributes.tint.needsUpdate = true; drifting();
+
+			}
+			if ( city.visible ) {
+
+				const r = mulberry32( 77 );
+				for ( let i = 0; i < 190; i ++ ) {
+
+					const a = r() * 6.283, d = 120 + 330 * r(), x = Math.sin( a ) * d, z = Math.cos( a ) * d, w = 14 + 18 * r(), tall = 60 + 130 * r() * Math.min( 1, d / 260 );
+					towers.setMatrixAt( i, m4.makeScale( w, tall, 14 + 18 * r() ).setPosition( x, - 95, z + Math.sign( z ) * more ) ); cc.set( [ 0xff2f92, 0x35d6ff, 0xffc73a, 0x9d5cff, 0x3dffa2 ][ i % 5 ] ).toArray( towers.geometry.attributes.tint.array, i * 3 );
+
+				}
+				towers.instanceMatrix.needsUpdate = towers.geometry.attributes.tint.needsUpdate = true;
+				streets.position.y = - 95; streets.scale.set( 1100, 1, 1100 + more * 2 );
 
 			}
 			if ( space.visible ) { // (rocks about the stage, none near it)

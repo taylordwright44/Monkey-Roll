@@ -58,7 +58,7 @@ export function createGame( { engine, models, input, me } ) {
 	const enter = ( course, i ) => {
 
 		stage = getStage( course, i ); C = createCollider( stage ); mines = createMines( stage );
-		const T = engine.theme( stage.theme );
+		const T = engine.theme( stage.theme, stage.sun );
 		land.set( T, stage ); land.under( stage ); view.set( stage ); candles.out();
 		if ( net ) net.gravity = stage.gravity;
 		place(); setState( 'roll' ); ghost = 0; asked = new Set(); playground = new Map(); cam.snap = true; cam.watch = null; cam.wide = 0; view.tape.visible = true; power.hop = power.wait = power.on = 0;
@@ -106,7 +106,7 @@ export function createGame( { engine, models, input, me } ) {
 			fx.burst( b.x, b.y + 1, b.z, { n: 90, speed: 9, up: 7, size: 0.16, life: 1.8, g: 9, colors: COLORS } );
 
 		}
-		if ( fallen( stage, b ) && st === 'roll' ) { setState( 'out' ); sound.fall(); if ( M.state.phase === 'play' ) act( { type: 'fall', n: M.state.n } ); }
+		if ( fallen( stage, b ) && st === 'roll' ) { setState( 'out' ); if ( b.crushed ) { sound.knock( 14 ); fx.burst( b.x, b.y, b.z, { n: 40, speed: 8, up: 2, colors: [ me.color, 0xffffff, 0xffd23f ] } ); } else sound.fall(); if ( M.state.phase === 'play' ) act( { type: 'fall', n: M.state.n } ); }
 
 	}
 	// (what my monkey just did, for the others to see: a number that's new each time, the act its last two bits)
