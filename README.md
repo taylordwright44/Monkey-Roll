@@ -47,6 +47,8 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
   20 m/s for a 4 m one, so a speed pad (`S.boost`) comes first.
 - **Speed effects** (`render/speedfx.js`, from cel-coop): on a boost or very fast, a wider view, blurred edges, speed lines and
   afterimages. They can be turned off in the menu, and are to start with where the system asks for less motion.
+- **Mines** (`game/mines.js`, `S.mine` in a stage): whoever touches one tells the others, and each machine throws its own ball.
+  Mines close together go off one after another, and are back after eight seconds.
 - **Holes** (`game/cut.js`) are cut with three-bvh-csg as a stage is built: `holes: [ … ]` on a box, disc or wall.
 - **Pieces that overlap** at the same height get a layer each, drawn that bit nearer the camera, so they don't flicker.
 - **The land** round a stage (`render/land.js`) is made up from noise, only to look at; `render/themes.js` has the colours.
@@ -70,6 +72,8 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 
 ## The models
 
-`public/models` is made by `tools/make-models.mjs` from a character pack made for this game: the monkey with its eight
-animations, and the ball. Only the monkey's picture is made smaller. **Who made it, and on what terms, isn't recorded here yet.**
-Which animation plays when: `render/moves.js`.
+`public/models` is made by `tools/make-models.mjs` from two character packs made for this game: the monkey, the snailcat and
+the ball they share. Meshes are packed with Draco and pictures are KTX2, which stay compressed on the graphics card; anything
+added should be too (`npm test` checks). three's decoders are copied next to a build by `vite.config.js`. **Who made the packs,
+and on what terms, isn't recorded here yet.** Another character with the same eight animations: add it to
+`game/characters.js`. Which animation plays when: `render/moves.js`.

@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { GAME_NAME, MAX_PLAYERS, saved, save } from '../game/name.js';
 import { COURSES } from '../game/levels.js';
+import { CHARACTERS } from '../game/characters.js';
 import { COLORS } from '../game/game.js';
 import { MUSIC } from '../game/music.js';
 import { READY, RESULTS, MIX, COUNTS, LIVES } from '../game/match.js';
@@ -20,7 +21,7 @@ export function createUI( { me, on } ) {
 	root.innerHTML = `
 	<section id="title" hidden>
 		<h1>${ esc( GAME_NAME ).replace( ' ', ' <br>' ) }</h1>
-		<div class="who"><input id="pname" maxlength="18" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"><div class="swatches"></div></div>
+		<div class="who"><div class="name"><input id="pname"maxlength="18" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"><div class="picks"></div></div><div class="swatches"></div></div>
 		<div class="go"><button class="big" data-a="solo">Play solo</button><button class="big alt" data-a="host">Host a game</button></div>
 		<form class="join"><input id="code" maxlength="8" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Game code"><button class="alt">Join</button></form>
 		<p class="status" role="status"></p>
@@ -59,7 +60,8 @@ export function createUI( { me, on } ) {
 	name.addEventListener( 'change', () => { me.name = name.value.trim(); save( 'name', me.name ); } );
 	$( '.join' ).addEventListener( 'submit', ( e ) => { e.preventDefault(); on.join( code.value ); } );
 	const swatches = () => COLORS.map( ( c ) => `<button data-a="color" data-v="${ c }" style="--c:${ c }" class="${ c === me.color ? 'on' : '' }" aria-label="ball colour ${ c }"></button>` ).join( '' );
-	const drawSwatches = () => { $( '#title .swatches' ).innerHTML = swatches(); lobbyHtml = ''; };
+	const picks = () => Object.entries( CHARACTERS ).map( ( [ id, c ] ) => `<button data-a="character" data-v="${ id }" class="${ id === me.character ? 'on' : '' }" aria-pressed="${ id === me.character }" title="${ c.name }"><img src="${ import.meta.env.BASE_URL }models/${ id }.webp" alt=""><span>${ c.name }</span></button>` ).join( '' );
+	const drawSwatches = () => { $( '#title .swatches' ).innerHTML = swatches(); $( '#title .picks' ).innerHTML = picks(); lobbyHtml = ''; };
 	$( '#music' ).value = saved( 'music', MUSIC ); $( '#music' ).addEventListener( 'input', ( e ) => on.music( + e.target.value ) );
 	$( '#vol' ).value = saved( 'volume', 0.6 ); $( '#vol' ).addEventListener( 'input', ( e ) => on.volume( + e.target.value ) );
 	$( '#res' ).value = String( saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) ); $( '#res' ).addEventListener( 'change', ( e ) => on.scale( + e.target.value ) );
@@ -138,7 +140,7 @@ export function createUI( { me, on } ) {
 				const html = `
 				${ s ? `<div class="code"><small>Game code</small><b>${ esc( s.code ) }</b><button class="alt" data-a="copy">Copy invite link</button></div>` : '<h2>Solo</h2>' }
 				${ s ? `<ul class="players">${ peopleHtml( list, s, true ) }</ul><small class="count">${ list.length } of ${ MAX_PLAYERS } players</small>` : '' }
-				<div class="swatches">${ swatches() }</div>
+				<div class="picks">${ picks() }</div><div class="swatches">${ swatches() }</div>
 				<h3>Course</h3><div class="courses">${ COURSES.map( ( c, i ) => `<button data-a="course" data-v="${ i }" ${ dis } class="${ c.theme } ${ i === S.pick ? 'on' : '' }"><b>${ c.name }</b><small>${ c.level } · ${ c.stages.length } stages</small></button>` ).join( '' ) }<button data-a="course" data-v="${ MIX }" ${ dis } class="mix ${ S.pick === MIX ? 'on' : '' }"><b>Random mix</b><small>Any stage, any order</small></button></div>
 				${ S.pick === MIX ? seg( 'How many stages', 'count', o.count, COUNTS.map( ( n ) => [ n, n || 'All' ] ) ) : '' }
 				${ seg( 'Jumping', 'jump', o.jump, [ [ 0, 'Off' ], [ 1, 'Jump' ], [ 2, 'Super' ] ] ) }

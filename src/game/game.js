@@ -11,6 +11,8 @@ import { startSpot } from './stage.js';
 import { createCollider, newBall, stepBall, throughGoal, clearWay, jumpBall, boostBall, R, DT } from './physics.js';
 import { createMatch, READY } from './match.js';
 import { createBumps } from './bump.js';
+import { createMines, blast, BLAST } from './mines.js';
+import { createMineView } from '../render/mine-view.js';
 import { sound } from './audio.js';
 
 export const COLORS = [ '#ff4d5e', '#2f9bff', '#ffc21f', '#34c759', '#b45cff', '#ff8a2b', '#25d0c8', '#ff6fb5' ];
@@ -20,8 +22,8 @@ const OUT = 1.2, GHOST = 1.6; // s: falling, before being put back; then not to 
 
 export function createGame( { engine, models, input, me } ) {
 
-	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx;
-	const mine = createAvatar( models, scene ), avatars = new Map();
+	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx, mineView = createMineView( scene );
+	const mine = createAvatar( models, scene, me.character ), avatars = new Map();
 	let net = null, title = true;
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me ? true : !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
 	const myId = () => net?.session.me ?? 'me';
@@ -30,8 +32,9 @@ export function createGame( { engine, models, input, me } ) {
 
 	// ---- my ball
 	const b = newBall(), prev = { x: 0, y: 0, z: 0 }, lean = { x: 0, z: 0 }, tip = { x: 0, y: 0 };
+	let mines = null, jolt = 0; // (jolt: the camera's, from a blast)
 	let stage = null, C = null, at = '', st = 'wait', stT = 0, ghost = 0, acc = 0, asked = new Set(), playground = new Map(), wasPhase = '', beep = 9, face = 0;
-	const power = { hop: 0, wait: 0, on: 0, puff: 0, pad: 0 }; // s: a jump still wanted; till the next boost; boosting still; till the next puff
+	const power = { hop: 0, wait: 0, on: 0, puff: 0, pad: 0, flung: 0 }; // s: a jump still wanted; till the next boost; boosting still; till the next puff; a pad's; thrown by a mine
 	const bumps = createBumps( { send: ( id, d ) => net?.session.sendDirect( id, d ) } );
 	const cam = { yaw: 0, y: 0, pitch: PITCH, clear: 1, wide: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true, watch: null };
 	const place = () => {
@@ -44,7 +47,7 @@ export function createGame( { engine, models, input, me } ) {
 	const setState = ( s ) => { st = s; stT = 0; };
 	const enter = ( course, i ) => {
 
-		stage = getStage( course, i ); C = createCollider( stage );
+		stage = getStage( course, i ); C = createCollider( stage ); mines = createMines( stage );
 		const T = engine.theme( stage.theme );
 		land.set( T ); land.under( stage ); view.set( stage );
 		place(); setState( 'roll' ); ghost = 0; asked = new Set(); playground = new Map(); cam.snap = true; cam.watch = null; cam.wide = 0; view.tape.visible = true; power.hop = power.wait = power.on = 0;
@@ -72,6 +75,12 @@ export function createGame( { engine, models, input, me } ) {
 		if ( b.boosted ) { if ( ! power.pad ) { sound.boost(); fx.burst( b.x, b.y, b.z, { n: 10, speed: 5, colors: [ 0xff8a1f, 0xffe27a, 0xffffff ] } ); } power.pad = 0.35; power.on = Math.max( power.on, 0.5 ); }
 		if ( b.warped ) { const o = b.warped.to; prev.x = b.x; prev.y = b.y; prev.z = b.z; sound.warp(); fx.burst( b.x, b.y, b.z, { n: 20, speed: 5, colors: [ 0xff8a1f, 0xffffff ] } ); face = cam.yaw = o.yaw; cam.snap = true; return; }
 		if ( others.length ) { const h = bumps.step( b, others, now ); if ( h ) knocked( h ); }
+		if ( mines.count && st === 'roll' && ! ghost && ! title && ( M.state.phase === 'play' || M.state.phase === 'lobby' ) ) {
+
+			const i = mines.trip( b, T );
+			if ( i >= 0 && mines.light( i, T ) && net ) for ( const id of net.others.keys() ) net.session.sendDirect( id, { k: 'mine', i, n: M.state.n } );
+
+		}
 		if ( st === 'roll' && M.state.phase === 'play' && stage.goal && throughGoal( stage.goal, prev.x, prev.y, prev.z, b.x, b.y, b.z ) ) {
 
 			act( { type: 'goal', n: M.state.n, t: T } ); setState( 'in' ); sound.goal(); view.tape.visible = false;
@@ -124,6 +133,15 @@ export function createGame( { engine, models, input, me } ) {
 		acc = Math.min( acc + dt, 0.1 );
 		for ( let t = T - acc; acc >= DT; acc -= DT, t += DT ) if ( free && ! paused && st !== 'dead' ) { step( t, solid, now ); for ( const o of solid ) { o.x += o.vx * DT; o.z += o.vz * DT; } } else { prev.x = b.x; prev.y = b.y; prev.z = b.z; }
 		const f = acc / DT, x = prev.x + ( b.x - prev.x ) * f, y = prev.y + ( b.y - prev.y ) * f, z = prev.z + ( b.z - prev.z ) * f;
+		for ( const o of mines.step( T ) ) { // ---- mines going off: seen by all, felt by whoever's near
+
+			const far = Math.hypot( o.x - b.x, o.y - b.y, o.z - b.z ), hit = st === 'roll' && ! ghost && ! title && free && ! paused ? blast( b, o ) : 0;
+			mineView.boom( o.x, o.y, o.z ); fx.burst( o.x, o.y + 0.3, o.z, { n: 26, speed: 9, up: 6, size: 0.13, life: 1, g: 14, colors: [ 0xffe27a, 0xff8a1f, 0x3a4152 ] } );
+			sound.boom( Math.max( 0, 1 - far / 30 ) ); jolt = Math.max( jolt, 1 - far / ( BLAST * 2.4 ) );
+			if ( hit > 0.1 ) { does( ACT.hit ); power.flung = 1.4; }
+
+		}
+		jolt *= Math.exp( - 5 * dt );
 		// (out of lives: no more of this stage but to watch)
 		if ( S.phase === 'play' && S.players[ myId() ]?.out && ( st === 'roll' || ( st === 'out' && stT > OUT ) ) ) setState( 'dead' );
 		if ( st === 'out' && stT > OUT ) { place(); setState( 'roll' ); ghost = GHOST; cam.snap = true; }
@@ -140,11 +158,11 @@ export function createGame( { engine, models, input, me } ) {
 			gone[ i ] = 1; sound.banana( q.worth > 1 ); fx.burst( q.x, q.y, q.z, { n: q.worth > 1 ? 24 : 9 } );
 
 		} );
-		view.update( T - DT, now / 1000, gone, false, dt );
+		view.update( T - DT, now / 1000, gone, false, dt ); mineView.update( mines, stage.mines, T - DT, now / 1000, dt, b );
 
 		// ---- everyone drawn
 		const speed = Math.hypot( b.vx, b.vz ), cheer = st === 'in' || title;
-		mine.visible = st !== 'dead'; mine.color = me.color; mine.alpha = ghost ? 0.45 + 0.25 * Math.sin( now / 60 ) : cam.clear < 0.4 && ! title ? 0.35 : 1;
+		mine.visible = st !== 'dead'; mine.color = me.color; mine.character = me.character; mine.alpha = ghost ? 0.45 + 0.25 * Math.sin( now / 60 ) : cam.clear < 0.4 && ! title ? 0.35 : 1;
 		mine.update( { x, y, z, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground || b.loop || ! free || b.air < 0.12, boost: power.on > 0, cheer: cheer && ( ! title || Math.sin( now / 2600 ) > 0.55 ), face: title || st === 'in' ? Math.atan2( camera.position.x - x, camera.position.z - z ) : face }, dt );
 		if ( ! title && st === 'roll' ) trail.at( 'me', x, y, z, { speed: Math.hypot( speed, b.loop ? b.vy : 0 ), boost: power.on > 0, color: me.color, turn: mine.turn } );
 		if ( speed > 0.7 ) face = mine.yaw;
@@ -156,7 +174,8 @@ export function createGame( { engine, models, input, me } ) {
 			for ( const o of net.others.values() ) {
 
 				let a = avatars.get( o.id );
-				if ( ! a ) avatars.set( o.id, a = createAvatar( models, scene ) );
+				if ( ! a ) avatars.set( o.id, a = createAvatar( models, scene, o.character ) );
+				a.character = o.character;
 				a.visible = !! o.shown && o.st.n === S.n && o.st.s !== 4;
 				if ( ! a.visible ) continue;
 				a.color = /^#[0-9a-f]{6}$/i.test( o.color ?? '' ) ? o.color : '#cccccc';
@@ -196,7 +215,7 @@ export function createGame( { engine, models, input, me } ) {
 
 			cam.yaw += inp.turn;
 			// (looking with the mouse: only the mouse turns it. Else it comes round behind)
-			if ( v > 1.2 && ! inp.turn && ! input.locked && cam.wide < 0.2 ) { const d = Math.atan2( Math.sin( Math.atan2( vx, vz ) - cam.yaw ), Math.cos( Math.atan2( vx, vz ) - cam.yaw ) ); cam.yaw += d * Math.min( 1, dt * Math.min( 3, 0.5 + v * 0.22 ) * ( Math.abs( d ) > 2.5 ? 0.25 : 1 ) ); }
+			if ( v > 1.2 && ! inp.turn && ! input.locked && cam.wide < 0.2 && ! power.flung ) { const d = Math.atan2( Math.sin( Math.atan2( vx, vz ) - cam.yaw ), Math.cos( Math.atan2( vx, vz ) - cam.yaw ) ); cam.yaw += d * Math.min( 1, dt * Math.min( 3, 0.5 + v * 0.22 ) * ( Math.abs( d ) > 2.5 ? 0.25 : 1 ) ); }
 
 		}
 		if ( S.phase === 'ready' && ! title ) { // (a sweep down over the stage to the start)
@@ -222,6 +241,7 @@ export function createGame( { engine, models, input, me } ) {
 		if ( ! still ) camera.lookAt( v3.set( tx, ( drop ? y : cam.y ) + ( title ? 0.28 : 0.75 ), tz ) );
 		// (going fast, or whoever's watched is: speedfx.js)
 		rush.update( dt, title || still || st === 'in' && ! cam.watch ? 0 : Math.hypot( vx, vz, ! cam.watch && b.loop ? b.vy : 0 ), ! cam.watch && st === 'roll' && power.on > 0 ); rush.shake( camera );
+		if ( jolt > 0.01 ) { const j = jolt * jolt * 0.05; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
 		if ( title ) camera.setViewOffset( innerWidth, innerHeight, innerWidth > 800 ? - innerWidth * 0.17 : 0, innerWidth > 800 ? 0 : innerHeight * 0.24, innerWidth, innerHeight ); else if ( camera.view?.enabled ) camera.clearViewOffset();
 		if ( ! still ) engine.light( tx, ty, tz );
 
@@ -231,14 +251,21 @@ export function createGame( { engine, models, input, me } ) {
 
 	return {
 		M, act, frame, hud, camera, view, land, ball: b, cam, avatars, mine, input, trail,
+		get mines() { return mines; },
+		get stage() { return stage; },
 		get myId() { return myId(); },
 		get net() { return net; },
 		get title() { return title; },
 		play( link = null ) { net = link; title = false; at = ''; wasPhase = ''; if ( ! net ) M.start( null ); },
 		stopped() { M.stop(); title = true; at = ''; for ( const a of avatars.values() ) a.dispose(); avatars.clear(); net = null; },
-		direct( from, d ) { const o = net?.others.get( from ); if ( d?.k !== 'bump' || ! o || ! M.state.opts.collide || st !== 'roll' || ghost || ( M.state.phase !== 'play' && M.state.phase !== 'lobby' ) ) return; const h = bumps.receive( from, d, b, performance.now() ); if ( h ) knocked( h ); },
+		direct( from, d ) {
+
+			if ( d?.k === 'mine' ) { if ( net?.others.has( from ) && d.n === M.state.n && ( M.state.phase === 'play' || M.state.phase === 'lobby' ) && Number.isInteger( d.i ) ) mines?.light( d.i, M.clock() ); return; }
+			const o = net?.others.get( from ); if ( d?.k !== 'bump' || ! o || ! M.state.opts.collide || st !== 'roll' || ghost || ( M.state.phase !== 'play' && M.state.phase !== 'lobby' ) ) return; const h = bumps.receive( from, d, b, performance.now() ); if ( h ) knocked( h );
+
+		},
 		/** every place's materials used once, behind the loading screen */
-		async warm( say ) { for ( const [ i, c ] of COURSES.entries() ) { say( `Building ${ c.name }` ); at = '-'; enter( i, Math.max( 0, c.stages.findIndex( ( q, k ) => getStage( i, k ).warps.length ) ) ); fx.burst( b.x, b.y, b.z, { life: 9 } ); for ( const d of [ 0, 0, 2 ] ) trail.at( 'warm', b.x, b.y, b.z + d, { speed: 30, color: me.color } ); frame( 0.001, performance.now() ); engine.render(); await new Promise( ( r ) => setTimeout( r, 20 ) ); } fx.update( 99 ); at = ''; }
+		async warm( say ) { for ( const [ i, c ] of COURSES.entries() ) { say( `Building ${ c.name }` ); at = '-'; enter( i, Math.max( 0, c.stages.findIndex( ( q, k ) => getStage( i, k ).warps.length || getStage( i, k ).mines.length ) ) ); mineView.boom( b.x, b.y, b.z ); fx.burst( b.x, b.y, b.z, { life: 9 } ); for ( const d of [ 0, 0, 2 ] ) trail.at( 'warm', b.x, b.y, b.z + d, { speed: 30, color: me.color } ); frame( 0.001, performance.now() ); engine.render(); await new Promise( ( r ) => setTimeout( r, 20 ) ); } fx.update( 99 ); at = ''; }
 	};
 
 }

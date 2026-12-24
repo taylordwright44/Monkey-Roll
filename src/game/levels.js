@@ -1,6 +1,6 @@
 // The courses and their stages (stage.js builds them). Every one can be finished: test/levels.test.js rolls a bot through
 // each, along its route.
-import { buildStage, KIND } from './stage.js';
+import { buildStage, smoothLine, KIND } from './stage.js';
 
 const { sin, cos, PI, abs, max, min, floor } = Math;
 const smooth = ( t ) => { t = max( 0, min( 1, t ) ); return t * t * ( 3 - 2 * t ); };
@@ -188,6 +188,52 @@ export const COURSES = [
 			for ( const [ x, z ] of [ [ - 5, 11 ], [ 5, 17.6 ], [ - 5, 24 ], [ 5, 30.5 ] ] ) S.banana( x, y( z ), z );
 			S.bunch( - 6, y( 34 ), 34 );
 			S.route( [ 0, 5, { v: 3 } ], [ - 4.6, 10, { v: 4, r: 0.8 } ], [ - 4.7, 13.2, { v: 3, r: 0.6 } ], [ - 2, 16.6, { v: 3, r: 0.7 } ], [ 2.4, 17.6, { v: 3, r: 0.7 } ], [ 5, 18.4, { v: 3, r: 0.6 } ], [ 4.8, 20.4, { v: 3, r: 0.5 } ], [ 2, 22.6, { v: 3, r: 0.7 } ], [ - 2, 24.4, { v: 3, r: 0.6 } ], [ - 5, 25.2, { v: 3, r: 0.6 } ], [ - 5, 27, { v: 3, r: 0.5 } ], [ - 2.6, 29.6, { v: 3, r: 0.7 } ], [ 2, 30.8, { v: 3, r: 0.6 } ], [ 4.6, 31.4, { v: 3, r: 0.6 } ], [ 4, 34, { v: 3, r: 0.6 } ], [ 1, 37, { v: 4 } ], [ 0, 41 ], [ 0, 48 ] );
+
+		} },
+		{ name: 'Minefield', make( S ) {
+
+			pad( S );
+			S.box( 0, 0, 20.5, 14, 34 );
+			// (rows across, a way through each; one touched takes its row with it)
+			const gaps = [ 4, - 3.6, 2.6, - 4, 3 ], Z = ( k ) => 9 + k * 5.6;
+			gaps.forEach( ( g, k ) => { for ( let x = - 6; x <= 6; x += 2 ) if ( abs( x - g ) > 2.1 ) S.mine( x, 0, Z( k ) ); } );
+			S.path( [ [ 0, 0, 37.4 ], [ 0, 0, 44 ] ], { w: 4 } );
+			end( S, 0, 0, 48 );
+			gaps.forEach( ( g, k ) => S.banana( g, 0, Z( k ) ) );
+			S.bananas( [ - 5.6, 0, 11.8 ], [ - 5.6, 0, 11.8 ], 1 ); S.bananas( [ 5.6, 0, 17.4 ], [ 5.6, 0, 17.4 ], 1 ); S.bunch( - 5.4, 0, 23 );
+			S.route( ...gaps.flatMap( ( g, k ) => [ [ g, Z( k ) - 2.6, { v: 4, r: 0.6 } ], [ g, Z( k ) + 1.2, { v: 4, r: 0.6 } ] ] ), [ 0, 37, { v: 4, r: 0.8 } ], [ 0, 52 ] );
+
+		} },
+		{ name: 'Powder Trail', make( S ) {
+
+			pad( S, 0, 7, 0 );
+			// (down a winding ledge with nothing at its edges, a mine on the inside of every bend)
+			const way = [ [ 0, 7, 3.5 ], [ 0, 6.6, 9 ], [ - 8, 5.6, 16 ], [ - 9, 5, 23 ], [ 0, 4, 29 ], [ 8, 3, 35 ], [ 9, 2.4, 42 ], [ 0, 1.2, 48 ], [ - 2, 0.5, 54 ], [ 0, 0, 60 ], [ 0, 0, 64 ] ];
+			S.path( way, { w: 5.4 } );
+			end( S, 0, 0, 68 );
+			// (at( f, u ): f of the way along, u m to the left of the middle)
+			const line = smoothLine( way ), at = ( f, u ) => { const i = min( line.length - 2, floor( f * ( line.length - 1 ) ) ), p = line[ i ], q = line[ i + 1 ], l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 2 ] - p[ 2 ] ); return [ p[ 0 ] + ( q[ 2 ] - p[ 2 ] ) / l * u, p[ 1 ], p[ 2 ] - ( q[ 0 ] - p[ 0 ] ) / l * u ]; };
+			const side = ( k ) => ( k % 2 ? 1 : - 1 ), F = ( k ) => 0.1 + k * 0.088;
+			for ( let k = 0; k < 10; k ++ ) { S.mine( ...at( F( k ), 1.5 * side( k ) ) ); if ( k % 2 ) S.banana( ...at( F( k ), - 1.7 * side( k ) ) ); }
+			S.bunch( 0, 0, 62.6 );
+			S.route( [ 0, 4, { v: 4, r: 0.8 } ], ...Array.from( { length: 10 }, ( _, k ) => { const [ x, , z ] = at( F( k ), - 1.2 * side( k ) ); return [ x, z, { v: 4, r: 0.7 } ]; } ), [ 0, 61, { v: 4 } ], [ 0, 72 ] );
+
+		} },
+		{ name: 'Short Fuse', make( S ) {
+
+			pad( S );
+			// (mines on patrol, a turning floor with some on it, then a row that slides both ways)
+			S.box( 0, 0, 15, 10, 23 );
+			const go = ( w, o, a = 4 ) => ( T ) => ( { x: a * sin( T * w + o ) } );
+			for ( const [ z, w, o ] of [ [ 9, 1.05, 0 ], [ 15, - 1.2, 1 ], [ 21, 1.35, 2 ] ] ) S.moving( 0, 0, z, go( w, o ) ).mine( 0, 0, 0 );
+			const wheel = S.moving( 0, 0, 33, ( T ) => ( { yaw: T * 0.45 } ) ).disc( 0, 0, 0, 6.2 );
+			for ( let k = 0; k < 4; k ++ ) wheel.mine( sin( k * PI / 2 ) * 4.4, 0, cos( k * PI / 2 ) * 4.4 );
+			S.box( 0, 0, 47, 8, 15 );
+			S.moving( 0, 0, 44, go( 1.1, 0, 2.6 ) ).mine( - 1.1, 0, 0 ); S.moving( 0, 0, 50, go( - 1.3, 1, 2.6 ) ).mine( 1.1, 0, 0 );
+			S.path( [ [ 0, 0, 54.4 ], [ 0, 0, 59 ] ], { w: 4 } );
+			end( S, 0, 0, 63 );
+			S.bananas( [ - 3.6, 0, 12 ], [ 3.6, 0, 12 ], 3 ); S.bananas( [ 3.6, 0, 18 ], [ - 3.6, 0, 18 ], 3 ); S.bananas( [ 0, 0, 47 ], [ 0, 0, 57 ], 2 ); S.bunch( 0, 0, 33 );
+			S.route( [ 0, 6.2, { v: 5, r: 0.7, safe: 6 } ], [ 0, 12, { v: 5, r: 0.7, safe: 6 } ], [ 0, 18, { v: 5, r: 0.7, safe: 6 } ], [ 0, 24.8, { v: 5, r: 0.7, safe: 7 } ], [ 0, 33, { v: 5, r: 0.9, safe: 7 } ], [ 0, 41, { v: 5, r: 0.7, safe: 6 } ], [ 0, 47, { v: 5, r: 0.7, safe: 6 } ], [ 0, 54, { v: 5 } ], [ 0, 67 ] );
 
 		} }
 	] },
@@ -610,6 +656,7 @@ export const LOBBY = { name: 'Playground', theme: 'meadow', make( S ) {
 	S.box( 0, 1.5, 11.2, 5, 3, { h: 1.5 } ); S.box( 0, 0.76, 7.1, 5, 5.6, { h: 0.3, pitch: - 0.28 } );
 	S.bunch( 0, 1.5, 11.2 );
 	S.trampoline( - 4.5, 0.12, - 3.5, 1.7, 11 ); S.banana( - 4.5, 2.6, - 3.5 );
+	S.mine( 9.5, 0, - 6 ); S.mine( 11.4, 0, - 5 ); // (to try)
 
 } };
 

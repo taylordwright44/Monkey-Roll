@@ -16,6 +16,11 @@ button.big { font-size: 19px; font-weight: 900; padding: 13px 22px; }
 input, select { border: 3px solid var(--ink); border-radius: 12px; background: #fff; padding: 9px 12px; min-width: 0; }
 h1, h2, h3 { margin: 0; font-weight: 900; }
 .card, #lobby { background: var(--paper); border: 4px solid var(--ink); border-radius: 24px; box-shadow: 0 8px 0 rgba(20, 33, 61, .35); }
+.name { display: flex; gap: 8px; } .name input { flex: 1; min-width: 0; }
+.picks { display: flex; gap: 8px; }
+.picks button { display: flex; align-items: center; gap: 8px; flex: 1; padding: 3px 10px 3px 5px; background: var(--paper); box-shadow: none; opacity: .72; } .picks button.on { background: var(--sun); opacity: 1; }
+.picks img { width: 40px; height: 40px; display: block; }
+#title .picks button { flex: none; padding: 1px 3px; } #title .picks span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .swatches { display: flex; gap: 7px; }
 .swatches button { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--c); box-shadow: none; }
 .swatches .on { outline: 3px solid var(--ink); outline-offset: 2px; }

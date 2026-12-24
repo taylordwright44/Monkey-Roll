@@ -2,7 +2,7 @@
 // what's drawn (render/stage-view.js): triangles in groups, group 0 still, the others each with its own movement.
 //
 //   const stage = buildStage( level )
-//   → { groups: [ { pos, nrm, uv, kind, layer, x, y, z, yaw, move, bouncy, spring, reach } ], warps: [ { x, y, z, yaw, to } ], bananas: [ { x, y, z, worth } ], goal, start,
+//   → { groups: [ { pos, nrm, uv, kind, layer, x, y, z, yaw, move, bouncy, spring, reach } ], warps: [ { x, y, z, yaw, to } ], bananas: [ { x, y, z, worth } ], mines: [ { x, y, z, n, g } ], goal, start,
 //       route, low, box, limit }
 //
 // Builder (level.make( S )); y is a piece's top; yaw 0 faces +z:
@@ -14,6 +14,7 @@
 //   S.warp( x, y, z, yaw, X, Y, Z, YAW )   a ring to roll into, and the one it comes out of
 //   S.loop( x, y, z, yaw, { r, w, shift, bananas } )   a loop: in at x, y, z, out `shift` m to its +x side of there; it takes ~20 m/s (r 4)
 //   S.boost( x, y, z, { yaw, w, d, v, pitch } )   a pad that sends the ball off at v m/s, the way it points
+//   S.mine( x, y, z )   a landmine, set down on the floor there; of a moving part: goes with it (mines.js)
 //   S.moving( x, y, z, move, yaw )   → the same builder, for a part of its own that moves: move( T ) → { x, y, z, yaw, pitch, roll }
 //   S.banana( x, y, z )   S.bananas( [ x, y, z ], [ x, y, z ], n )   S.bunch( x, y, z )   (worth 10)
 
@@ -64,8 +65,8 @@ function group( x = 0, y = 0, z = 0, yaw = 0, move = null ) {
 
 export function buildStage( level ) {
 
-	const groups = [ group() ], bananas = [], warps = [], boosts = [];
-	const stage = { groups, bananas, warps, boosts, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name };
+	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [];
+	const stage = { groups, bananas, warps, boosts, mines, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name };
 
 	const builder = ( g ) => {
 
@@ -277,6 +278,7 @@ export function buildStage( level ) {
 				return builder( m );
 
 			},
+			mine( x, y, z ) { mines.push( { x, y, z, n: [ 0, 1, 0 ], g: g === groups[ 0 ] ? null : g } ); return S; },
 			banana( x, y, z ) { bananas.push( { x, y: y + 0.75, z, worth: 1 } ); return S; },
 			bananas( a, b, n ) { for ( let i = 0; i < n; i ++ ) { const f = n > 1 ? i / ( n - 1 ) : 0; S.banana( ...a.map( ( v, k ) => v + ( b[ k ] - v ) * f ) ); } return S; },
 			ring( x, y, z, r, n ) { for ( let i = 0; i < n; i ++ ) S.banana( x + Math.sin( i / n * 6.283 ) * r, y, z + Math.cos( i / n * 6.283 ) * r ); return S; },
@@ -287,6 +289,22 @@ export function buildStage( level ) {
 
 	};
 	level.make( builder( groups[ 0 ] ) );
+
+	for ( const m of mines ) if ( ! m.g ) { // (onto the floor, and leaning as it does)
+
+		const { pos: P, nrm: N, kind: K } = groups[ 0 ]; let best = 1.2, y = null;
+		for ( let t = 0; t < P.length; t += 9 ) {
+
+			if ( N[ t + 1 ] < 0.5 || K[ t / 3 ] !== KIND.floor ) continue;
+			const [ ax, az, bx, bz, cx, cz ] = [ P[ t ], P[ t + 2 ], P[ t + 3 ], P[ t + 5 ], P[ t + 6 ], P[ t + 8 ] ], d = ( bz - cz ) * ( ax - cx ) + ( cx - bx ) * ( az - cz ); if ( Math.abs( d ) < 1e-9 ) continue;
+			const u = ( ( bz - cz ) * ( m.x - cx ) + ( cx - bx ) * ( m.z - cz ) ) / d, v = ( ( cz - az ) * ( m.x - cx ) + ( ax - cx ) * ( m.z - cz ) ) / d, w = 1 - u - v; if ( u < - 1e-6 || v < - 1e-6 || w < - 1e-6 ) continue;
+			const q = P[ t + 1 ] * u + P[ t + 4 ] * v + P[ t + 7 ] * w; if ( Math.abs( q - m.y ) < best ) { best = Math.abs( q - m.y ); y = q; m.n = [ N[ t ], N[ t + 1 ], N[ t + 2 ] ]; }
+
+		}
+		if ( y === null ) throw new Error( `${ level.name }: no floor for a mine at ${ m.x }, ${ m.z }` );
+		m.y = y;
+
+	}
 
 	const box = { x0: Infinity, y0: Infinity, z0: Infinity, x1: - Infinity, y1: - Infinity, z1: - Infinity };
 	for ( const g of groups ) {

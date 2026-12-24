@@ -1,6 +1,6 @@
 // Starts the page: the picture, the title, then a game alone, hosted, or joined with a code.
 // URL: ?join=CODE (fills it in); for tests ?solo=1 or ?host=1 (straight in), name=, t=loop (tabs of one browser, no
-// internet), lag= (ms), course=, stage= (starts there), webgl (no WebGPU).
+// internet), lag= (ms), character=, course=, stage= (starts there), webgl (no WebGPU).
 import { createEngine } from './render/engine.js';
 import { loadModels } from './render/avatar.js';
 import { createGame, COLORS } from './game/game.js';
@@ -13,12 +13,14 @@ import { createVoice } from './net/voice.js';
 import { GAME_NAME, saved, save } from './game/name.js';
 import { unlock, setVolume } from './game/audio.js';
 import { createMusic, MUSIC } from './game/music.js';
+import { known } from './game/characters.js';
 import { U } from './render/shade.js';
 
 const q = new URLSearchParams( location.search ), load = document.querySelector( '#load' );
 document.title = GAME_NAME;
-const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ) ?? COLORS[ Math.floor( Math.random() * COLORS.length ) ] };
+const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ), color: saved( 'color' ) ?? COLORS[ Math.floor( Math.random() * COLORS.length ) ] };
 if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ 0 ];
+const look = () => ( { color: me.color, character: me.character } );
 const myName = () => ( me.name || 'Monkey' ).slice( 0, 18 );
 // (what a ban goes by: made up here, says nothing about anyone)
 let tag = saved( 'tag' );
@@ -30,7 +32,7 @@ try {
 	say( 'Starting' );
 	const engine = await createEngine( { scale: saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) } );
 	say( 'Fetching the monkeys' );
-	const models = await loadModels(), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } );
+	const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } );
 	await G.warm( say );
 	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); engine.speedFx.enabled = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
 	const music = createMusic(); music.volume = saved( 'music', MUSIC );
@@ -62,7 +64,7 @@ try {
 		async host() {
 
 			ui.busy( true ); ui.status( 'Making a game…' );
-			try { enter( await Session.host( { transport: transport(), name: myName(), look: { color: me.color }, tag, seed: 0, config: { voice: saved( 'voice', true ) } } ) ); } catch ( e ) { failed( e ); }
+			try { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { voice: saved( 'voice', true ) } } ) ); } catch ( e ) { failed( e ); }
 
 		},
 		async join( code ) {
@@ -71,7 +73,7 @@ try {
 			ui.busy( true ); ui.status( 'Joining…' );
 			try {
 
-				const s = await Session.join( { transport: transport(), code, name: myName(), look: { color: me.color }, tag } );
+				const s = await Session.join( { transport: transport(), code, name: myName(), look: look(), tag } );
 				ui.status( 'Waiting to be let in…' );
 				let snap = null;
 				s.on( 'denied', ( why ) => failed( new Error( why ) ) );
@@ -81,7 +83,8 @@ try {
 			} catch ( e ) { failed( e ); }
 
 		},
-		color( c ) { me.color = c; save( 'color', c ); online?.setLook( { color: c } ); ui.redraw(); },
+		color( c ) { me.color = c; save( 'color', c ); online?.setLook( look() ); ui.redraw(); },
+		character( c ) { me.character = known( c ); save( 'character', me.character ); online?.setLook( look() ); ui.redraw(); },
 		async copy( _, b ) { const url = `${ location.origin }${ location.pathname }?join=${ online.code }`; try { await navigator.clipboard.writeText( url ); b.textContent = 'Copied'; } catch { prompt( 'Invite link:', url ); } },
 		kick( id ) { online?.kick( id ); },
 		ban( id ) { online?.kick( id, true ); },

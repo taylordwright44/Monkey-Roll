@@ -1,5 +1,5 @@
 // Sounds, all made here (Web Audio): the ball's rumble, knocks, bananas, the countdown, the goal.
-let ctx = null, out = null, roll = null, volume = 0.6;
+let ctx = null, out = null, roll = null, noise = null, volume = 0.6;
 export function unlock() {
 
 	if ( ctx ) { if ( ctx.state !== 'running' ) ctx.resume(); return ctx; }
@@ -9,7 +9,7 @@ export function unlock() {
 	let last = 0;
 	for ( let i = 0; i < n; i ++ ) { last = ( last + 0.03 * ( Math.random() * 2 - 1 ) ) / 1.03; d[ i ] = last * 3.2; }
 	const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-	src.buffer = b; src.loop = true; f.type = 'lowpass'; f.frequency.value = 200; g.gain.value = 0;
+	noise = b; src.buffer = b; src.loop = true; f.type = 'lowpass'; f.frequency.value = 200; g.gain.value = 0;
 	src.connect( f ).connect( g ).connect( out ); src.start();
 	roll = { f, g };
 	return ctx;
@@ -38,6 +38,17 @@ export const sound = {
 	tick() { tone( 520, 520, 0.12, { type: 'square', gain: 0.1 } ); },
 	go() { tone( 1040, 1040, 0.4, { type: 'square', gain: 0.12 } ); },
 	goal() { [ 523, 659, 784, 1047, 1319 ].forEach( ( f, i ) => tone( f, f, 0.32, { gain: 0.2, at: i * 0.085 } ) ); },
+	/** a mine; near: 0 … 1 */
+	boom( near ) {
+
+		if ( ! ctx || ctx.state !== 'running' ) return;
+		const s = ctx.currentTime, k = 0.15 + 0.85 * near, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+		src.buffer = noise; f.type = 'lowpass'; f.frequency.setValueAtTime( 500 + 3500 * near, s ); f.frequency.exponentialRampToValueAtTime( 90, s + 0.7 );
+		g.gain.setValueAtTime( 0.9 * k, s ); g.gain.exponentialRampToValueAtTime( 0.001, s + 0.8 );
+		src.connect( f ).connect( g ).connect( out ); src.start( s, Math.random() ); src.stop( s + 0.85 );
+		tone( 130, 32, 0.5, { type: 'sine', gain: 0.55 * k } );
+
+	},
 	fall() { tone( 700, 90, 0.8, { gain: 0.2 } ); },
 	over() { [ 440, 370, 311 ].forEach( ( f, i ) => tone( f, f * 0.97, 0.3, { gain: 0.18, at: i * 0.2 } ) ); }
 };

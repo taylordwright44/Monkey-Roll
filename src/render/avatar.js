@@ -1,25 +1,26 @@
-// A monkey in its ball. The monkey (public/models/monkey.glb) stays upright, faces the way it's going and moves as moves.js
+// A monkey, or whoever was picked (game/characters.js), in its ball. The monkey (public/models/monkey.glb) stays upright, faces the way it's going and moves as moves.js
 // says; the ball (ball.glb) rolls round it: clear glass with a breath of the player's colour, bumpers in it, and gold
 // studs that light up on a boost.
 import * as THREE from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { uniform, texture, uv, vec3, vec4, float, mix, pow, max, dot, smoothstep, normalView, positionViewDirection, normalWorld, normalize } from 'three/tsl';
 import { U, toon } from './shade.js';
 import { createMoves } from './moves.js';
+import { loadAll } from './assets.js';
+import { CHARACTERS, known } from '../game/characters.js';
 import { R } from '../game/physics.js';
 
-export const SCALE = R / 0.62, FEET = - 0.475 * SCALE; // (made for a ball of 0.62 m)
+export const SCALE = R / 0.62; // (made for a ball of 0.62 m)
 export { ACT } from './moves.js';
 
-export async function loadModels( base = import.meta.env.BASE_URL ) {
+export async function loadModels( renderer ) {
 
-	const L = new GLTFLoader(), [ m, b ] = await Promise.all( [ L.loadAsync( base + 'models/monkey.glb' ), L.loadAsync( base + 'models/ball.glb' ) ] );
-	m.scene.traverse( ( o ) => { if ( o.isMesh ) { o.material = toon( { colorNode: texture( o.material.map, uv() ).rgb, rim: 0.35 } ); o.castShadow = true; o.frustumCulled = false; } } );
+	const ids = Object.keys( CHARACTERS ), [ b, ...them ] = await loadAll( renderer, [ 'ball', ...ids ] ), who = {};
+	for ( const [ i, m ] of them.entries() ) { who[ ids[ i ] ] = { body: m.scene, clips: m.animations }; m.scene.traverse( ( o ) => { if ( o.isMesh ) { o.material = toon( { colorNode: texture( o.material.map, uv() ).rgb, rim: 0.35 } ); o.castShadow = true; o.frustumCulled = false; } } ); }
 	const ball = {};
 	b.scene.updateMatrixWorld( true );
 	b.scene.traverse( ( o ) => { if ( o.isMesh ) ball[ { Mat_Ball_Glass: 'glass', Mat_Ball_PlayerColor: 'trim', Mat_Ball_BoostGlow: 'studs' }[ o.material.name ] ] = o.geometry.clone().applyMatrix4( o.matrixWorld ); } );
-	return { monkey: m.scene, clips: m.animations, ball };
+	return { who, ball };
 
 }
 
@@ -43,19 +44,32 @@ function looks() {
 
 }
 
-export function createAvatar( models, scene ) {
+export function createAvatar( models, scene, character = 'monkey' ) {
 
-	const root = new THREE.Group(), body = clone( models.monkey ), shell = new THREE.Group(), inner = new THREE.Group();
-	inner.add( body ); body.scale.setScalar( SCALE ); body.position.y = FEET;
+	const root = new THREE.Group(), shell = new THREE.Group(), inner = new THREE.Group();
 	root.add( inner, shell );
 	scene.add( root );
 	const paint = { tint: new THREE.Color( 0xffffff ), fade: 1, glow: 0 }; // (this ball's: read by its materials, above)
 	for ( const [ k, order ] of [ [ 'trim', 4 ], [ 'studs', 4 ], [ 'glass', 5 ] ] ) { const o = new THREE.Mesh( models.ball[ k ], looks()[ k ] ); o.userData.paint = paint; o.castShadow = true; o.renderOrder = order; o.scale.setScalar( SCALE ); shell.add( o ); }
 
-	const moves = createMoves( body, models.clips ), axis = new THREE.Vector3();
+	const axis = new THREE.Vector3();
+	let who = null, body = null, moves = null;
+	const leave = () => { moves.stop(); inner.remove( body ); body.traverse( ( o ) => o.skeleton?.dispose() ); };
+	const be = ( id ) => {
+
+		id = known( id ); if ( id === who ) return;
+		if ( body ) leave();
+		who = id; body = clone( models.who[ id ].body ); body.scale.setScalar( SCALE ); body.position.y = CHARACTERS[ id ].feet * SCALE; inner.add( body );
+		moves = createMoves( body, models.who[ id ].clips, CHARACTERS[ id ].once );
+
+	};
+	be( character );
 	let yaw = 0, lean = 0;
 	return {
-		root, moves,
+		root,
+		get moves() { return moves; },
+		get character() { return who; },
+		set character( id ) { be( id ); },
 		set color( c ) { paint.tint.set( c ); },
 		set alpha( a ) { paint.fade = a; },
 		get visible() { return root.visible; },
@@ -81,7 +95,7 @@ export function createAvatar( models, scene ) {
 			moves.update( { speed: v, ground: st.ground, boost: st.boost, cheer: st.cheer }, dt );
 
 		},
-		dispose() { moves.stop(); scene.remove( root ); }
+		dispose() { leave(); scene.remove( root ); }
 	};
 
 }

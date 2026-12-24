@@ -9,7 +9,7 @@ export const ACT = { jump: 1, super: 2, hit: 3 };
 const ONCE = { [ ACT.jump ]: [ 'Jump', 0.4, 1.1 ], [ ACT.super ]: [ 'Super_Jump', 0.9, 1.15 ], [ ACT.hit ]: [ 'Collision_Hit', 0, 1.6 ] };
 const ease = ( a, b, v ) => { const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
-export function createMoves( body, clips ) {
+export function createMoves( body, clips, other = {} ) { // (other: { Jump: [ from, faster ] }, where not as above)
 
 	const mixer = new AnimationMixer( body ), A = Object.fromEntries( clips.map( ( c ) => [ c.name, mixer.clipAction( c ) ] ) ), W = {};
 	for ( const [ k, a ] of Object.entries( A ) ) { W[ k ] = k === 'Idle' ? 1 : 0; a.play().setEffectiveWeight( W[ k ] ); a.time = Math.random() * a.getClip().duration; }
@@ -20,7 +20,7 @@ export function createMoves( body, clips ) {
 		play( act ) {
 
 			if ( ! ONCE[ act ] || ( act === ACT.hit && once && once !== 'Collision_Hit' ) ) return; // (a knock doesn't cut a jump short)
-			const [ k, at, rate ] = ONCE[ act ];
+			const k = ONCE[ act ][ 0 ], [ at, rate ] = other[ k ] ?? ONCE[ act ].slice( 1 );
 			once = k; age = 0; A[ k ].reset().play().time = at; A[ k ].setEffectiveTimeScale( rate );
 
 		},

@@ -17,12 +17,12 @@ export function link( session, M ) {
 	session.on( 'action', ( from, a ) => M.act( from, a, { ownerId: session.ownerId } ) );
 	const roster = ( members ) => {
 
-		for ( const m of members ) if ( m.id !== session.me ) { const o = others.get( m.id ) ?? { id: m.id, st: null, shown: null }; Object.assign( o, { name: String( m.name ).slice( 0, 24 ), color: m.look?.color, order: m.order } ); others.set( m.id, o ); }
+		for ( const m of members ) if ( m.id !== session.me ) { const o = others.get( m.id ) ?? { id: m.id, st: null, shown: null }; Object.assign( o, { name: String( m.name ).slice( 0, 24 ), color: m.look?.color, character: m.look?.character, order: m.order } ); others.set( m.id, o ); }
 		for ( const id of [ ...others.keys() ] ) if ( ! members.some( ( m ) => m.id === id ) ) others.delete( id );
 
 	};
 	session.on( 'roster', roster ); roster( session.members );
-	session.on( 'look', ( id, look ) => { const o = others.get( id ); if ( o ) o.color = look?.color; } );
+	session.on( 'look', ( id, look ) => { const o = others.get( id ); if ( o ) { o.color = look?.color; o.character = look?.character; } } );
 	session.on( 'pose', ( id, p ) => {
 
 		const o = others.get( id );

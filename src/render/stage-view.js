@@ -102,7 +102,7 @@ export function createStageView( scene ) {
 				geo.setAttribute( 'uv', new THREE.BufferAttribute( g.uv, 2 ) ); geo.setAttribute( 'kind', new THREE.BufferAttribute( g.kind, 1 ) ); geo.setAttribute( 'layer', new THREE.BufferAttribute( g.layer, 1 ) );
 				const mesh = new THREE.Mesh( geo, mat );
 				mesh.castShadow = mesh.receiveShadow = true;
-				mesh.matrixAutoUpdate = false;
+				mesh.matrixAutoUpdate = false; mesh.visible = g.pos.length > 0; // (a part that only carries a mine)
 				scene.add( mesh );
 				return { g, mesh, still: ! g.move, kick: 0 };
 
