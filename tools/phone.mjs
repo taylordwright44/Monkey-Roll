@@ -3,7 +3,7 @@
 import { openChrome, sleep } from './chrome.mjs';
 const out = process.argv.find( ( a ) => a.startsWith( '--out=' ) )?.slice( 6 ), only = process.argv.find( ( a ) => a.startsWith( '--size=' ) )?.slice( 7 ), bad = [];
 const ok = ( v, what ) => { console.log( ( v ? '  ok   ' : '  FAIL ' ) + what ); if ( ! v ) bad.push( what ); };
-const c = await openChrome( { size: '900,900', limit: 170, soft: true } );
+const c = await openChrome( { size: '900,900', limit: 170, soft: true, flags: [ '--mute-audio' ] } );
 try {
 
 	for ( const [ w, h ] of [ [ 320, 568 ], [ 360, 640 ], [ 390, 844 ], [ 844, 390 ] ] ) {
@@ -23,7 +23,7 @@ try {
 			const L = [ ...box ]; for ( let i = 0; i < L.length; i ++ ) for ( let j = i + 1; j < L.length; j ++ ) { const [ e, a ] = L[ i ], [ f, b ] = L[ j ]; if ( e.contains( f ) || f.contains( e ) || !! panel( e ) !== !! panel( f ) || ( panel( e ) && ( e.dataset.a === 'start' || f.dataset.a === 'start' ) ) || e.closest( '.seg' ) && f.closest( '.seg' ) ) continue; if ( Math.min( a.right, b.right ) - Math.max( a.left, b.left ) > 2 && Math.min( a.bottom, b.bottom ) - Math.max( a.top, b.top ) > 2 ) out.push( name( e ) + ' over ' + name( f ) ); }
 			return out; } )()` ); ok( ! r.length, `${ n } fits ${ r.slice( 0, 6 ).join( ', ' ) }` ); };
 		const touch = ( type, ...p ) => t.send( 'Input.dispatchTouchEvent', { type, touchPoints: p.map( ( [ x, y, id ] ) => ( { x, y, id } ) ) } ), tap = async ( s ) => { const [ x, y ] = await t.ev( `( () => { const e = document.querySelector( ${ JSON.stringify( s ) } ); e.scrollIntoView( { block: 'center' } ); const b = e.getBoundingClientRect(); return [ b.x + b.width / 2, b.y + b.height / 2 ]; } )()` ); await touch( 'touchStart', [ x, y, 9 ] ); await touch( 'touchEnd' ); await sleep( 250 ); };
-		ok( await t.ev( '__mr.G.input.touch' ), 'taken for a phone' ); await fits( 'title' );
+		ok( await t.ev( '__mr.G.input.touch' ), 'taken for a phone' ); await fits( 'title' ); await tap( '#menu-btn' ); await fits( 'settings' ); await tap( '[data-a=resume]' );
 		await tap( '[data-a=host]' ); await t.until( '!! __mr.session?.code', 9000 ); await tap( '[data-a=jump][data-v="2"]' ); await tap( '[data-a=boost]' ); await tap( '[data-a=lives][data-v="3"]' );
 		ok( await t.ev( `( ( o ) => o.jump === 2 && o.boost && o.lives === 3 )( __mr.G.M.state.opts ) && ! document.querySelector( '.stick:not([hidden])' )` ), 'the lobby\'s switches work by thumb' ); await t.ev( `document.querySelector( '#lobby' ).scrollTop = 0, 1` ); await fits( 'lobby' );
 		await tap( '[data-a=fold]' ); await fits( 'playground' ); ok( await t.ev( `document.querySelectorAll( '.stick:not([hidden])' ).length === 2` ), 'panel put away: two sticks' );

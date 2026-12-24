@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { GAME_NAME, MAX_PLAYERS, saved, save } from '../game/name.js';
 import { COURSES } from '../game/levels.js';
 import { COLORS } from '../game/game.js';
+import { MUSIC } from '../game/music.js';
 import { READY, RESULTS, MIX, COUNTS, LIVES } from '../game/match.js';
 
 const esc = ( s ) => String( s ).replace( /[&<>"']/g, ( c ) => `&#${ c.charCodeAt( 0 ) };` );
@@ -39,7 +40,8 @@ export function createUI( { me, on } ) {
 		<button data-a="resume" class="big">Back to the game</button>
 		<div class="code" hidden><small>Game code: friends can join now</small><b></b><button class="alt" data-a="copy">Copy invite link</button></div>
 		<ul class="players" id="mlist"></ul>
-		<label>Sound <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+		<label>Music <input type="range" id="music" min="0" max="1" step="0.05"></label>
+		<label>Sound effects <input type="range" id="vol" min="0" max="1" step="0.05"></label>
 		<label class="mouse"><span>Mouse speed</span> <input type="range" id="mouse" min="0.3" max="2.5" step="0.1"></label>
 		<label class="voice">Microphone <select id="mic"><option value="ptt">Hold T to talk</option><option value="open">Always on</option><option value="off">Off</option></select></label>
 		<label class="voice">Voices <input type="range" id="voices" min="0" max="2" step="0.1"></label>
@@ -58,6 +60,7 @@ export function createUI( { me, on } ) {
 	$( '.join' ).addEventListener( 'submit', ( e ) => { e.preventDefault(); on.join( code.value ); } );
 	const swatches = () => COLORS.map( ( c ) => `<button data-a="color" data-v="${ c }" style="--c:${ c }" class="${ c === me.color ? 'on' : '' }" aria-label="ball colour ${ c }"></button>` ).join( '' );
 	const drawSwatches = () => { $( '#title .swatches' ).innerHTML = swatches(); lobbyHtml = ''; };
+	$( '#music' ).value = saved( 'music', MUSIC ); $( '#music' ).addEventListener( 'input', ( e ) => on.music( + e.target.value ) );
 	$( '#vol' ).value = saved( 'volume', 0.6 ); $( '#vol' ).addEventListener( 'input', ( e ) => on.volume( + e.target.value ) );
 	$( '#res' ).value = String( saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) ); $( '#res' ).addEventListener( 'change', ( e ) => on.scale( + e.target.value ) );
 
@@ -81,7 +84,7 @@ export function createUI( { me, on } ) {
 
 		if ( e.target.closest?.( 'input, textarea, select' ) ) return;
 		if ( e.key === 'Enter' && on.online() && ! e.target.closest?.( 'button' ) ) { line.hidden = false; line.focus(); e.preventDefault(); }
-		if ( e.key === 'Escape' && ! e.repeat && ! justFreed && $( '#title' ).hidden && $( '#over' ).hidden ) ui.menu();
+		if ( e.key === 'Escape' && ! e.repeat && ! justFreed && ( $( '#title' ).hidden || ! $( '#menu' ).hidden ) && $( '#over' ).hidden ) ui.menu();
 
 	} );
 
@@ -116,11 +119,11 @@ export function createUI( { me, on } ) {
 		update( G ) {
 
 			const h = G.hud, S = G.M.state, title = h.phase === 'title';
-			if ( titleOn !== title ) { titleOn = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).hidden = title; $( '#chat' ).hidden = title; if ( title ) { log.innerHTML = ''; $( '#asks' ).innerHTML = ''; } }
+			if ( titleOn !== title ) { titleOn = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).hidden = false; $( '#menu-btn' ).textContent = title ? '⚙️' : '☰'; $( '#menu-btn' ).ariaLabel = title ? 'Settings' : 'Menu'; $( '#menu h2' ).textContent = title ? 'Settings' : 'Paused?'; $( '#menu [data-a=resume]' ).textContent = title ? 'Done' : 'Back to the game'; $( '#menu .note' ).hidden = $( '#menu [data-a=leave]' ).hidden = title; $( '#chat' ).hidden = title; if ( title ) { log.innerHTML = ''; $( '#asks' ).innerHTML = ''; } }
 			const list = people( G ), by = new Map( list.map( ( p ) => [ p.id, p ] ) ), host = isHost( G );
 			root.classList.toggle( 'host', host );
 			$( '#menu .note' ).textContent = G.net ? 'The others play on.' : 'The clock keeps going.';
-			for ( const b of root.querySelectorAll( '#menu .host' ) ) b.hidden = ! host || S.phase === 'lobby' || ( b.dataset.a === 'skip' && S.phase !== 'play' );
+			for ( const b of root.querySelectorAll( '#menu .host' ) ) b.hidden = title || ! host || S.phase === 'lobby' || ( b.dataset.a === 'skip' && S.phase !== 'play' );
 
 			// ---- the lobby
 			const lobby = $( '#lobby' ), touch = G.input.touch; justFreed = G.input.justFreed; input = G.input;

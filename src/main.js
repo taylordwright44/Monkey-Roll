@@ -12,6 +12,7 @@ import { link } from './net/link.js';
 import { createVoice } from './net/voice.js';
 import { GAME_NAME, saved, save } from './game/name.js';
 import { unlock, setVolume } from './game/audio.js';
+import { createMusic, MUSIC } from './game/music.js';
 import { U } from './render/shade.js';
 
 const q = new URLSearchParams( location.search ), load = document.querySelector( '#load' );
@@ -32,7 +33,8 @@ try {
 	const models = await loadModels(), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } );
 	await G.warm( say );
 	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); engine.speedFx.enabled = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
-	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, unlock );
+	const music = createMusic(); music.volume = saved( 'music', MUSIC );
+	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );
 
 	const state = () => G.M.state;
 	let online = null, voice = null;
@@ -104,12 +106,13 @@ try {
 		again() { G.act( { type: 'start', course: state().pick } ); input.wanted = true; input.lock(); },
 		skip() { G.act( { type: 'next' } ); ui.menu( false ); },
 		lobby() { G.act( { type: 'lobby' } ); ui.menu( false ); },
-		resume() { ui.menu( false ); input.lock(); },
+		resume() { ui.menu( false ); if ( ! G.title ) input.lock(); },
 		leave() { ui.menu( false ); if ( online ) online.leave(); else { G.stopped(); G.M.start( { ...G.M.full(), phase: 'lobby', players: {}, taken: {}, n: state().n + 1 } ); G.M.stop(); } },
 		end() { ui.menu( false ); online?.end(); },
 		title() { location.assign( location.pathname ); },
 		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },
 		rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); },
+		music( v ) { music.volume = v; save( 'music', v ); },
 		volume( v ) { setVolume( v ); save( 'volume', v ); },
 		scale( v ) { engine.scale = v; engine.resize(); save( 'scale', v ); }
 	} } );
@@ -124,12 +127,12 @@ try {
 		const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 );
 		last = now;
 		U.time.value = now / 1000;
-		G.frame( dt, now ); voice?.update();
+		G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : G.hud.stage?.theme ?? 'title' );
 		ui.update( G );
 		engine.render();
 
 	} );
-	window.__mr = { G, engine, get session() { return online; }, get voice() { return voice; } };
+	window.__mr = { G, engine, music, get session() { return online; }, get voice() { return voice; } };
 	load.remove();
 	if ( q.get( 'join' ) ) ui.code = q.get( 'join' );
 	if ( q.has( 'solo' ) ) { G.play( null ); if ( q.has( 'course' ) ) G.act( { type: 'start', course: + q.get( 'course' ), idx: + ( q.get( 'stage' ) ?? 0 ) } ); }

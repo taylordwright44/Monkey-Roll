@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { createLand } from '../render/land.js';
 import { createStageView } from '../render/stage-view.js';
-import { createAvatar, ACT } from '../render/avatar.js';
+import { SCALE, createAvatar, ACT } from '../render/avatar.js';
 import { createTrail } from '../render/speedfx.js';
 import { createFx } from '../render/fx.js';
 import { COURSES, getStage } from './levels.js';
@@ -20,7 +20,7 @@ const OUT = 1.2, GHOST = 1.6; // s: falling, before being put back; then not to 
 
 export function createGame( { engine, models, input, me } ) {
 
-	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene ), rush = engine.speedFx;
+	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx;
 	const mine = createAvatar( models, scene ), avatars = new Map();
 	let net = null, title = true;
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me ? true : !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );

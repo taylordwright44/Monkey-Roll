@@ -1,12 +1,12 @@
 // The feeling of speed, from cel-coop: on a boost, a speed pad, or just very fast, the view widens, its edges blur toward the
 // middle and darken a little, white lines stream out, the camera trembles. All by one amount, rush (0 … 1, eased). In the
-// display pass, skipped while there's none. And afterimages: a fast ball, anyone's, leaves copies of its cage behind.
+// display pass, skipped while there's none. And afterimages: a fast ball, anyone's, leaves see-through copies of itself behind.
 //
 //   const fx = createSpeedFx();  fx.update( dt, speed, boosting );  fx.shake( camera );  fx.widen   (degrees, to add to the fov)
 //   fx.sample( tex )   TSL: the scene (rgba) blurred   fx.lines(), fx.dark()   TSL: added, and multiplied, after the grade
-//   const trail = createTrail( scene );  trail.at( key, x, y, z, { speed, boost, color, turn } );  trail.update( dt )
+//   const trail = createTrail( scene, models.ball, SCALE );  trail.at( key, x, y, z, { speed, boost, color, turn } );  trail.update( dt )
 import * as THREE from 'three/webgpu';
-import { Fn, If, uniform, texture, screenUV, screenCoordinate, uv, vec2, vec3, vec4, float, length, atan, fract, floor, abs, max, step, mix, smoothstep, hash, mrt, normalView, positionView, positionViewDirection } from 'three/tsl';
+import { Fn, If, uniform, texture, screenUV, vec2, vec3, vec4, float, length, atan, fract, floor, abs, max, dot, mix, smoothstep, hash, normalView, positionView, positionViewDirection } from 'three/tsl';
 
 const FROM = 13, FULL = 28, TAPS = 6; // m/s: some of it, all of it
 const { smoothstep: ramp } = THREE.MathUtils;
@@ -75,17 +75,21 @@ export function createSpeedFx() {
 
 const SPACING = 1.25, LIFE = 0.32, POOL = 40; // m apart; s each
 
-export function createTrail( scene ) {
+export function createTrail( scene, ball, size ) {
 
-	// (one material: each copy's own colour and how much of it is left are looked up as it's drawn)
-	const left = uniform( 1 ).onObjectUpdate( ( { object } ) => object.userData.left ?? 1 ), tint = uniform( new THREE.Color() ).onObjectUpdate( ( { object }, self ) => { self.value.copy( object.userData.tint ?? self.value ); } );
-	const m = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, alphaTest: 0.5 } ), u = uv();
-	const grid = max( step( 0.88, abs( fract( u.x.mul( 8 ) ).sub( 0.5 ) ).mul( 2 ) ), step( 0.84, abs( fract( u.y.mul( 5 ) ).sub( 0.5 ) ).mul( 2 ) ) ), rim = smoothstep( 0.62, 0.76, float( 1 ).sub( abs( normalView.dot( positionViewDirection ) ) ) );
-	m.colorNode = mix( tint, vec3( 1 ), rim.mul( 0.4 ).add( 0.3 ) ).mul( left.mul( 0.7 ).add( 0.8 ) );
-	// (dissolving, not fading; and none of it right in front of the camera)
-	m.opacityNode = max( grid, rim ).mul( step( hash( screenCoordinate.x.add( screenCoordinate.y.mul( 1789 ) ) ), left.mul( smoothstep( 1.4, 3, positionView.z.negate() ) ) ) );
-	m.mrtNode = mrt( { normal: vec4( normalView, 1 ) } );
-	const geo = new THREE.SphereGeometry( 0.5, 24, 12 ), all = Array.from( { length: POOL }, () => { const o = new THREE.Mesh( geo, m ); o.visible = false; o.frustumCulled = false; o.userData = { left: 1, tint: new THREE.Color(), t: LIFE, k: 0 }; scene.add( o ); return o; } );
+	// (the ball's own parts, see-through: its bumpers in the player's colour, its gold studs, the line round its glass. One material a
+	// part: each copy's colour and how much of it is left are looked up as it's drawn. None of it right in front of the camera)
+	const left = uniform( 1 ).onObjectUpdate( ( { object } ) => object.userData.ghost?.left ?? 1 ), tint = uniform( new THREE.Color() ).onObjectUpdate( ( { object }, self ) => { self.value.copy( object.userData.ghost?.tint ?? self.value ); } );
+	const seeThrough = ( color, much ) => { const m = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ); m.colorNode = vec4( color, left.mul( much ).mul( smoothstep( 1.4, 3, positionView.z.negate() ) ) ); return m; };
+	const round = smoothstep( 0.45, 0.1, max( dot( normalView, positionViewDirection ), 0 ) );
+	const parts = [ [ ball.trim, seeThrough( mix( tint, vec3( 1 ), 0.15 ), 0.8 ) ], [ ball.studs, seeThrough( vec3( 1, 0.7, 0.1 ), 0.8 ) ], [ ball.glass, seeThrough( mix( tint, vec3( 1 ), 0.35 ), round.mul( 0.45 ).add( 0.06 ) ) ] ];
+	const all = Array.from( { length: POOL }, () => {
+
+		const o = new THREE.Group(), ghost = { left: 1, tint: new THREE.Color(), t: LIFE, k: 0 };
+		for ( const [ geo, m ] of parts ) { const p = new THREE.Mesh( geo, m ); p.frustumCulled = false; p.renderOrder = 3; p.userData.ghost = ghost; o.add( p ); }
+		o.visible = false; o.userData = ghost; scene.add( o ); return o;
+
+	} );
 	const seen = new Map(); let next = 0;
 	return {
 		get count() { return all.filter( ( o ) => o.visible ).length; },
@@ -99,12 +103,12 @@ export function createTrail( scene ) {
 			if ( s.gone < SPACING ) return;
 			s.gone = 0;
 			const o = all[ next ], q = o.userData; next = ( next + 1 ) % POOL;
-			q.t = 0; q.k = k; q.left = k; q.tint.set( color ); o.position.set( x, y, z ); if ( turn ) o.quaternion.copy( turn ); o.scale.setScalar( 0.95 ); o.visible = true;
+			q.t = 0; q.k = k; q.left = k; q.tint.set( color ); o.position.set( x, y, z ); if ( turn ) o.quaternion.copy( turn ); o.scale.setScalar( size * 0.95 ); o.visible = true;
 
 		},
 		update( dt ) {
 
-			for ( const o of all ) if ( o.visible ) { const q = o.userData; q.t += dt; const f = 1 - q.t / LIFE; if ( f <= 0 ) { o.visible = false; continue; } q.left = q.k * f * 0.9; o.scale.setScalar( 0.6 + 0.35 * f ); }
+			for ( const o of all ) if ( o.visible ) { const q = o.userData; q.t += dt; const f = 1 - q.t / LIFE; if ( f <= 0 ) { o.visible = false; continue; } q.left = q.k * f * 0.9; o.scale.setScalar( size * ( 0.7 + 0.25 * f ) ); }
 			for ( const [ k, s ] of seen ) if ( ++ s.mark > 2 ) seen.delete( k );
 
 		}

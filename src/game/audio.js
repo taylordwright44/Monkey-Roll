@@ -2,8 +2,8 @@
 let ctx = null, out = null, roll = null, volume = 0.6;
 export function unlock() {
 
-	if ( ctx ) { if ( ctx.state === 'suspended' ) ctx.resume(); return; }
-	try { ctx = new AudioContext(); } catch { return; }
+	if ( ctx ) { if ( ctx.state !== 'running' ) ctx.resume(); return ctx; }
+	try { ctx = new AudioContext(); } catch { return null; }
 	out = ctx.createGain(); out.gain.value = volume; out.connect( ctx.destination );
 	const n = ctx.sampleRate * 2, b = ctx.createBuffer( 1, n, ctx.sampleRate ), d = b.getChannelData( 0 );
 	let last = 0;
@@ -12,6 +12,7 @@ export function unlock() {
 	src.buffer = b; src.loop = true; f.type = 'lowpass'; f.frequency.value = 200; g.gain.value = 0;
 	src.connect( f ).connect( g ).connect( out ); src.start();
 	roll = { f, g };
+	return ctx;
 
 }
 export function setVolume( v ) { volume = v; if ( out ) out.gain.value = v; }

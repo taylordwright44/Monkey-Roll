@@ -53,6 +53,21 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 
 `game/name.js` holds the game's name, the most players, and its id on Netlib (Poki's peer-to-peer matchmaking).
 
+## The music
+
+`game/music.js` plays one song for the title and the lobby and one for each course's land. `tools/make-music.mjs` makes
+`public/music` from the downloads, all equally loud. By their file names, the songs and who made them are:
+
+| Where | Song | By |
+| --- | --- | --- |
+| Title, lobby | Monkey Game | danyvin |
+| Meadow | The Mountain (Retro Game) | not given |
+| Canyon | Tranquil Fields (Eastern) | nakaradaalexander |
+| Snowy Peaks | Castle in the Mist (Magical Orchestral) | geoffharvey |
+| Jungle | Drum and Bass Jungle | echoes_of_lumen |
+| Mushroom Hollow | Lofi Midnight Club | alex-morgan |
+| Breezy Hills | Aurec House | not given |
+
 ## The models
 
 `public/models` is made by `tools/make-models.mjs` from a character pack made for this game: the monkey with its eight
