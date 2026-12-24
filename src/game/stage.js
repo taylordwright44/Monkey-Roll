@@ -25,6 +25,7 @@
 //   S.asteroid( x, y, z, r, move )   a rock afloat   S.satellite( x, y, z, { reach, speed, arms, upright, phase } )   its wings sweep the floor, or (upright) go round like a fan's, across the way
 //   S.ferris( x, y, z, { r, speed, n, yaw, phase } )   a big wheel, its middle there, to go through (+z, as it's yawed) between n spokes; all of it solid
 //   S.moving( x, y, z, move, yaw )   → the same builder, for a part of its own that moves: move( T ) → { x, y, z, yaw, pitch, roll }
+//        (its .group.gone = ( T ) => true: not solid then, only drawn)
 //   S.slab( x, y, z, w, d, faces, { pad: v, … } )   a haunted floor (KIND.spook), the middle of its top there; faces 'up' 'down' 'left' (−x) 'right' or an angle rolled (+: its top toward −x);
 //        down is into it for whoever's on it. pad: a trampoline of it instead (w: across; v m/s; to: [ x, y, z ], a point of the floor across from it: it throws there). A path or a box can be haunted too: kind: KIND.spook; a path's bank may go right round (one width all along: straight on follows its edges)
 //   S.button( x, y, z, id, up )   rolled over: opens S.part( x, y, z, { lock: id } ) and makes S.part( x, y, z, { need: id } ) be there, for whoever did, till they fall (ids 1 … 9)

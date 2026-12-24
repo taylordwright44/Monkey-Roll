@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COURSES, getStage } from '../src/game/levels.js';
 import { startSpot } from '../src/game/stage.js';
-import { createCollider, newBall, stepBall, poseOf, toLocal, KIND } from '../src/game/physics.js';
+import { createCollider, newBall, stepBall, poseOf, toLocal, KIND, G, JUMP } from '../src/game/physics.js';
 import { roll } from './bot.js';
 
 // (just off track to ride, whichever way up that is)
@@ -35,3 +35,26 @@ COURSES.forEach( ( c, ci ) => c.stages.forEach( ( s, i ) => test( `${ c.name }: 
 	assert.ok( stage.bananas.length <= 60 && stage.bananas.some( ( b ) => b.worth === 10 ) || ci === 0 );
 
 } ) ) );
+
+test( 'the walls that come at you: in a hole as it sinks away, nobody\'s taken down through the floor; jumping alone clears neither kind, a trampoline only the low ones', () => {
+
+	const find = ( name ) => { for ( const [ c, q ] of COURSES.entries() ) { const i = q.stages.findIndex( ( s ) => s.name === name ); if ( i >= 0 ) return getStage( c, i ); } };
+	for ( const name of [ 'Hole in the Wall', 'Step Right Up!' ] ) {
+
+		const s = find( name ), C = createCollider( s ), walls = s.groups.filter( ( g ) => g.gone ); assert.equal( walls.length, 8 );
+		for ( const g of walls ) {
+
+			let T = 0; while ( ! g.gone( T ) ) T += 0.05;
+			const { x, z } = poseOf( g, T );
+			for ( let u = - 5; u <= 5; u += 0.5 ) { const b = newBall( x + u, 0.5, z ); for ( let i = 0; i < 240; i ++ ) stepBall( C, b, { x: 0, z: 0 }, T + i / 120 ); assert.ok( b.y > 0.4 && b.y < 0.6, `${ name }: ${ u } across, at ${ b.y }` ); }
+
+		}
+
+	}
+	const s = find( 'Step Right Up!' ), tops = s.groups.filter( ( g ) => g.gone ).map( ( g ) => Math.max( ...g.pos.filter( ( _, i ) => i % 3 === 1 ) ) ), up = ( v ) => v * v / ( 2 * G );
+	const pad = Math.max( ...s.groups.map( ( g ) => g.spring ) ), low = tops.filter( ( y ) => y < 3 ), tall = tops.filter( ( y ) => y >= 3 );
+	assert.ok( low.length === 3 && tall.length === 5 );
+	for ( const y of low ) assert.ok( up( JUMP[ 1 ] ) + 0.5 < y && up( pad ) > y + 1 );
+	for ( const y of tall ) assert.ok( up( pad ) + 1 < y && up( JUMP[ 2 ] ) + 1 < y );
+
+} );

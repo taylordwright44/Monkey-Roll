@@ -925,6 +925,60 @@ export const COURSES = [
 			S.route( [ 0, z + 40, { v: 13, on: ( b ) => b.z > z + 38 } ], [ 0, z + 58, { v: 7, on: ( b ) => b.z > z + 57 } ], ...[ 0, 1, 2, 3, 4 ].map( ( k ) => [ k % 2 ? X( k ) * 2.2 : 0, Z( k ), { v: 6 } ] ), [ 0, z1 + 5, { v: 6 } ], [ 0, 0, { track: u, v: 30 } ], [ q.x + 60, q.z, { v: 15, on: ( b ) => b.x > q.x + 58 } ], [ q.x + 83, q.z, { v: 10 } ] );
 
 		} },
+		{ name: 'Step Right Up!', limit: 150, make( S ) {
+
+			pad( S );
+			S.path( [ [ 0, 0, 3.5, 6 ], [ 0, 0, 9.4, 12 ] ], { rail: 2 } );
+			// one long straight, and walls coming down all of it: tall ones, each with a hole to be in front of, and low ones with none, to be over
+			// when they come: off a trampoline (nobody jumps that high alone). Pushed back by either, it's only ground lost: unless there's a pit behind
+			const W = 14, NEAR = 14, FAR = 122, H = 6.5, LOW = 2.1, V = 2.4, UP = 1.6, DOWN = 1.4, EVERY = 11.5;
+			const PITS = [ [ - 5, 33, 'star' ], [ 5, 47, 'round' ], [ - 5, 75, 'round' ], [ 5, 103, 'star' ] ];
+			S.box( 0, 0, 67, W, 116, { holes: PITS.map( ( [ x, z, flat ] ) => ( { x, z, flat, r: 1.5 } ) ) } );
+			const ROWS = [ 26, 40, 54, 68, 82, 96, 110 ].map( ( z, i ) => ( { z, xs: i % 2 ? [ 0 ] : [ - 4, 4 ] } ) ), PADS = ROWS.flatMap( ( { z, xs } ) => xs.map( ( x ) => [ x, z ] ) );
+			for ( const [ x, z ] of PADS ) S.trampoline( x, 0.02, z, 2.4, 13 );
+			// (null: a low one. Else its holes: across, shape, size)
+			const K = [ [ [ - 2.6, 'round', 1.9 ] ], null, [ [ - 3.6, 'heart', 2.4 ], [ 3.4, 'star', 2.6 ] ], null, [ [ 1.4, 'square', 1.5 ] ], [ [ - 1.8, 'monkey', 2.2 ] ], null, [ [ 3.8, 'flower', 2 ] ] ], N = K.length, ALL = N * EVERY, ON = ( FAR - NEAR ) / V;
+			const wall = ( k, T ) => {
+
+				const u = T + 34 - k * EVERY, t = u - floor( u / ALL ) * ALL, h = ( K[ k ] ? H : LOW ) + 0.8;
+				if ( t < UP ) return { y: ( smooth( t / UP ) - 1 ) * h, z: FAR };
+				if ( t < UP + ON ) return { y: 0, z: FAR - V * ( t - UP ), up: true };
+				if ( t < UP + ON + DOWN ) return { y: - smooth( ( t - UP - ON ) / DOWN ) * h, z: NEAR, down: true };
+				return { y: - 40, z: 60 };
+
+			};
+			K.forEach( ( holes, k ) => {
+
+				const w = S.moving( 0, 0, 0, ( T ) => { const { y, z } = wall( k, T ); return { y, z }; } ), h = holes ? H : LOW, kind = holes ? KIND.cane : KIND.wall; w.group.big = true; w.group.gone = ( T ) => !! wall( k, T ).down;
+				w.box( 0, h, 0, W + 0.6, 0.8, { h: h + 0.3, kind, side: kind, holes: holes?.map( ( [ x, up, r ] ) => ( { x, y: 0, z: 0, up, r } ) ) } );
+
+			} );
+			// (the two frames they come up in, and go down in)
+			for ( const z of [ NEAR, FAR ] ) { for ( const s of [ - 1, 1 ] ) S.wall( s * 7.95, - 0.9, z, 1.1, 1.5, 9 ); S.box( 0, 9.1, z, 18.4, 1.8, { h: 1.4, kind: KIND.rail, side: KIND.rail } ); S.box( 0, - 0.55, z, 17, 1.5, { h: 0.5, kind: KIND.side } ); }
+			S.path( [ [ 0, 0, 125, 12 ], [ 0, 0, 131, 6 ] ] ); end( S, 0, 0, 134.8 );
+			for ( const [ x, z ] of PADS ) S.banana( x, 3, z ); S.bananas( [ - 3, 0, 20 ], [ 3, 0, 20 ], 4 ); for ( const [ s, z ] of [ [ - 1, 47 ], [ 1, 61 ], [ 1, 75 ], [ - 1, 89 ], [ - 1, 103 ] ] ) { S.bananas( [ s * 5.6, 0, z ], [ s * 2.6, 0, z ], 2 ); } S.bunch( 0, 3.2, 96.01 );
+			const NO = [ ...PITS.map( ( [ x, z ] ) => [ x, z, 2.4 ] ), ...PADS.map( ( [ x, z ] ) => [ x, z, 3.1 ] ) ];
+			const aim = ( T, b ) => {
+
+				let near = null; for ( let k = 0; k < N; k ++ ) { const w = wall( k, T ); if ( w.up && w.z > b.z - 0.95 && ( ! near || w.z < near.z ) ) near = { z: w.z, k }; }
+				const hold = ( x, z, but = null ) => { // (there, but round the pits and the trampolines)
+
+					for ( const [ px, pz, r ] of NO ) if ( px !== but?.[ 0 ] || pz !== but?.[ 1 ] ) if ( abs( pz - b.z ) < r + 1 && abs( x - px ) < r ) { const to = px ? - Math.sign( px ) : x < 0 ? - 1 : 1; x = px + to * ( r + 0.1 ); if ( abs( b.x - px ) < r - 0.3 ) z = b.z + ( abs( pz - b.z ) > r - 0.7 ? Math.sign( b.z - pz ) * 0.6 : 0 ); }
+					return [ max( - 6.2, min( 6.2, x ) ), max( 11, z ) ];
+
+				};
+				if ( ! near ) return hold( b.x, b.z + 5 );
+				const d = near.z - b.z, holes = K[ near.k ];
+				if ( holes ) { const x = holes.map( ( h ) => h[ 0 ] ).reduce( ( a, h ) => ( abs( h - b.x ) < abs( a - b.x ) ? h : a ) ); return hold( x, abs( x - b.x ) < 0.4 ? b.z + 5 : d < 4 ? b.z - 3 : d < 7 ? b.z : b.z + 2.6 ); }
+				if ( ! b.ground && b.y > 1.2 ) return [ b.x, b.z + 5 ];
+				// (a low one: to the first trampoline it can be at before the wall is, a run-up short of it, and on as the wall gets there)
+				const row = ROWS.find( ( r ) => r.z > b.z - 1.5 && ( near.z - r.z ) / V > ( r.z - b.z - 3.3 ) / 5 + 0.6 ) ?? ROWS.findLast( ( r ) => r.z < b.z ) ?? ROWS[ 0 ], x = row.xs.reduce( ( a, h ) => ( abs( h - b.x ) < abs( a - b.x ) ? h : a ) );
+				return near.z - row.z < 3.6 && abs( b.x - x ) < 1.2 ? [ x, row.z + ( b.z > row.z ? 0 : 2 ) ] : hold( x, row.z - 3.9, [ x, row.z ] );
+
+			};
+			S.route( [ 0, 7, { v: 5 } ], [ 0, 11, { v: 5 } ], [ 0, 0, { v: 6, wait: () => false, at: ( T, b ) => aim( T, b ), on: ( b ) => b.z > 124 } ], [ 0, 130, { v: 5 } ], [ 0, 140 ] );
+
+		} },
 		{ name: 'The Big One', limit: 100, make( S ) {
 
 			pad( S, 0, 46, 0 );
@@ -1011,11 +1065,11 @@ export const COURSES = [
 				const u = T + 27 - k * EVERY, c = floor( u / ALL ), t = u - c * ALL, on = ( FAR - NEAR ) / V, x = 3.6 * rnd( c * N + k + 40 ) - 1.8;
 				if ( t < UP ) return { x, y: ( smooth( t / UP ) - 1 ) * ( H + 1 ), z: FAR, up: false };
 				if ( t < UP + on ) return { x, y: 0, z: FAR - V * ( t - UP ), up: true };
-				if ( t < UP + on + DOWN ) return { x, y: - smooth( ( t - UP - on ) / DOWN ) * ( H + 1 ), z: NEAR, up: false };
+				if ( t < UP + on + DOWN ) return { x, y: - smooth( ( t - UP - on ) / DOWN ) * ( H + 1 ), z: NEAR, up: false, down: true };
 				return { x, y: - 40, z: 44, up: false };
 
 			};
-			for ( let k = 0; k < N; k ++ ) { const w = S.moving( 0, 0, 0, ( T ) => { const { x, y, z } = wall( k, T ); return { x, y, z }; } ); w.group.big = true; w.box( 0, H - 0.3, 0, 21, 0.8, { h: H, kind: KIND.cane, side: KIND.cane, holes: [ { x: own( k ), y: 0, z: 0, up: K[ k ][ 0 ], r: K[ k ][ 1 ] } ] } ); }
+			for ( let k = 0; k < N; k ++ ) { const w = S.moving( 0, 0, 0, ( T ) => { const { x, y, z } = wall( k, T ); return { x, y, z }; } ); w.group.big = true; w.group.gone = ( T ) => !! wall( k, T ).down; w.box( 0, H - 0.3, 0, 21, 0.8, { h: H, kind: KIND.cane, side: KIND.cane, holes: [ { x: own( k ), y: 0, z: 0, up: K[ k ][ 0 ], r: K[ k ][ 1 ] } ] } ); }
 			S.path( [ [ 0, 0, 80.6, 6 ], [ 0, 0, 86, 4 ] ] ); end( S, 0, 0, 89.8 );
 			S.bananas( [ - 3, 0, 18 ], [ 3, 0, 18 ], 4 ); S.bananas( [ - 4.5, 0, 31 ], [ 4.5, 0, 31 ], 4 ); S.bananas( [ - 3, 0, 48 ], [ 3, 0, 48 ], 4 ); S.bananas( [ - 4, 0, 65 ], [ 4, 0, 65 ], 4 ); S.bunch( 0, 0, 72 );
 			const aim = ( T, b ) => {

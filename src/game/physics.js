@@ -193,6 +193,7 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 
 		const c = C[ i ], g = c.g;
 		if ( g.lock && b.open >> g.lock & 1 || g.need && ! ( b.open >> g.need & 1 ) ) continue; // (a gate that's open to it; a bridge that isn't there for it yet)
+		if ( g.gone?.( T + dt ) ) continue; // (a wall on its way down: it would take whoever's in its hole along, through the floor)
 		if ( g.move && Math.hypot( b.x - g.x, b.z - g.z ) > c.r + R + ( g.reach ?? 0 ) ) continue;
 		const o = g.move || g.x || g.y || g.z || g.yaw ? poseOf( g, T + dt ) : null;
 		let vs = null;
