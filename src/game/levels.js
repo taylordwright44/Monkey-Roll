@@ -21,6 +21,9 @@ const landing = ( S, x, y, z, w, d ) => { S.box( x, y, z - d / 2, w, d ); S.goal
 
 // (a ghost's round)
 const roam = ( x, y, z, dx, dz, w = 0.5, p = 0 ) => ( T ) => [ x + dx * sin( T * w + p ), y + 0.35 * sin( T * 1.7 + p ), z + dz * cos( T * w * 0.8 + p ) ];
+// (a fan in the floor and what floats over it, h up; and the bot's way up one, till it's that high)
+const lift = ( S, x, y, z, h, r = 2.6 ) => { S.fan( x, y, z, { h, r } ); for ( let k = 1; k < 4; k ++ ) S.fruit( [ x, y + 0.5 + h * k / 3.4, z ] ); };
+const rise = ( x, z, y ) => [ x, z, { v: 4, r: 1, wait: ( T, b ) => b.y > y } ];
 
 export const COURSES = [
 	{ name: 'Meadow', level: 'Easy', theme: 'meadow', stages: [
@@ -1168,6 +1171,195 @@ export const COURSES = [
 			S.bananas( [ x - 4, Y, z + 46 ], [ x + 4, Y, z + 46 ], 4 ); S.banana( x + 2, y1, z1 + 9 ); S.banana( x - 2, y1, z1 + 16 ); S.banana( x + 2, y1, z1 + 23 );
 			S.route( [ x, z + 46, { v: 16, on: ( b ) => b.z > z + 44 } ], [ x, z + 58, { v: 6 } ], ...[ 0, 1 ].map( ( k ) => [ x, Z( k ) - 2.4, { v: 5, r: 0.6, wait: ( T ) => abs( hx( k, T + 0.65 ) - x ) < 0.5 } ] ), [ x - 0.8, z + 78, { v: 5, r: 1 } ], ...[ 0, 1, 2 ].map( ( k ) => [ C( k )[ 0 ], C( k )[ 2 ], { land: C( k )[ 1 ] } ] ), [ x, z1 + 2, { land: y1, r: 1.6 } ],
 				[ x, z1 + 5, { v: 3, r: 0.7 } ], [ x + 2, z1 + 9, { v: 4, r: 0.7 } ], [ x, z1 + 12.6, { v: 4, r: 0.8 } ], [ x - 2, z1 + 16, { v: 4, r: 0.7 } ], [ x + 0.9, z1 + 19.6, { v: 4, r: 0.6 } ], [ x + 2, z1 + 23, { v: 4, r: 0.7 } ], [ x, z1 + 31 ] );
+
+		} }
+	] },
+	{ name: 'Sky High', level: 'Windy', theme: 'sky', stages: [
+		{ name: 'Lift Off', limit: 80, make( S ) {
+
+			pad( S );
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 8.2 ] ], { w: 5 } );
+			// up, up, and over: a fan in the floor lifts, one on it blows you across
+			lift( S, 0, 0, 10.8, 6 ); S.box( 0, 4.8, 18.2, 8, 9.6 );
+			lift( S, 0, 4.8, 25.6, 6 ); S.box( 0, 9.6, 36, 10, 15.4 );
+			S.fan( 0, 9.6, 36, { yaw: 0, len: 29, carry: true } ); S.bananas( [ 0, 11, 45 ], [ 0, 11, 61 ], 5 );
+			ramp( S, 0, 8.6, 74, 20, { mouth: 9 } ); S.box( 0, 8.6, 68, 9, 12 );
+			landing( S, 0, 5.6, 142, 12, 34 );
+			S.bananas( [ - 2.4, 4.8, 20 ], [ 2.4, 4.8, 20 ], 3 ); S.bunch( 0, 11.4, 97 ); S.bananas( [ - 2, 5.6, 122 ], [ 2, 5.6, 122 ], 3 );
+			S.route( [ 0, 7, { v: 5 } ], rise( 0, 10.8, 5.7 ), [ 0, 18 ], rise( 0, 25.6, 10.5 ), [ 0, 30.4, { v: 5 } ], [ 3.5, 33, { v: 4 } ], [ 3.5, 37.5, { v: 4 } ], [ 0, 39.6, { v: 4, on: ( b ) => b.z > 44 } ], [ 0, 66, past( 64, 13 ) ], [ 0, 93, past( 95, 20 ) ], [ 0, 122, past( 116, 18 ) ], [ 0, 146, { v: 9 } ] );
+
+		} },
+		{ name: 'Long Jump', limit: 80, make( S ) {
+
+			pad( S, 0, 40, 0 );
+			// speed pad, ramp, and off: each jump longer than the last, the longest through rings of wind that carry it on
+			ramp( S, 0, 40, 3.4, 20, { mouth: 7 } );
+			S.box( 0, 37, 49, 12, 32 ); S.fruit( [ 0, 43.2, 27 ] ); S.fruit( [ 0, 42.4, 31 ] ); S.bananas( [ - 3, 37, 54 ], [ 3, 37, 54 ], 3 );
+			ramp( S, 0, 37, 64.9, 24, { mouth: 11.6 } );
+			S.box( 0, 31, 120, 12, 40 ); S.fruit( [ 0, 40.6, 92 ] ); S.fruit( [ 0, 39.3, 98 ] ); S.bananas( [ - 3, 31, 130 ], [ 3, 31, 130 ], 3 );
+			ramp( S, 0, 31, 139.9, 26, { mouth: 11.6 } );
+			for ( const [ z, y ] of [ [ 167, 35 ], [ 199, 34 ] ] ) { S.gust( 0, y, z, { yaw: 0, len: 30, v: 24 } ); for ( const d of [ 6, 13, 20 ] ) S.fruit( [ 0, y, z + d ] ); }
+			landing( S, 0, 27, 278, 16, 44 ); S.bunch( 0, 27, 256 );
+			S.route( [ 0, 21, past( 24, 20 ) ], [ 0, 60, past( 58, 18 ) ], [ 0, 83, past( 86, 24 ) ], [ 0, 134, past( 132, 22 ) ], [ 0, 158, past( 161, 26 ) ], [ 0, 230, past( 236, 24 ) ], [ 0, 282, { v: 10 } ] );
+
+		} },
+		{ name: 'Up in the Clouds', limit: 100, make( S ) {
+
+			pad( S );
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 7 ] ], { w: 4.5 } );
+			const X = ( k, T ) => 1.3 * sin( T * 0.7 + k * 1.1 );
+			S.cloud( - 1, - 0.2, 11.6, 3.7, 15 ); S.cloud( 1, 2.4, 18.8, 3.7, 15 ); S.banana( 1, 5, 18.8 );
+			// off a cloud into the wind, and up
+			lift( S, 0, 3.4, 27, 8, 2.9 ); S.box( 0, 10.1, 35, 9, 9 );
+			for ( let k = 0; k < 3; k ++ ) { S.moving( 0, 9.9, 44.6 + k * 7.8, ( T ) => ( { x: X( k, T ) } ) ).cloud( 0, 0, 0, 4 ); S.banana( 0, 12.4, 44.6 + k * 7.8 ); }
+			S.box( 0, 10.1, 68.6, 10, 8 );
+			// from one fan's wind into the next one's, higher each time
+			for ( let k = 0; k < 3; k ++ ) lift( S, k % 2 ? 1 : - 1, 9.8, 76 + k * 6, 3.2 + k * 1.8, 3 );
+			S.box( 0, 15, 97, 10, 11 ); ramp( S, 0, 15, 102.4, 22, { mouth: 9 } ); landing( S, 0, 9, 176, 14, 42 );
+			S.bunch( 0, 17.6, 128 ); S.bananas( [ - 3, 10.1, 35 ], [ 3, 10.1, 35 ], 3 ); S.bananas( [ - 3, 9, 158 ], [ 3, 9, 158 ], 4 );
+			S.route( [ - 0.8, 6, { v: 5 } ], [ - 1, 11.6, { land: - 0.2 } ], [ 1, 18.8, { land: 2.4 } ], [ 0, 27, { v: 6, r: 1.4, wait: ( T, b ) => b.y > 10.9 } ], [ 0, 34.6, { v: 5 } ], [ 0, 38.4, { v: 3, r: 0.8, wait: ( T ) => abs( X( 0, T + 1 ) ) < 1 } ], ...[ 0, 1, 2 ].map( ( k ) => [ 0, 0, { land: 9.9, at: ( T, b, t = 0 ) => [ X( k, T + t ), 44.6 + k * 7.8 ] } ] ), [ 0, 68, { land: 10.1, r: 2.4 } ],
+				...[ 0, 1, 2 ].map( ( k ) => rise( k % 2 ? 1 : - 1, 76 + k * 6, 12.9 + k * 1.8 ) ), [ 0, 96, { v: 6 } ], [ 0, 120, past( 123, 22 ) ], [ 0, 158, past( 150, 18 ) ], [ 0, 180, { v: 9 } ] );
+
+		} },
+		{ name: 'Propeller Alley', limit: 110, make( S ) {
+
+			pad( S );
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 8.6 ] ], { w: 5 } );
+			// round a floor between two blades, past two that turn across the way, round another faster, and a jump under one more
+			const one = { z: 16.6, w: 0.75, n: 2 }, two = { z: 57, w: - 0.95, n: 2 };
+			S.disc( 0, 0, one.z, 8.5 ); S.propeller( 0, 0, one.z, { reach: 8, speed: one.w, arms: 2 } ); S.ring( 0, 0, one.z, 6, 8 );
+			S.path( [ [ 0, 0, 24.6 ], [ 0, 0, 49 ] ], { w: 5 } );
+			S.propeller( 0, 2.6, 32, { reach: 4.6, speed: 1.2, arms: 2, upright: true } ); S.propeller( 0, 2.6, 41, { reach: 4.6, speed: - 1.2, arms: 2, upright: true, phase: 0.6 } );
+			S.bananas( [ 1.8, 0, 35 ], [ 1.8, 0, 38 ], 3 ); S.bunch( - 1.8, 0, 46 );
+			S.disc( 0, 0, two.z, 8.5 ); S.propeller( 0, 0, two.z, { reach: 8, speed: two.w, arms: 2 } ); S.ring( 0, 0, two.z, 6, 8 );
+			S.path( [ [ 0, 0, 65 ], [ 0, 0, 71 ] ], { w: 5 } );
+			ramp( S, 0, 0, 71, 24 ); S.propeller( 0, 11.5, 106, { reach: 6.4, speed: 1.6, arms: 3, upright: true } );
+			landing( S, 0, - 6, 156, 14, 48 );
+			const mid = ( p, T, k ) => { const a = p.w * T + ( p.w > 0 ? 1 : - 1 ) * PI / 2 + k * PI; return [ cos( a ) * 5.5, p.z - sin( a ) * 5.5 ]; }, near = ( p, T, k ) => Math.hypot( mid( p, T, k )[ 0 ], mid( p, T, k )[ 1 ] - p.z + 5.5 ); let k = 0;
+			const round = ( p, side ) => [ [ 0, p.z - 9.2, { v: 5, r: 0.6, wait: ( T ) => { k = near( p, T, 0 ) < near( p, T, 1 ) ? 0 : 1; return near( p, T, k ) < 2.2 && mid( p, T, k )[ 0 ] * side < 0; } } ], [ 0, 0, { v: 3, at: ( T ) => mid( p, T, k ), on: ( b ) => b.z > p.z + 4 } ], [ 0, p.z + 10.4, { v: 7, on: ( b ) => b.z > p.z + 8.9 } ] ];
+			const thru = ( z, w, ph ) => { const q = ( T ) => ( ( ( w > 0 ? ph + w * T : - ph - w * T ) % PI ) + PI ) % PI; return [ [ 1.6, z - 2.8, { v: 5, r: 0.5, wait: ( T ) => { const a = q( T ); return w > 0 ? a > 1.85 && a < 2.3 : a > 1.1 && a < 1.5; } } ], [ 1.6, z + 2.4, { v: 8 } ] ]; };
+			S.route( ...round( one, 1 ), ...thru( 32, 1.2, 0 ), ...thru( 41, - 1.2, 0.6 ), [ 0, 46.4, { v: 5 } ], ...round( two, - 1 ), [ 0, 89, past( 92, 24 ) ], [ 0, 134, past( 130, 22 ) ], [ 0, 160, { v: 9 } ] );
+
+		} },
+		{ name: 'Blown Off Course', limit: 120, make( S ) {
+
+			pad( S );
+			// gusts across a bare road, then a gale down it: it comes and goes, and it can't get at you behind a wall
+			const gust = ( on, off, p = 0 ) => ( T ) => { const P = on + off, t = ( ( T + p ) % P + P ) % P; return t < off ? 0 : min( 1, ( t - off ) * 4, ( P - t ) * 4 ); }, calm = ( g, s ) => ( T ) => { for ( let t = 0; t <= s; t += 0.1 ) if ( g( T + t ) > 0 ) return false; return true; };
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 36 ] ], { w: 7.4 } );
+			const side = [ [ 11, - 1, 0 ], [ 20, 1, 1.6 ], [ 29, - 1, 3 ] ].map( ( [ z, s, p ] ) => { const g = gust( 1.6, 3.2, p ); S.fan( s * 7.6, - 0.9, z, { yaw: - s * PI / 2, len: 15, v: 7, push: 11, blow: g } ); return [ z, g ]; } );
+			S.path( [ [ 0, 0, 35.5, 13 ], [ 0, 0, 65.5, 13 ] ], { rail: 2 } ); S.box( 0, 0, 70.2, 13, 9.6 ); const gale = gust( 1.8, 3.6 ), WALLS = [ [ - 2.7, 44 ], [ 2.7, 53 ], [ - 2.7, 62 ] ];
+			for ( const [ x, z ] of WALLS ) S.wall( x, 0, z, 5, 0.6, 1.7 );
+			for ( const x of [ - 2.7, 2.7 ] ) S.fan( x, 0, 76.6, { yaw: PI, r: 2.4, len: 42, v: 9, push: 12, blow: gale, lee: WALLS.map( ( [ x, z ] ) => [ x - 2.6, x + 2.6, z - 5, z ] ) } );
+			S.path( [ [ 6.4, 0, 69 ], [ 10, 0, 69.6 ], [ 14, 0, 73 ], [ 14, 0, 79 ] ], { w: 6, rail: 2 } );
+			ramp( S, 14, 0, 79, 24 ); landing( S, 14, - 5, 162, 14, 50 );
+			S.bananas( [ 0, 0, 14 ], [ 0, 0, 17 ], 2 ); S.bananas( [ 0, 0, 23 ], [ 0, 0, 26 ], 2 ); for ( const [ x, z ] of WALLS ) S.bananas( [ x - 1, 0, z - 2 ], [ x + 1, 0, z - 2 ], 2 ); S.fruit( [ 14, 3.5, 100 ] ); S.fruit( [ 14, 3.5, 103 ] ); S.bunch( 14, - 5, 140 );
+			const hide = ( [ x, z ] ) => [ x, z - 1.6, { v: 7, r: 0.8, wait: calm( gale, 2 ) } ];
+			S.route( ...side.flatMap( ( [ z, g ] ) => [ [ 0, z - 3.4, { v: 6, r: 0.6, wait: calm( g, 1.5 ) } ], [ 0, z + 3, { v: 8 } ] ] ), [ 0, 35, { v: 4, r: 0.8, wait: calm( gale, 2 ) } ], hide( WALLS[ 0 ] ), [ 0.8, 45, { v: 7, r: 0.8 } ], hide( WALLS[ 1 ] ), [ - 0.8, 54, { v: 7, r: 0.8 } ], hide( WALLS[ 2 ] ), [ 1, 63.6, { v: 7, r: 1 } ], [ 5, 69, { v: 6, r: 1 } ], [ 10, 69.8, { v: 5 } ], [ 13.8, 74, { v: 5 } ], [ 14, 97, past( 99, 24 ) ], [ 14, 140, past( 134, 22 ) ], [ 14, 166, { v: 9 } ] );
+
+		} },
+		{ name: 'Jet Stream', limit: 110, make( S ) {
+
+			pad( S, 0, 12, 0 );
+			// off a ramp into a stream, round two corners of it, and down
+			ramp( S, 0, 12, 3.4, 20, { mouth: 7 } );
+			S.gust( 0, 14.6, 30, { yaw: 0, len: 34, v: 12 } ); S.fan( - 5.6, 12.4, 64, { yaw: PI / 2, len: 36, v: 12, r: 3, carry: true } ); S.fan( 30.4, 12.4, 58.4, { yaw: 0, len: 36, v: 13, r: 3, carry: true } );
+			for ( const d of [ 6, 13, 20, 27 ] ) { S.fruit( [ 0, 14.6, 30 + d ] ); S.fruit( [ d, 15.7, 64 ] ); S.fruit( [ 30.4, 15.7, 66 + d ] ); }
+			S.box( 30.4, 12, 106, 11, 24 );
+			// a hop or two on speed pads, then up a fan and off the highest ramp
+			S.path( [ [ 30.4, 12, 117.8, 6 ], [ 30.4, 12, 123, 5 ] ] ); S.boost( 30.4, 12, 120, { v: 15, w: 4 } );
+			S.box( 30.4, 10.4, 134.6, 8, 16.8 ); S.boost( 30.4, 10.4, 140.6, { v: 15, w: 6 } ); S.box( 30.4, 8.6, 153.8, 9, 16.4 );
+			lift( S, 30.4, 8.6, 164.8, 9 ); S.box( 30.4, 16.4, 173.6, 9, 12 );
+			ramp( S, 30.4, 16.4, 179.5, 26, { mouth: 8.6 } ); S.gust( 30.4, 20, 207, { yaw: 0, len: 32, v: 24 } ); landing( S, 30.4, 11, 286, 16, 44 );
+			S.bunch( 30.4, 19.2, 218 ); S.bananas( [ 27.4, 12, 108 ], [ 33.4, 12, 108 ], 3 );
+			S.route( [ 0, 21, past( 24, 20 ) ], [ 0, 62, past( 60, 12 ) ], [ 28, 64, { v: 12, on: ( b ) => b.x > 26 } ], [ 30.4, 104, past( 97, 12 ) ], [ 30.4, 112, { v: 5 } ], [ 30.4, 126, past( 128, 15 ) ], [ 30.4, 134, past( 133, 8 ) ], [ 30.4, 146, past( 148, 15 ) ], [ 30.4, 157, past( 156, 4 ) ], rise( 30.4, 164.8, 17.3 ), [ 30.4, 172.6, { v: 5 } ], [ 30.4, 197, past( 200, 26 ) ], [ 30.4, 240, past( 246, 24 ) ], [ 30.4, 290, { v: 10 } ] );
+
+		} },
+		{ name: 'Loop the Sky', limit: 90, make( S ) {
+
+			pad( S, 0, 50, 0 );
+			// down, over, and over again, a ring of wind before each loop; off the end, through one more, and two loops running
+			const t = S.track( 0, 50, 3.4, { kind: KIND.glide } );
+			t.go( 6 ).go( 32, { rise: - 14, fruit: 4 } ).go( 14, { gust: 35 } ).go( 42, { loop: 1, shift: 6.5, fruit: 5 } ).go( 16, { boost: true } ).go( 42, { loop: 1, shift: - 6.5, fruit: 5 } ).go( 14, { gust: 35 } )
+				.go( 46, { turn: PI / 2, bank: 1.4, fruit: 4 } ).go( 46, { turn: - PI / 2, bank: 1.4, fruit: 4 } ).go( 14, { boost: true } ).go( 18, { pitch: 0.3 } );
+			S.route( [ 0, 0, { track: t, v: 30 } ] );
+			const e = t.end(), X = e.x, Z = e.z, y = e.y - 3;
+			S.gust( X, e.y + 2.6, Z + 9, { yaw: 0, len: 26, v: 24 } ); S.fruit( [ X, e.y + 2.6, Z + 17 ] ); S.fruit( [ X, e.y + 2.6, Z + 25 ] );
+			S.path( [ [ X, y, Z + 34, 12 ], [ X, y, Z + 74, 12 ], [ X, y, Z + 84, 4.6 ] ], { rail: 2 } );
+			const u = S.track( X, y, Z + 84, { kind: KIND.glide } );
+			u.go( 10, { boost: true } ).go( 16, { gust: 35 } ).go( 88, { loop: 2, shift: 13, fruit: 8 } ).go( 16, { boost: true } ).go( 40, { roll: 1, heart: 1.4, fruit: 4, bunch: true } ).go( 10 );
+			S.route( [ X, Z + 60, past( Z + 58, 20 ) ], [ X, Z + 85, past( Z + 84.5, 12 ) ] ); run( S, u );
+
+		} },
+		{ name: 'Barrel Roll', limit: 90, make( S ) {
+
+			pad( S, 0, 46, 0 );
+			// round and round about the way ahead, along walls with half their floor gone, the wind behind you
+			const t = S.track( 0, 46, 3.4, { kind: KIND.glide, w: 5 } );
+			t.go( 6 ).go( 34, { rise: - 15, fruit: 4 } ).go( 12, { gust: 35 } ).go( 44, { roll: 1, heart: 1.5, fruit: 4 } ).go( 14, { boost: true } ).go( 44, { roll: - 1, heart: 1.5, fruit: 4 } ).go( 18, { gust: 35, by: 0.6 } )
+				.go( 28, { by: 0.6, open: [ - 1, 0.1 ], fruit: 3 } ).go( 24, { by: - 0.6, boost: true } ).go( 28, { by: - 0.6, open: [ - 0.1, 1 ], fruit: 3 } ).go( 18, { gust: 35, by: 0 } )
+				.go( 90, { turn: PI, bank: 1.45, rise: 5, fruit: 6 } ).go( 14, { boost: true } ).go( 90, { turn: - PI, bank: 1.45, rise: - 8, fruit: 6 } ).go( 14, { gust: 35 } ).go( 84, { roll: 2, heart: 1.2, fruit: 6, bunch: true } ).go( 10 );
+			S.route( [ 0, 0, { track: t, v: 30 } ] ); run( S, t, false );
+
+		} },
+		{ name: 'Balloon Bounce', limit: 100, make( S ) {
+
+			pad( S, 0, 21.4, 0 );
+			S.path( [ [ 0, 21.4, 3.5 ], [ 0, 21.4, 8 ] ], { w: 5 } );
+			// from balloon to balloon, up; then off a ramp right over a big one: come down short, and it throws you on
+			const B = [ [ 0, 20.8, 13.6 ], [ 1, 23.1, 22.4 ], [ - 0.8, 25.4, 30.8 ] ], bob = ( T, k ) => 0.7 * sin( T * 0.8 + k * 2 );
+			for ( const [ x, y, z ] of B ) { S.balloon( x, y, z, { r: 4.8, v: 16.5 } ); if ( y > 21 ) S.banana( x, y + 2.6, z ); }
+			S.box( 0, 26.6, 42.6, 10, 12 ); S.bananas( [ - 3, 26.6, 43 ], [ 3, 26.6, 43 ], 3 );
+			ramp( S, 0, 26.6, 48.4, 21, { mouth: 9.6 } ); S.balloon( 0, 24, 77, { r: 6, v: 17 } );
+			S.box( 0, 21, 102.75, 13, 36.5 );
+			// ones that rise and sink, and the wind off the last
+			for ( let k = 0; k < 3; k ++ ) { S.balloon( 0, 19.8, 126.6 + k * 9.4, { r: 4.5, v: 16, move: ( T ) => ( { y: bob( T, k ) } ) } ); S.banana( 0, 22.8, 126.6 + k * 9.4 ); }
+			S.gust( 0, 24, 153, { yaw: 0, len: 32, v: 20, r: 4 } ); for ( const d of [ 8, 16, 24 ] ) S.fruit( [ 0, 24, 153 + d ] );
+			S.box( 0, 20, 202, 13, 34 ); ramp( S, 0, 20, 218.9, 26, { mouth: 12.6 } ); S.balloon( 0, 17, 252, { r: 6, v: 18 } ); S.balloon( 0, 14, 268, { r: 6, v: 18 } );
+			landing( S, 0, 12, 316, 16, 52 ); S.bunch( 0, 12, 296 );
+			S.route( [ 0, 7, { v: 5 } ], ...B.map( ( [ x, y, z ] ) => [ x, z, { land: y } ] ), [ 0, 41, { land: 26.6, r: 2.4 } ], [ 0, 46, { v: 6 } ], [ 0, 66, past( 69, 21 ) ], [ 0, 100, past( 98, 16 ) ], [ 0, 119, { v: 5, r: 1 } ], ...[ 0, 1, 2 ].map( ( k ) => [ 0, 126.6 + k * 9.4, { land: 19.8 } ] ), [ 0, 175, past( 186, 18 ) ], [ 0, 212, past( 210, 14 ) ], [ 0, 236, past( 240, 26 ) ], [ 0, 280, past( 284, 22 ) ], [ 0, 320, { v: 10 } ] );
+
+		} },
+		{ name: 'Tornado Alley', limit: 120, make( S ) {
+
+			pad( S, 0, 50, 0 );
+			// round and down a great one on a track; then into two that take you: round, up, and off toward the next
+			const t = S.track( 0, 50, 3.4, { kind: KIND.glide } );
+			t.go( 6 ).go( 28, { rise: - 9, fruit: 3 } ).go( 14, { gust: 35 } ); const i0 = t.F.length; t.go( 250, { turn: - 4 * PI, bank: 1.42, rise: - 19, ease: 0.1, fruit: 12 } ); const i1 = t.F.length;
+			const xs = t.F.slice( i0, i1 ).map( ( f ) => f.p[ 0 ] ), zs = t.F.slice( i0, i1 ).map( ( f ) => f.p[ 2 ] ), y1 = t.F.at( - 1 ).p[ 1 ];
+			S.tornado( ( min( ...xs ) + max( ...xs ) ) / 2, y1 - 14, ( min( ...zs ) + max( ...zs ) ) / 2, { r: 11, h: 46, show: true } );
+			t.go( 14, { boost: true } ).go( 12 ); S.route( [ 0, 0, { track: t, v: 30 } ] );
+			const e = t.end(), y = e.y, X = e.x, Z = e.z;
+			S.path( [ [ X, y, Z, 4.6 ], [ X, y, Z + 8, 11 ], [ X, y, Z + 40, 11 ] ], { rail: 2 } ); S.bananas( [ X - 3, y, Z + 30 ], [ X + 3, y, Z + 30 ], 3 );
+			const one = Z + 47, two = one + 48, Q = 7.3;
+			S.tornado( X, y - 1, one, { r: 7, h: 15, out: 0, hand: 1 } );
+			S.box( X - Q, y + 10, one + 25.5, 17, 31 ); S.ring( X - Q, y + 10, one + 22, 3, 5 );
+			S.tornado( X - Q, y + 9, two, { r: 7, h: 17, out: 0, hand: - 1 } );
+			S.box( X, y + 22, two + 25, 17, 30 ); S.bunch( X + 5, y + 22, two + 30 );
+			ramp( S, X, y + 22, two + 39.9, 26, { mouth: 12 } ); S.gust( X, y + 25.6, two + 67, { yaw: 0, len: 32, v: 24 } ); S.fruit( [ X, y + 25.6, two + 78 ] ); S.fruit( [ X, y + 25.6, two + 88 ] );
+			landing( S, X, y + 17, two + 146, 16, 44 );
+			S.route( [ X, Z + 38, { v: 7 } ], [ X, one, { v: 7, on: ( b ) => b.z > one + 9 } ], [ X - Q, one + 34, { v: 7 } ], [ X - Q, two, { v: 7, on: ( b ) => b.z > two + 9 } ], [ X, two + 32, { v: 8, r: 2 } ], [ X, two + 58, past( two + 60, 26 ) ], [ X, two + 110, past( two + 112, 24 ) ], [ X, two + 150, { v: 10 } ] );
+
+		} },
+		{ name: 'Eye of the Storm', limit: 150, make( S ) {
+
+			pad( S, 0, 10, 0 );
+			const gust = ( T ) => { const t = ( T % 4.6 ); return t < 2.8 ? 0 : min( 1, ( t - 2.8 ) * 4, ( 4.6 - t ) * 4 ); }, calm = ( T ) => { const t = T % 4.6; return t < 1.2; };
+			ramp( S, 0, 10, 3.4, 22, { mouth: 7 } ); S.gust( 0, 12.6, 31, { yaw: 0, len: 30, v: 20 } ); for ( const d of [ 6, 14, 22 ] ) S.fruit( [ 0, 12.6, 31 + d ] );
+			S.box( 0, 8, 80, 12, 30 );
+			// a floor swept by blades, with a fan's wind up the far side of it
+			lift( S, 0, 8, 97.8, 9 ); const two = { z: 117, w: 0.65 };
+			S.box( 0, 15.6, 104.9, 8, 8.4 ); S.disc( 0, 15.6, two.z, 8.5 ); S.propeller( 0, 15.6, two.z, { reach: 8, speed: two.w, arms: 2 } ); S.ring( 0, 15.6, two.z, 6, 6 );
+			// a road with a gust across it, clouds, up again
+			S.path( [ [ 0, 15.6, 125 ], [ 0, 15.6, 140.4 ] ], { w: 6.4 } ); S.fan( - 7.4, 14.7, 132.4, { yaw: PI / 2, len: 15, v: 7, push: 11, blow: gust } );
+			for ( let k = 0; k < 3; k ++ ) { S.cloud( k % 2 ? 1.4 : - 1.4, 15.4 + k * 1.8, 144.8 + k * 7, 3.7, 15 ); S.banana( k % 2 ? 1.4 : - 1.4, 18 + k * 1.8, 144.8 + k * 7 ); }
+			S.box( 0, 20.6, 168.4, 10, 13 );
+			ramp( S, 0, 20.6, 174.8, 26, { mouth: 9.6 } ); for ( const [ z, y ] of [ [ 202.4, 24 ], [ 234.4, 23 ] ] ) { S.gust( 0, y, z, { yaw: 0, len: 30, v: 24 } ); for ( const d of [ 8, 16 ] ) S.fruit( [ 0, y, z + d ] ); }
+			S.propeller( 0, 31, 268.4, { reach: 6.4, speed: 1.4, arms: 3, upright: true } ); landing( S, 0, 13, 315.4, 16, 44 );
+			S.bunch( 0, 13, 291.4 ); S.bananas( [ - 3, 8, 80 ], [ 3, 8, 80 ], 4 );
+			const mid = ( T, k ) => { const a = two.w * T + PI / 2 + k * PI; return [ cos( a ) * 5.5, two.z - sin( a ) * 5.5 ]; }, near = ( T, k ) => Math.hypot( mid( T, k )[ 0 ], mid( T, k )[ 1 ] - two.z + 5.5 ); let k = 0;
+			S.route( [ 0, 21, past( 24, 22 ) ], [ 0, 74, past( 72, 16 ) ], [ 0, 88, { v: 6 } ], rise( 0, 97.8, 16.5 ), [ 0, 107.6, { v: 4, r: 0.6, wait: ( T ) => { k = near( T, 0 ) < near( T, 1 ) ? 0 : 1; return near( T, k ) < 2.2 && mid( T, k )[ 0 ] < 0; } } ], [ 0, 0, { v: 3, at: ( T ) => mid( T, k ), on: ( b ) => b.z > two.z + 4 } ], [ 0, 127.8, { v: 7, on: ( b ) => b.z > 126 } ], [ 0, 128.8, { v: 5, r: 0.7, wait: calm } ], [ 0, 138.4, { v: 7 } ],
+				...[ 0, 1, 2 ].map( ( k ) => [ k % 2 ? 1.4 : - 1.4, 144.8 + k * 7, { land: 15.4 + k * 1.8 } ] ), [ 0, 165.4, { land: 20.6, r: 2.4 } ], [ 0, 170.4, { v: 5 } ], [ 0, 192.4, past( 195.4, 26 ) ], [ 0, 267.4, past( 273.4, 24 ) ], [ 0, 319.4, { v: 10 } ] );
 
 		} }
 	] },

@@ -13,7 +13,7 @@ const BOUNCE = 0.42, SOFT = 1.6; // how much of a knock comes back; m/s: slower 
 const BUMPER = 13; // m/s: how fast a bumper sends the ball off
 const ICE = 0.5, ICE_ROLL = 0.03; // on ice: how much of the tipping is felt; how fast rolling dies away
 /** what a triangle is: how it's drawn, and for ice, trampolines (pad) and mushroom caps, how it feels */
-export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19, spook: 20, spookpad: 21 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different. spook: haunted floor: down is into it, whichever way it faces; spookpad: a trampoline of it)
+export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19, spook: 20, spookpad: 21, balloon: 22 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different. spook: haunted floor: down is into it, whichever way it faces; spookpad: a trampoline of it)
 export const JUMP = [ 0, 7.5, 12.5 ], BOOST = 9, BOOST_TOP = 20; // m/s: up, for a jump (1.3 m) and a super jump (3.7 m); on, for a boost; no faster than this with one
 // track to ride (KIND.ride): fast enough, the ball holds to it, up a wall or over a ceiling. m/s: from how fast, and no faster than;
 // m/s²: how hard it's held, and how hard it steers across; 1/s: how fast going sideways dies away, and going on
@@ -82,7 +82,7 @@ export function createCollider( stage ) {
 
 	} );
 	C.g = G * ( stage.gravity ?? 1 ); // (tipping steers as hard where there's less)
-	C.buttons = stage.buttons ?? []; C.warps = stage.warps ?? []; C.boosts = stage.boosts ?? [];
+	C.fans = stage.fans ?? []; C.storms = stage.storms ?? []; C.buttons = stage.buttons ?? []; C.warps = stage.warps ?? []; C.boosts = stage.boosts ?? [];
 	return C;
 
 }
@@ -163,6 +163,59 @@ function along( b, g, t, n, v ) {
 
 }
 
+/** how wide a tornado is, 0 … 1 of the way up it */
+export const stormAt = ( s, t ) => s.r * ( 0.4 + 0.6 * Math.max( 0, Math.min( 1, t ) ) ** 1.4 );
+// in a fan's stream: taken along the way it blows, up to its speed. Upward it blows weaker the higher, so the ball comes to float there, and can
+// be steered off; one that carries holds it up in its middle too. → how hard, 0 … 1
+export function blown( C, b, T, dt ) {
+
+	let most = 0;
+	b.rush = Math.max( 0, ( b.rush ?? 0 ) - 2.5 * dt );
+	for ( const f of C.fans ) {
+
+		const p = f.blow ? f.blow( T ) : 1; if ( p < 0.02 ) continue;
+		const x = b.x - f.x, y = b.y - f.y, z = b.z - f.z, [ fx, fy, fz ] = f.f, d = x * fx + y * fy + z * fz;
+		if ( d < - 0.4 || d > f.len ) continue;
+		const ox = x - fx * d, oy = f.up || f.carry || y < - f.r - 0.4 ? y - fy * d : Math.max( 0, y ), oz = z - fz * d;
+		if ( Math.hypot( ox, oy, oz ) > f.r + 0.2 || f.lee.some( ( [ x0, x1, z0, z1 ] ) => b.x > x0 && b.x < x1 && b.z > z0 && b.z < z1 ) ) continue;
+		const v = b.vx * fx + b.vy * fy + b.vz * fz, a = Math.min( f.push, Math.max( 0, 6 * ( f.v * p * ( f.up ? 1 - d / f.len : 1 ) - v ) ) ) * dt;
+		if ( b.ride ) { // (held to a track: along it, not off it; and faster than a track goes by itself, for a while after too)
+
+			b.rush = Math.max( b.rush, ( f.v - RIDE_TOP ) * p );
+			const n = b.up, q = fx * n[ 0 ] + fy * n[ 1 ] + fz * n[ 2 ]; b.vx += ( fx - n[ 0 ] * q ) * a; b.vy += ( fy - n[ 1 ] * q ) * a; b.vz += ( fz - n[ 2 ] * q ) * a;
+			most = Math.max( most, p ); continue;
+
+		}
+		b.vx += fx * a; b.vy += fy * a; b.vz += fz * a;
+		if ( f.up ) { const k = 1 - 1.2 * p * dt; b.vx *= k; b.vz *= k; } // (floating: it doesn't slide about)
+		if ( f.carry ) { // (toward its middle, hardly swinging about it; gravity taken off)
+
+			const k = 6 * p * dt, c = 5 * p * dt, g = b.vx * fx + b.vy * fy + b.vz * fz;
+			b.vx -= ox * k + ( b.vx - fx * g ) * c; b.vz -= oz * k + ( b.vz - fz * g ) * c;
+			b.vy += C.g * p * dt - oy * k - ( b.vy - fy * g ) * c;
+
+		}
+		most = Math.max( most, p );
+
+	}
+	// a tornado: whoever comes near is taken round it and up; at its top, let go the moment that's the way out
+	b.calm = Math.max( 0, ( b.calm ?? 0 ) - dt );
+	for ( const s of C.storms ) {
+
+		if ( s.show || b.calm || b.ride ) continue;
+		const x = b.x - s.x, z = b.z - s.z, d = Math.hypot( x, z ) || 1e-6, t = ( b.y - s.y ) / s.h, q = stormAt( s, t ) + 0.8;
+		if ( t < - 0.06 || t > 1.15 || d > q + 1.7 ) continue;
+		const nx = x / d, nz = z / d, tx = nz * s.hand, tz = - nx * s.hand, k = Math.min( 1, 6 * dt ), v = b.vx * tx + b.vz * tz, r = b.vx * nx + b.vz * nz;
+		if ( t > 0.9 && v > s.v * 0.7 && tx * Math.sin( s.out ) + tz * Math.cos( s.out ) > 0.995 ) { b.vx = Math.sin( s.out ) * 16; b.vz = Math.cos( s.out ) * 16; b.vy = 8; b.calm = 1.5; b.flung = s; return 1; }
+		const dv = ( s.v - v ) * k, dr = ( 4 * ( q - d ) - r ) * k - v * v / d * dt;
+		b.vx += tx * dv + nx * dr; b.vz += tz * dv + nz * dr; b.vy += ( Math.min( s.lift, ( 1 - t ) * s.h * 2 ) - b.vy ) * k + C.g * dt;
+		most = 1;
+
+	}
+	return most;
+
+}
+
 export function stepBall( C, b, lean, T, dt = DT ) {
 
 	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) * ( b.ice ? ICE : C.g < G && b.air > 0.1 ? AIR : 1 ) : 0;
@@ -175,6 +228,7 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 
 	} else if ( b.frame ) { const [ x, u, z ] = b.frame, p = G * s * lean.x * dt, q = G * s * lean.z * dt, o = - C.g * Math.cos( a ) * dt; b.vx += x[ 0 ] * p + z[ 0 ] * q + u[ 0 ] * o; b.vy += x[ 1 ] * p + z[ 1 ] * q + u[ 1 ] * o; b.vz += x[ 2 ] * p + z[ 2 ] * q + u[ 2 ] * o; }
 	else { b.vx += G * s * lean.x * dt; b.vz += G * s * lean.z * dt; b.vy -= C.g * Math.cos( a ) * dt; }
+	b.wind = ! C.fans.length && ! C.storms.length ? 0 : blown( C, b, T, dt );
 	// (standing on a moving part: taken along by it)
 	if ( b.on >= 0 && C[ b.on ].g.move ) {
 
@@ -187,7 +241,7 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 
 	}
 	b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-	b.ground = false; b.hit = 0; b.bumped = 0; b.sprung = 0; b.ice = false; b.loop = false; b.boosted = null; b.warped = null;
+	b.ground = false; b.hit = 0; b.bumped = 0; b.sprung = 0; b.ice = false; b.loop = false; b.boosted = b.flung ?? null; b.flung = null; b.warped = null;
 	let on = - 1; const road = b.road; b.road = null;
 	for ( let i = 0; i < C.length; i ++ ) {
 
@@ -262,10 +316,10 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 
 			}
 			let vn = rx * nx + ry * ny + rz * nz;
-			if ( ( kd === KIND.pad || kd === KIND.cap || kd === KIND.cloud ) && ny > 0.15 && vn < 0.5 ) { // (always thrown as high, whatever it fell from)
+			if ( ( kd === KIND.pad || kd === KIND.cap || kd === KIND.cloud || kd === KIND.balloon ) && ny > 0.15 && vn < 0.5 ) { // (always thrown as high, whatever it fell from)
 
 				rx *= 0.8; rz *= 0.8; // (up, more than out from a cap's edge; and a bit of the way it was going lost: so it can be steered)
-				const e = kd === KIND.cloud ? 9 : 3, l = Math.hypot( nx, ny + e, nz ), ux = nx / l, uy = ( ny + e ) / l, // (a cloud's lumps: hardly aside)
+				const e = kd === KIND.cloud || kd === KIND.balloon ? 9 : 3, l = Math.hypot( nx, ny + e, nz ), ux = nx / l, uy = ( ny + e ) / l, // (a cloud's lumps: hardly aside)
 					uz = nz / l, j = g.spring - ( rx * ux + ry * uy + rz * uz );
 				rx += ux * j; ry += uy * j; rz += uz * j; b.sprung = 1; b.by = i; on = i;
 				b.vx = rx + vs[ 0 ]; b.vy = ry + vs[ 1 ]; b.vz = rz + vs[ 2 ];
@@ -310,7 +364,7 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 				if ( ! b.ride ) b.flip = 1;
 				if ( h > 0.12 ) { if ( b.ride && ( f[ 0 ] * b.head[ 0 ] + f[ 2 ] * b.head[ 1 ] ) * b.flip < 0 ) b.flip = - b.flip; const k = b.ride ? Math.min( 1, 14 * h * h * dt ) : 1, x = b.head[ 0 ] + ( f[ 0 ] / h * b.flip - b.head[ 0 ] ) * k, z = b.head[ 1 ] + ( f[ 2 ] / h * b.flip - b.head[ 1 ] ) * k, l = Math.hypot( x, z ) || 1; b.head = [ x / l, z / l ]; } // (gently, and hardly at all where it's steep: there the way's own sideways drift would count for all of it)
 				if ( vn < 0 ) { const sp = Math.hypot( rx, ry, rz ); rx -= nx * vn; ry -= ny * vn; rz -= nz * vn; if ( vn > - 3 ) { const m = sp / ( Math.hypot( rx, ry, rz ) || 1 ); rx *= m; ry *= m; rz *= m; } } // (turned with it, not slowed)
-				const go = rx * f[ 0 ] + ry * f[ 1 ] + rz * f[ 2 ], g1 = Math.min( RIDE_TOP, go * ( 1 - RIDE_ROLL * dt ) ), side = 1 - SETTLE * dt;
+				const go = rx * f[ 0 ] + ry * f[ 1 ] + rz * f[ 2 ], g1 = Math.min( RIDE_TOP + ( b.rush ?? 0 ), go * ( 1 - RIDE_ROLL * dt ) ), side = 1 - SETTLE * dt;
 				rx = f[ 0 ] * g1 + ( rx - f[ 0 ] * go ) * side; ry = f[ 1 ] * g1 + ( ry - f[ 1 ] * go ) * side; rz = f[ 2 ] * g1 + ( rz - f[ 2 ] * go ) * side;
 				b.ride = KEEP; b.grip = kd === KIND.ride ? HOLD : GRIP; b.up = [ nx, ny, nz ]; b.way = f; b.ground = true; on = i; b.ice = false;
 				b.vx = rx + vs[ 0 ]; b.vy = ry + vs[ 1 ]; b.vz = rz + vs[ 2 ];
@@ -402,7 +456,7 @@ export function jumpBall( b, how ) {
 /** faster, the way ( x, z ) points, in its frame */
 export function boostBall( b, x, z ) {
 
-	if ( b.ride ) { const v = Math.hypot( b.vx, b.vy, b.vz ), k = Math.max( 0, Math.min( BOOST, RIDE_TOP - v ) ); b.vx += b.way[ 0 ] * k; b.vy += b.way[ 1 ] * k; b.vz += b.way[ 2 ] * k; return; } // (on along the track)
+	if ( b.ride ) { const v = Math.hypot( b.vx, b.vy, b.vz ), k = Math.max( 0, Math.min( BOOST, RIDE_TOP + ( b.rush ?? 0 ) - v ) ); b.vx += b.way[ 0 ] * k; b.vy += b.way[ 1 ] * k; b.vz += b.way[ 2 ] * k; return; } // (on along the track)
 	const l = Math.hypot( x, z ) || 1, q = [ ...toFrame( b, [ b.vx, b.vy, b.vz ] ) ], top = Math.max( BOOST_TOP, Math.hypot( q[ 0 ], q[ 2 ] ) );
 	q[ 0 ] += x / l * BOOST; q[ 2 ] += z / l * BOOST;
 	const v = Math.hypot( q[ 0 ], q[ 2 ] ); if ( v > top ) { q[ 0 ] *= top / v; q[ 2 ] *= top / v; }

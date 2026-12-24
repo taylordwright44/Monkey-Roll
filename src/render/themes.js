@@ -54,6 +54,11 @@ export const THEMES = {
 		trees: [ 'lolly', 'cane', 'gumdrops', 'floss', 'cupcake', 'lolly', 'floss' ], near: [ 'gumdrops', 'cane', 'lolly' ], thick: 0.12, leaves: [ 0xff5f9e, 0x5fd6c4, 0xffc845, 0xa97bff, 0x5fb4ff ], pines: [ 0xffffff ],
 		tiles: { tileA: 0xff86ba, tileB: 0xfff3f8, moveA: 0x46c9b8, moveB: 0xdffff6, side: 0x8a5238, sideB: 0xa8694a, rail: 0xffd98a, wall: 0x9b7bff, bumper: 0xff3d7f, ice: 0xffc4e2, iceB: 0xfff0fa, cap: 0xff5f9e, stem: 0xfff6ec, pad: 0xff5fa2, padB: 0xfff0a8 }
 	},
+	sky: { // (no land either: a sea of clouds far below, and balloons)
+		sun: [ 0.45, 0.62, 0.4 ], sunCol: 0xfff3da, strength: 3, zenith: 0x1f78e0, horizon: 0xd6f0ff, golden: 0, cover: 0.5, haze: 900, fill: [ 0xc6e2ff, 0xbcd0f0, 1.6 ],
+		ground: 0xffffff, rock: 0xffffff, cap: 0xffffff, capAt: 90, grass: 0xffffff, blades: 0, land: 'sky', trees: [], leaves: [ 0xffffff ], pines: [ 0xffffff ],
+		tiles: { tileA: 0x38a4f0, tileB: 0xf2fbff, moveA: 0xff9d2e, moveB: 0xffe9bd, side: 0x3f6fc4, sideB: 0x5a8ade, rail: 0xffc93d, wall: 0xf4583e, bumper: 0xffffff, stem: 0xfff6e6, pad: 0xff5a4a, padB: 0xffe9d0, boost: 0xf2392f, boostB: 0xffe14a }
+	},
 	haunted: { // (a graveyard by moonlight, old houses with their lights on)
 		sun: [ - 0.42, 0.55, 0.62 ], sunCol: 0xc9d4ff, strength: 2.5, zenith: 0x140c33, horizon: 0x5c4590, golden: 0, cover: - 1, haze: 260, mottle: 0.6, stars: 0.8, fill: [ 0xa698f0, 0x8c7cc0, 1.9 ], apart: true,
 		ground: 0x3c4a4a, rock: 0x4a4260, cap: 0x5a5270, capAt: 60, grass: 0x4d6a58, blades: 0.8, land: 'hills', seed: 13,

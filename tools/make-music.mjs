@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 // name here → part of the file's name, where it ends (s; else its own end)
-const SONGS = { title: [ 'monkey-game' ], meadow: [ 'the_mountain', 107.7 ], canyon: [ 'tranquil-fields' ], peaks: [ 'castle-in-the-mist' ], jungle: [ 'drum-and-bass-jungle', 197.5 ], shrooms: [ 'lofi-midnight-club', 135.7 ], breezy: [ 'aurec-house' ], space: [ 'spaceship-arcade', 109.2 ], carnival: [ 'circus', 56.2 ], candy: [ 'candy-bubbles' ], haunted: [ 'haunted-halloween' ] };
+const SONGS = { title: [ 'monkey-game' ], meadow: [ 'the_mountain', 107.7 ], canyon: [ 'tranquil-fields' ], peaks: [ 'castle-in-the-mist' ], jungle: [ 'drum-and-bass-jungle', 197.5 ], shrooms: [ 'lofi-midnight-club', 135.7 ], breezy: [ 'aurec-house' ], space: [ 'spaceship-arcade', 109.2 ], carnival: [ 'circus', 56.2 ], candy: [ 'candy-bubbles' ], haunted: [ 'haunted-halloween' ], sky: [ 'dangerous-love' ] };
 const from = process.argv[ 2 ], out = new URL( '../public/music/', import.meta.url ).pathname, LOUD = - 18;
 if ( ! from ) throw new Error( 'which folder?' );
 mkdirSync( out, { recursive: true } );

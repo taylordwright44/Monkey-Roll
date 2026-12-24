@@ -61,6 +61,9 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
   afterimages. They can be turned off in the menu, and are to start with where the system asks for less motion.
 - **Mines** (`game/mines.js`, `S.mine` in a stage): whoever touches one tells the others, and each machine throws its own ball.
   Mines close together go off one after another, and are back after eight seconds.
+- **Fans** (`S.fan`, `S.gust`; `blown` in `game/physics.js`) take the ball along their stream: one in the floor blows it up to float at a
+  height, a standing one pushes it on or carries it over a gap. `render/wind-view.js` draws the wind. A tornado (`S.tornado`) takes
+  the ball round it and up, and lets go toward the next deck.
 - **Holes** (`game/cut.js`) are cut with three-bvh-csg as a stage is built: `holes: [ … ]` on a box, disc or wall.
 - **Pieces that overlap** at the same height get a layer each, drawn that bit nearer the camera, so they don't flicker.
 - **The land** round a stage (`render/land.js`) is made up from noise, only to look at; `render/themes.js` has the colours.
@@ -84,6 +87,7 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 | Outer Space | Spaceship Arcade Shooter | serhii_kliets |
 | Carnival | Circus | music_for_videos |
 | Candy Land | Candy Bubbles | 51703654 (a number is all its file name gives) |
+| Sky High | Dangerous Love (Eurobeat) | ztmusic |
 | Haunted House | Haunted Halloween | nastelbom |
 
 ## The models

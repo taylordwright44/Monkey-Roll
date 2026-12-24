@@ -30,10 +30,17 @@
 //        down is into it for whoever's on it. pad: a trampoline of it instead (w: across; v m/s; to: [ x, y, z ], a point of the floor across from it: it throws there). A path or a box can be haunted too: kind: KIND.spook; a path's bank may go right round (one width all along: straight on follows its edges)
 //   S.button( x, y, z, id, up )   rolled over: opens S.part( x, y, z, { lock: id } ) and makes S.part( x, y, z, { need: id } ) be there, for whoever did, till they fall (ids 1 … 9)
 //   S.unseen( ( S ) => … )   whatever's built in there is as solid as ever, but not drawn   S.candle( x, y, z, up )   lights when a ball's within the level's `reach` (11 m), and goes out behind it (keep: true in the level: stays lit); S.path( …, { candles: m } ): along both its sides, that far apart
+//   S.fan( x, y, z, { r, h, v, blow } )   lies in the floor, its top there, and blows up: the ball floats h m above it, and can be steered off
+//   S.fan( x, y, z, { yaw, len, v, r, carry, push, blow, lee, stand } )   stands on the floor there and blows the way it's yawed, len m far, up to v m/s; carry: held up in its stream too, over a gap; push: m/s², how
+//        hard ( under 8: can be rolled against ); blow( T ) → 0 … 1: how strong it is just then; lee: [ [ x0, x1, z0, z1 ], … ] where it can't get at you: behind a wall
+//   S.gust( x, y, z, { yaw, r, len, v, blow } )   a ring in the air, its middle there: through it, and carried on by its wind
+//   S.tornado( x, y, z, { r, h, out, hand, v, lift, show } )   its foot there, r wide at its top: takes whoever comes near round it (hand 1: on its −x side going +z) and up h m, and lets go toward `out` (a yaw); show: only to look at
+//   S.balloon( x, y, z, { r, v, move } )   a hot-air balloon, its top there: throws the ball up like a trampoline
+//   S.propeller( x, y, z, { reach, speed, arms, upright, phase, yaw } )   lying flat, its blades sweep the floor there; upright: goes round across the way, its hub at y
 //   S.ghost( ( T ) => [ x, y, z ] )   floats about; to be rolled through
 //   S.banana( x, y, z )   S.bananas( [ x, y, z ], [ x, y, z ], n )   S.bunch( x, y, z )   (worth 10)
 
-import { KIND, poseOf, toWorld } from './physics.js';
+import { KIND, G, poseOf, toWorld } from './physics.js';
 import { cutOut } from './cut.js';
 import { createTrack } from './track.js';
 export { KIND };
@@ -109,6 +116,28 @@ function group( x = 0, y = 0, z = 0, yaw = 0, move = null ) {
 
 }
 
+// (for what turns about its own z: a ring there, from z0 to z1, r0 to r1 from the middle; and a blade, out from r0 to r1 at an angle, w0 to w1 wide, its edges twisted fore and aft)
+const hoop = ( G, r0, r1, z0, z1, kind, n = 28 ) => {
+
+	const p = ( k, r, z ) => [ Math.cos( k / n * Math.PI * 2 ) * r, Math.sin( k / n * Math.PI * 2 ) * r, z ];
+	G.pieces.push( G.kind.length );
+	for ( let k = 0; k < n; k ++ ) {
+
+		if ( r0 ) { G.quad( p( k, r0, z1 ), p( k, r1, z1 ), p( k + 1, r1, z1 ), p( k + 1, r0, z1 ), kind ); G.quad( p( k + 1, r0, z0 ), p( k + 1, r1, z0 ), p( k, r1, z0 ), p( k, r0, z0 ), kind ); G.quad( p( k, r0, z0 ), p( k, r0, z1 ), p( k + 1, r0, z1 ), p( k + 1, r0, z0 ), kind ); }
+		else { G.tri( [ 0, 0, z1 ], p( k, r1, z1 ), p( k + 1, r1, z1 ), kind ); G.tri( [ 0, 0, z0 ], p( k + 1, r1, z0 ), p( k, r1, z0 ), kind ); }
+		G.quad( p( k, r1, z1 ), p( k, r1, z0 ), p( k + 1, r1, z0 ), p( k + 1, r1, z1 ), kind );
+
+	}
+
+};
+const blade = ( G, a, r0, r1, w0, w1, t, twist, kind ) => {
+
+	const c = Math.cos( a ), s = Math.sin( a ), p = ( r, w, e, f ) => [ c * r - s * w * e, s * r + c * w * e, e * twist + f * t / 2 ], q = ( e, f ) => [ p( r0, w0 / 2, e, f ), p( r1, w1 / 2, e, f ) ];
+	const [ A, B ] = q( - 1, 1 ), [ D, C ] = q( 1, 1 ), [ a2, b2 ] = q( - 1, - 1 ), [ d2, c2 ] = q( 1, - 1 );
+	G.pieces.push( G.kind.length );
+	G.quad( A, B, C, D, kind ); G.quad( d2, c2, b2, a2, kind ); G.quad( a2, b2, B, A, kind ); G.quad( D, C, c2, d2, kind ); G.quad( B, b2, c2, C, kind ); G.quad( D, d2, a2, A, kind );
+
+};
 // a beam from a to b, w thick
 const beam = ( G, a, b, w, kind ) => {
 
@@ -121,8 +150,8 @@ const beam = ( G, a, b, w, kind ) => {
 
 export function buildStage( level ) {
 
-	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [];
-	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, posts: [] };
+	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [], fans = [], storms = [];
+	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, fans, storms, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, posts: [] };
 
 	const builder = ( g ) => {
 
@@ -435,6 +464,49 @@ export function buildStage( level ) {
 					if ( arms === 4 && upright ) B.box( 0, k > 0 ? 1 + l : - 1, 0, tall, 0.3, { h: l, ...o( KIND.solar ) } ); else if ( arms === 4 ) B.box( 0, up, k * mid, 0.3, l, { h: tall, ...o( KIND.solar ) } );
 
 				}
+				return S;
+
+			},
+			fan( x, y, z, { yaw = null, r = yaw === null ? 2.6 : 1.9, h = 6, len = 20, v = yaw === null ? 14 : 13, push = yaw === null ? 70 : 26, carry = false, blow = null, lee = [] } = {} ) {
+
+				// (made facing +z, then laid on its back if it blows up)
+				const up = yaw === null, pitch = up ? - Math.PI / 2 : 0, cy = up ? y : y + r + 0.3, M = S.moving( x, cy, z, () => ( { pitch } ), yaw ?? 0 ), g = M.group; g.turned = true;
+				hoop( g, r, r + 0.35, - 0.9, up ? 0.01 : 0.12, KIND.rail ); // (flush with the floor: a lip can't be climbed from a stand)
+				 hoop( g, 0, r, - 0.9, - 0.75, KIND.side );
+				M.unseen( () => hoop( g, 0, r + 0.1, - 0.3, - 0.02, KIND.side ) ); // (nobody falls in)
+				const turn = ( T ) => 9 * T, D = S.moving( x, cy, z, ( T ) => ( { pitch, roll: turn( T ) } ), yaw ?? 0 ).group; D.deco = true;
+				for ( let k = 0; k < 4; k ++ ) blade( D, k * Math.PI / 2, 0.3, r - 0.1, 0.6, 1.5, 0.08, 0.2, k % 2 ? KIND.wall : KIND.stem );
+				hoop( D, 0, 0.42, - 0.3, 0.06, KIND.bumper, 14 ); for ( const q of [ 0.45, 0.75 ] ) hoop( D, r * q, r * q + 0.06, 0, 0.05, KIND.rail );
+				fans.push( { x, y: cy, z, f: up ? [ 0, 1, 0 ] : [ Math.sin( yaw ), 0, Math.cos( yaw ) ], up, r, v, len: up ? ( h + 0.5 ) / ( 1 - G * ( level.gravity ?? 1 ) / 6 / v ) : len, push, carry, blow, lee } );
+				return S;
+
+			},
+			tornado( x, y, z, { r = 7, h = 15, out = 0, hand = 1, v = 13, lift = 4.5, show = false } = {} ) { storms.push( { x, y, z, r, h, out, hand, v, lift, show } ); return S; },
+			balloon( x, y, z, { r = 4, v = 15, move = null } = {} ) {
+
+				const b = group( x, y, z, 0, move ); b.spring = v; b.reach = 0; groups.push( b );
+				const n = 30, M = 14, prof = ( j ) => { const a = j / M * 2.45, s = Math.sin( a ); return [ s * r, - r * ( 1 - Math.cos( a ) ) * ( a > 1.57 ? 1 + 0.35 * ( a - 1.57 ) : 1 ), Math.cos( a ) ]; };
+				const p = ( j, k ) => { const [ q, h ] = prof( j ), t = k / n * Math.PI * 2; return [ Math.sin( t ) * q, h, Math.cos( t ) * q ]; }, nr = ( j, k ) => { const t = k / n * Math.PI * 2, c = prof( j )[ 2 ], s = Math.sqrt( 1 - c * c ); return [ Math.sin( t ) * s, c, Math.cos( t ) * s ]; };
+				b.pieces.push( 0 );
+				for ( let j = 0; j < M; j ++ ) for ( let k = 0; k < n; k ++ ) { const q = [ [ j, k ], [ j + 1, k ], [ j + 1, k + 1 ], [ j, k + 1 ] ], P = q.map( ( a ) => p( ...a ) ), N = q.map( ( a ) => nr( ...a ) ), U = q.map( ( a ) => [ a[ 1 ] / n, a[ 0 ] / M ] ); b.tri( P[ 0 ], P[ 1 ], P[ 2 ], KIND.balloon, U.slice( 0, 3 ), N.slice( 0, 3 ) ); if ( j ) b.tri( P[ 0 ], P[ 2 ], P[ 3 ], KIND.balloon, [ U[ 0 ], U[ 2 ], U[ 3 ] ], [ N[ 0 ], N[ 2 ], N[ 3 ] ] ); }
+				const low = prof( M )[ 1 ], w = r * 0.2, B = builder( b ); B.box( 0, low - r * 0.45, 0, w * 2, w * 2, { h: r * 0.32, kind: KIND.stem, side: KIND.side } );
+				for ( const s of [ - 1, 1 ] ) for ( const q of [ - 1, 1 ] ) beam( b, [ s * w * 0.9, low - r * 0.5, q * w * 0.9 ], [ s * r * 0.42, low + 0.1, q * r * 0.42 ], 0.09, KIND.rail );
+				return S;
+
+			},
+			gust( x, y, z, { yaw = 0, r = 3.2, len = 30, v = 20, blow = null, lee = [], carry = true } = {} ) {
+
+				const g = S.moving( x, y, z, ( T ) => ( { roll: 0.6 * T } ), yaw ).group; g.turned = true;
+				hoop( g, r, r + 0.4, - 0.3, 0.3, KIND.rail, 36 ); for ( let k = 0; k < 8; k ++ ) blade( g, k * Math.PI / 4, r + 0.4, r + 1.3, 0.5, 0.9, 0.12, 0.2, k % 2 ? KIND.wall : KIND.bumper );
+				fans.push( { x, y, z, f: [ Math.sin( yaw ), 0, Math.cos( yaw ) ], up: false, r, v, len, push: 26, carry, blow, lee } );
+				return S;
+
+			},
+			propeller( x, y, z, { reach = 6, speed = 1, arms = 3, upright = false, phase = 0, yaw = 0 } = {} ) {
+
+				const pitch = upright ? 0 : - Math.PI / 2, g = S.moving( x, upright ? y : y + 0.62, z, ( T ) => ( { pitch, roll: phase + speed * T } ), yaw ).group; g.turned = true;
+				for ( let k = 0; k < arms; k ++ ) { const a = k / arms * Math.PI * 2; blade( g, a, 0.5, reach * 0.8, 0.8, 1.35, upright ? 0.3 : 0.5, 0.12, KIND.wall ); blade( g, a, reach * 0.8, reach, 1.35, 1, upright ? 0.3 : 0.5, 0.12, KIND.bumper ); }
+				hoop( g, 0, 0.85, - 0.45, 0.45, KIND.rail, 18 ); hoop( g, 0, 0.5, 0.45, 0.8, KIND.stem, 14 ); hoop( g, 0, 0.35, upright ? - 1.5 : - 0.62, - 0.45, KIND.side, 12 );
 				return S;
 
 			},

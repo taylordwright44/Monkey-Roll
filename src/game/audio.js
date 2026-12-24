@@ -1,5 +1,5 @@
 // Sounds, all made here (Web Audio): the ball's rumble, knocks, bananas, the countdown, the goal.
-let ctx = null, out = null, roll = null, noise = null, volume = 0.6;
+let ctx = null, out = null, roll = null, gale = null, noise = null, volume = 0.6;
 export function unlock() {
 
 	if ( ctx ) { if ( ctx.state !== 'running' ) ctx.resume(); return ctx; }
@@ -12,6 +12,7 @@ export function unlock() {
 	noise = b; src.buffer = b; src.loop = true; f.type = 'lowpass'; f.frequency.value = 200; g.gain.value = 0;
 	src.connect( f ).connect( g ).connect( out ); src.start();
 	roll = { f, g };
+	{ const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 0.7; g.gain.value = 0; s.connect( f ).connect( g ).connect( out ); s.start( 0, 0.7 ); gale = { f, g }; }
 	return ctx;
 
 }
@@ -27,6 +28,8 @@ function tone( f0, f1, t, { type = 'triangle', gain = 0.25, at = 0 } = {} ) {
 }
 export const sound = {
 	rolling( speed, on ) { if ( ! roll ) return; const t = ctx.currentTime; roll.g.gain.setTargetAtTime( on ? Math.min( 0.5, speed * 0.035 ) : 0, t, 0.05 ); roll.f.frequency.setTargetAtTime( 120 + speed * 55, t, 0.08 ); },
+	/** in a fan's stream, 0 … 1 */
+	wind( k ) { if ( ! gale ) return; const t = ctx.currentTime; gale.g.gain.setTargetAtTime( k * 0.55, t, 0.09 ); gale.f.frequency.setTargetAtTime( 350 + 500 * k, t, 0.15 ); },
 	knock( h ) { tone( 190, 70, 0.14, { gain: Math.min( 0.5, 0.06 * h ), type: 'sine' } ); tone( 900, 300, 0.05, { gain: Math.min( 0.15, 0.02 * h ) } ); },
 	bumper() { tone( 320, 760, 0.16, { type: 'square', gain: 0.12 } ); },
 	spring( v ) { tone( 150, 150 + v * 38, 0.24, { type: 'sine', gain: 0.34 } ); tone( 300, 300 + v * 60, 0.18, { gain: 0.1, at: 0.02 } ); },

@@ -14,6 +14,7 @@
 //                                  (or several: [ [ a, b, from, to ], … ])
 //     mines: [ [ t, u ], … ]       landmines on it: how far along, how far across
 //     rocks: [ [ t, u, r ], … ]    asteroids on it: how far along, how far across, how big
+//     gust: v                      a ring of wind about it where it begins, blowing along it at v m/s (where it's level)
 //     boost: true                  a speed pad where it begins
 //   } )
 //   t.end()  → { x, y, z, yaw }    makes it         t.F: its frames { p, f, u, r, far, by }, about every 0.6 m
@@ -37,7 +38,7 @@ export function createTrack( S, g, stage, x, y, z, { yaw = 0, pitch: nose = 0, r
 	frame( 0 );
 	const T = {
 		F, w,
-		go( len, { rise = 0, pitch = 0, turn = 0, bank = 0, loop = 0, shift = 0, roll = 0, heart = 0, ease = 0.3, by: to = 0, fruit = 0, bunch = false, open: gap = null, rocks = [], mines = [], boost = false } = {} ) {
+		go( len, { rise = 0, pitch = 0, turn = 0, bank = 0, loop = 0, shift = 0, roll = 0, heart = 0, ease = 0.3, by: to = 0, fruit = 0, bunch = false, open: gap = null, rocks = [], mines = [], boost = false, gust = 0 } = {} ) {
 
 			const flat = ( t ) => smooth( t / ease ) * smooth( ( 1 - t ) / ease ), hump = ( t ) => smooth( t / 0.3 ) * smooth( ( 1 - t ) / 0.3 ), n = max( 2, ceil( len / STEP ), ceil( ( abs( loop ) + abs( roll ) ) * 90 ), ceil( abs( turn ) * 16 ) ), SUB = 4, N = n * SUB, dt = 1 / N;
 			// (how steep, to end so much higher or lower)
@@ -73,6 +74,7 @@ export function createTrack( S, g, stage, x, y, z, { yaw = 0, pitch: nose = 0, r
 				if ( bunch ) S.fruit( on( at( 0.97 ), F[ at( 0.97 ) ].by, 0.85 ), 10 );
 				for ( const [ t, a, r ] of rocks ) { const q = on( at( t ), a, r * 0.55 ), k = q[ 2 ]; S.asteroid( ...q, r, ( T ) => ( { yaw: T * 0.7 + k, pitch: 0.4 * sin( T * 0.8 + k ) } ) ); }
 				for ( const [ t, a ] of mines ) { const [ mx, my, mz ] = on( at( t ), a, 0 ); stage.mines.push( { x: mx, y: my, z: mz, n: F[ at( t ) ].u, g: null, set: true } ); }
+				if ( gust ) { const { p: q, f: d } = F[ min( i1, i0 + 2 ) ]; S.gust( q[ 0 ], q[ 1 ] + 1.7, q[ 2 ], { yaw: Math.atan2( d[ 0 ], d[ 2 ] ), r: 3.4, len: len, v: gust, carry: false } ); } // (where it's level)
 				if ( boost ) {
 
 					const i = min( i1, i0 + 3 ), { u, r, f } = F[ i ], c = on( i, 0, 0 ), W = w - 1.1, D = 2.6, q = ( a, b, v ) => add( add( add( c, r, a * W / 2 ), f, b * D / 2 ), u, v );

@@ -14,6 +14,8 @@ import { createBumps } from './bump.js';
 import { createMines, blast, BLAST } from './mines.js';
 import { createCandleView } from '../render/candle-view.js';
 import { createGhostView } from '../render/ghost-view.js';
+import { createTornadoView } from '../render/tornado-view.js';
+import { createWindView } from '../render/wind-view.js';
 import { createMineView } from '../render/mine-view.js';
 import { sound } from './audio.js';
 
@@ -24,7 +26,7 @@ const OUT = 1.2, GHOST = 1.6; // s: falling, before being put back; then not to 
 
 export function createGame( { engine, models, input, me } ) {
 
-	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx, mineView = createMineView( scene ), ghosts = createGhostView( scene ), candles = createCandleView( scene );
+	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx, mineView = createMineView( scene ), ghosts = createGhostView( scene ), wind = createWindView( scene ), twisters = createTornadoView( scene ), candles = createCandleView( scene );
 	const mine = createAvatar( models, scene, me.character ), avatars = new Map();
 	let net = null, title = true;
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me ? true : !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
@@ -181,6 +183,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		} );
 		view.update( T - DT, now / 1000, gone, false, dt, title ? 0 : b.open );
+		wind.update( stage.fans, T - DT ); twisters.update( stage.storms, T - DT ); sound.wind( st === 'roll' && ! title && ! paused ? b.wind : 0 );
 		candles.update( stage, T - DT, dt, cam.watch && net?.others.get( cam.watch )?.shown || b );
 		for ( const [ gx, gy, gz ] of ghosts.update( stage.ghosts, T, dt, st === 'roll' && ! title ? b : null ) ) { sound.boo(); fx.burst( gx, gy, gz, { n: 16, speed: 3, up: 1.5, life: 1.1, g: - 2, colors: [ 0xdff1ff, 0x9fc4ff, 0xb48cff ] } ); jolt = Math.max( jolt, 0.35 ); }
  mineView.update( mines, stage.mines, T - DT, now / 1000, dt, b );
@@ -317,7 +320,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		},
 		/** every place's materials used once, behind the loading screen */
-		async warm( say ) { for ( const [ i, c ] of COURSES.entries() ) { say( `Building ${ c.name }` ); at = '-'; enter( i, Math.max( 0, c.stages.findIndex( ( q, k ) => getStage( i, k ).warps.length || getStage( i, k ).mines.length ) ) ); if ( c.theme === 'haunted' ) enter( i, c.stages.findIndex( ( q, k ) => getStage( i, k ).candles.length ) ); mineView.boom( b.x, b.y, b.z ); fx.burst( b.x, b.y, b.z, { life: 9 } ); for ( const d of [ 0, 0, 2 ] ) trail.at( 'warm', b.x, b.y, b.z + d, { speed: 30, color: me.color } ); frame( 0.001, performance.now() ); engine.render(); await new Promise( ( r ) => setTimeout( r, 20 ) ); } fx.update( 99 ); at = ''; }
+		async warm( say ) { for ( const [ i, c ] of COURSES.entries() ) { say( `Building ${ c.name }` ); at = '-'; enter( i, Math.max( 0, c.stages.findIndex( ( q, k ) => getStage( i, k ).warps.length || getStage( i, k ).mines.length ) ) ); if ( c.theme === 'sky' ) enter( i, c.stages.findIndex( ( q, k ) => getStage( i, k ).storms.length ) ); if ( c.theme === 'haunted' ) enter( i, c.stages.findIndex( ( q, k ) => getStage( i, k ).candles.length ) ); mineView.boom( b.x, b.y, b.z ); fx.burst( b.x, b.y, b.z, { life: 9 } ); for ( const d of [ 0, 0, 2 ] ) trail.at( 'warm', b.x, b.y, b.z + d, { speed: 30, color: me.color } ); frame( 0.001, performance.now() ); engine.render(); await new Promise( ( r ) => setTimeout( r, 20 ) ); } fx.update( 99 ); at = ''; }
 	};
 
 }

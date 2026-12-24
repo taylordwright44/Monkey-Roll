@@ -131,6 +131,15 @@ export function createLand( scene ) {
 	}
 	root.add( wheels );
 
+	// ---- the sky: clouds far below and about, balloons between them
+	const sky = new THREE.Group(), puff = mergeGeometries( [ [ 0, 0, 0, 1 ], [ 1.05, - 0.12, 0.1, 0.72 ], [ - 1, - 0.15, - 0.1, 0.76 ], [ 0.3, - 0.1, 0.75, 0.68 ], [ - 0.35, - 0.12, - 0.7, 0.66 ], [ 1.75, - 0.25, - 0.1, 0.42 ], [ - 1.7, - 0.28, 0.15, 0.45 ] ].map( ( [ x, y, z, r ] ) => new THREE.IcosahedronGeometry( r, 3 ).scale( 1, 0.72, 1 ).translate( x, y, z ) ) );
+	const puffs = new THREE.InstancedMesh( puff, toon( { rim: 0.3, colorNode: mix( color( 0xb9d3f2 ), color( 0xffffff ), smoothstep( - 0.5, 0.25, normalGeometry.y ) ) } ), 360 );
+	const gore = Array.from( { length: 10 }, ( _, i ) => part( new THREE.SphereGeometry( 5, 3, 14, i * Math.PI / 5, Math.PI / 5, 0, 2.5 ).scale( 1, 1.12, 1 ).translate( 0, 9, 0 ), 0xffffff, i % 2 ) );
+	const aloft = new THREE.InstancedMesh( mergeGeometries( [ ...gore, part( new THREE.CylinderGeometry( 3, 1, 2.6, 14, 1, true ).translate( 0, 3.4, 0 ), 0xffc93d, 0 ), part( new THREE.BoxGeometry( 1.7, 1.3, 1.7 ), 0x9a5b34, 0 ), ...[ - 0.7, 0.7 ].flatMap( ( x ) => [ - 0.7, 0.7 ].map( ( z ) => part( new THREE.CylinderGeometry( 0.05, 0.05, 2, 4 ).translate( x, 1.4, z ), 0x6b4529, 0 ) ) ) ] ), treeMat, 16 );
+	aloft.geometry.setAttribute( 'tint', new THREE.InstancedBufferAttribute( new Float32Array( 48 ), 3 ) ); puffs.frustumCulled = aloft.frustumCulled = false; const floats = [];
+	const drifting = () => { const t = U.time.value; floats.forEach( ( [ x, y, z, k ], i ) => aloft.setMatrixAt( i, m4.makeScale( k, k, k ).setPosition( x + 5 * Math.sin( t * 0.05 + i ), y + 2 * Math.sin( t * 0.3 + i * 2 ), z ) ) ); aloft.instanceMatrix.needsUpdate = true; };
+	sky.add( puffs, aloft ); root.add( sky );
+
 	let theme = null, longer = 0, placed = '', heightAt = () => 0;
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3( 0, 1, 0 ), v = new THREE.Vector3(), s3 = new THREE.Vector3(), cc = new THREE.Color();
 	const api = {
@@ -156,9 +165,23 @@ export function createLand( scene ) {
 			if ( theme === T && longer === more && placed === as ) return;
 			theme = T; longer = more; placed = as;
 			wide.forEach( ( [ x, z ], i ) => { wheels.children[ i ].position.x = x; wheels.children[ i ].position.z = z; } );
-			const none = T.land === 'space';
-			ground.visible = grass.visible = ! none; space.visible = none; wheels.visible = T.land === 'fair';
-			if ( none ) { // (rocks about the stage, none near it)
+			const none = T.land === 'space' || T.land === 'sky';
+			ground.visible = grass.visible = ! none; space.visible = T.land === 'space'; sky.visible = T.land === 'sky'; wheels.visible = T.land === 'fair';
+			if ( sky.visible ) {
+
+				const r = mulberry32( 17 ); floats.length = 0;
+				for ( let i = 0; i < 360; i ++ ) { // (most of them a floor far down, the rest higher and out to the sides)
+
+					const low = i < 270, a = r() * 6.283, d = low ? 520 * Math.sqrt( r() ) : 130 + 380 * r(), x = Math.sin( a ) * d, z = Math.cos( a ) * d, k = low ? 16 + 26 * r() : 7 + 14 * r();
+					puffs.setMatrixAt( i, m4.compose( v.set( x, low ? - 62 - 14 * r() : - 25 + 100 * r(), z + Math.sign( z ) * more * ( low ? r() : 1 ) ), q.setFromAxisAngle( up, r() * 6.283 ), s3.set( k, k * ( low ? 0.55 : 0.75 ), k ) ) );
+
+				}
+				puffs.instanceMatrix.needsUpdate = true;
+				for ( let i = 0; i < 16; i ++ ) { const x = ( i % 2 ? 1 : - 1 ) * ( 55 + 130 * r() ), z = ( ( i + 0.5 ) / 16 * 2 - 1 ) * ( 150 + more ); floats.push( [ x, - 8 + 50 * r(), z, 0.9 + 0.9 * r() ] ); cc.set( [ 0xf4583e, 0x2f7fe8, 0x8f4dff, 0x21b8a6, 0xff5fa2, 0xff8a1f ][ i % 6 ] ).toArray( aloft.geometry.attributes.tint.array, i * 3 ); }
+				aloft.geometry.attributes.tint.needsUpdate = true; drifting();
+
+			}
+			if ( space.visible ) { // (rocks about the stage, none near it)
 
 				const r = mulberry32( 7 ); let c = 0;
 				while ( c < 260 ) { const a = r() * 6.283, d = 95 + 330 * r() ** 1.4, x = Math.sin( a ) * d, z = Math.cos( a ) * d; drift.setMatrixAt( c ++, m4.compose( v.set( x, - 60 + 190 * r(), z + Math.sign( z ) * more ), q.setFromAxisAngle( s3.set( r(), r(), r() ).normalize(), r() * 6 ), s3.setScalar( 0.8 + 6 * r() ** 3 ) ) ); }
@@ -230,7 +253,7 @@ export function createLand( scene ) {
 
 		},
 		/** under this stage */
-		update() { if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); },
+		update() { if ( sky.visible ) drifting(); if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); },
 		under( stage ) { const b = stage.box; root.position.set( ( b.x0 + b.x1 ) / 2, b.y0 - DEEP, ( b.z0 + b.z1 ) / 2 ); }
 	};
 	return api;
