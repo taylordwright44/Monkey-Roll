@@ -1,0 +1,37 @@
+// Sounds, all made here (Web Audio): the ball's rumble, knocks, bananas, the countdown, the goal.
+let ctx = null, out = null, roll = null, volume = 0.6;
+export function unlock() {
+
+	if ( ctx ) { if ( ctx.state === 'suspended' ) ctx.resume(); return; }
+	try { ctx = new AudioContext(); } catch { return; }
+	out = ctx.createGain(); out.gain.value = volume; out.connect( ctx.destination );
+	const n = ctx.sampleRate * 2, b = ctx.createBuffer( 1, n, ctx.sampleRate ), d = b.getChannelData( 0 );
+	let last = 0;
+	for ( let i = 0; i < n; i ++ ) { last = ( last + 0.03 * ( Math.random() * 2 - 1 ) ) / 1.03; d[ i ] = last * 3.2; }
+	const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+	src.buffer = b; src.loop = true; f.type = 'lowpass'; f.frequency.value = 200; g.gain.value = 0;
+	src.connect( f ).connect( g ).connect( out ); src.start();
+	roll = { f, g };
+
+}
+export function setVolume( v ) { volume = v; if ( out ) out.gain.value = v; }
+function tone( f0, f1, t, { type = 'triangle', gain = 0.25, at = 0 } = {} ) {
+
+	if ( ! ctx || ctx.state !== 'running' ) return;
+	const o = ctx.createOscillator(), g = ctx.createGain(), s = ctx.currentTime + at;
+	o.type = type; o.frequency.setValueAtTime( f0, s ); o.frequency.exponentialRampToValueAtTime( f1, s + t );
+	g.gain.setValueAtTime( 0, s ); g.gain.linearRampToValueAtTime( gain, s + 0.008 ); g.gain.exponentialRampToValueAtTime( 0.001, s + t );
+	o.connect( g ).connect( out ); o.start( s ); o.stop( s + t + 0.02 );
+
+}
+export const sound = {
+	rolling( speed, on ) { if ( ! roll ) return; const t = ctx.currentTime; roll.g.gain.setTargetAtTime( on ? Math.min( 0.5, speed * 0.035 ) : 0, t, 0.05 ); roll.f.frequency.setTargetAtTime( 120 + speed * 55, t, 0.08 ); },
+	knock( h ) { tone( 190, 70, 0.14, { gain: Math.min( 0.5, 0.06 * h ), type: 'sine' } ); tone( 900, 300, 0.05, { gain: Math.min( 0.15, 0.02 * h ) } ); },
+	bumper() { tone( 320, 760, 0.16, { type: 'square', gain: 0.12 } ); },
+	banana( big ) { tone( 880, 1320, 0.09, { gain: 0.18 } ); tone( 1320, 1760, 0.14, { gain: 0.16, at: 0.07 } ); if ( big ) { tone( 1760, 2217, 0.14, { gain: 0.16, at: 0.15 } ); tone( 2217, 2637, 0.22, { gain: 0.14, at: 0.23 } ); } },
+	tick() { tone( 520, 520, 0.12, { type: 'square', gain: 0.1 } ); },
+	go() { tone( 1040, 1040, 0.4, { type: 'square', gain: 0.12 } ); },
+	goal() { [ 523, 659, 784, 1047, 1319 ].forEach( ( f, i ) => tone( f, f, 0.32, { gain: 0.2, at: i * 0.085 } ) ); },
+	fall() { tone( 700, 90, 0.8, { gain: 0.2 } ); },
+	over() { [ 440, 370, 311 ].forEach( ( f, i ) => tone( f, f * 0.97, 0.3, { gain: 0.18, at: i * 0.2 } ) ); }
+};

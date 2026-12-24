@@ -1,0 +1,95 @@
+// The cel look, from cel-coop (its world.js and celpost.js): two bands of light, a rim, ink outlines from depth and
+// normals, painted clouds, mottled meadows. Here with a sky of its own a theme, and no weather or night.
+import * as THREE from 'three/webgpu';
+import { uniform, vec2, vec3, float, mix, smoothstep, max, dot, pow, sin, normalize, exp, texture, positionWorld, positionGeometry, normalView, normalWorld, positionViewDirection, cameraPosition, mx_noise_float, perspectiveDepthToViewZ, saturation, neutralToneMapping, fog } from 'three/tsl';
+
+const C = ( v ) => uniform( new THREE.Color( v ) );
+/** what a theme sets (themes.js) */
+export const U = {
+	sunDir: uniform( new THREE.Vector3( 0.4, 0.7, 0.3 ).normalize() ), sunCol: C( 0xfff0d0 ), zenith: C( 0x3f86d6 ), horizon: C( 0xcfe6f2 ),
+	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ),
+	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
+	grass: C( 0x557f34 )
+};
+
+const GRADIENT = ( () => {
+
+	const n = 16, data = new Uint8Array( n * 4 );
+	for ( let i = 0; i < n; i ++ ) { const t = i / ( n - 1 ), v = 255 * ( t < 0.47 ? 0.32 : t < 0.53 ? 0.32 + ( t - 0.47 ) / 0.06 * 0.68 : 1 ); data.set( [ v, v, v, 255 ], i * 4 ); }
+	const t = new THREE.DataTexture( data, n, 1 );
+	t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+	return t;
+
+} )();
+
+export function toon( { colorNode = null, color = 0xffffff, rim = 0.3, ...o } = {} ) {
+
+	const m = new THREE.MeshToonNodeMaterial( { color, gradientMap: GRADIENT, ...o } );
+	if ( colorNode ) m.colorNode = colorNode;
+	const edge = pow( float( 1 ).sub( max( dot( normalView, positionViewDirection ), 0 ) ), 3 );
+	m.emissiveNode = U.sunCol.mul( edge.mul( smoothstep( - 0.2, 0.6, dot( normalWorld, U.sunDir ) ) ).mul( rim ) );
+	return m;
+
+}
+
+// a meadow's mottle over a colour
+export const mottled = ( base, p = positionWorld.xz ) => {
+
+	const m1 = mx_noise_float( vec3( p.mul( 0.4 ), 0.5 ) ), m2 = mx_noise_float( vec3( p.mul( 0.09 ), 2.5 ) );
+	const c = mix( base, base.mul( vec3( 1.18, 1.14, 0.7 ) ).add( vec3( 0.04, 0.04, 0 ) ), smoothstep( 0.05, 0.45, m1.add( m2.mul( 0.6 ) ) ).mul( U.mottle.mul( 0.8 ) ) );
+	return mix( c, c.mul( vec3( 0.6, 0.78, 0.82 ) ), smoothstep( - 0.15, - 0.5, m1.mul( 0.5 ).add( m2 ) ).mul( U.mottle.mul( 0.7 ) ) );
+
+};
+export const sway = ( p ) => { const t = U.time.mul( 1.7 ).sub( p.x.mul( 0.3 ) ).sub( p.y.mul( 0.12 ) ); return sin( t ).mul( 0.2 ).add( sin( t.mul( 2.3 ).add( positionGeometry.x.mul( 9 ) ) ).mul( 0.05 ) ).add( 0.1 ); };
+
+// ---- the sky: a gradient, the sun, painted clouds
+export const skyColor = ( dir ) => {
+
+	const up = max( dir.y, 0 ), s = max( dot( dir, U.sunDir ), 0 );
+	const c = mix( U.horizon, U.zenith, pow( up, 0.55 ) ).add( U.sunCol.mul( pow( s, 8 ).mul( 0.16 ).add( pow( s, 64 ).mul( 0.3 ) ) ) );
+	return mix( c, c.mul( vec3( 1.25, 0.94, 0.72 ) ).add( vec3( 0.12, 0.05, 0 ) ), U.golden.mul( pow( float( 1 ).sub( up ), 2.5 ) ).mul( 0.8 ) );
+
+};
+/** the haze things far off fade into: the sky near the horizon that way */
+export const hazeFog = () => {
+
+	const d = positionWorld.sub( cameraPosition ), l = d.length();
+	return fog( skyColor( normalize( vec3( d.x, max( d.y, 0 ).mul( 0.3 ).add( l.mul( 0.02 ) ), d.z ) ) ).mul( 0.97 ), float( 1 ).sub( exp( max( l.sub( 50 ), 0 ).div( U.haze ).negate() ) ).min( 0.92 ) );
+
+};
+const CLOUD_ALT = 1400, EDGE = [ 0.16, 0.22 ];
+const cloudField = ( xz, detail ) => {
+
+	const p = xz.add( vec2( U.time.mul( 22 ), U.time.mul( 9 ) ) );
+	return mx_noise_float( vec3( p.div( 1500 ), 0.3 ) ).add( mx_noise_float( vec3( p.div( 520 ), 1.7 ) ).mul( 0.5 ) ).add( mx_noise_float( vec3( p.div( 170 ), 4.1 ) ).mul( detail.mul( 0.16 ) ) ).sub( float( 0.6 ).sub( U.cover.mul( 1.04 ) ) );
+
+};
+export const sky = ( dir, camPos ) => {
+
+	const t = float( CLOUD_ALT ).sub( camPos.y ).div( max( dir.y, 0.004 ) ), hit = camPos.xz.add( dir.xz.mul( t ) ), detail = smoothstep( 14000, 5000, t );
+	const n = cloudField( hit, detail ), toSun = normalize( U.sunDir.xz.add( vec2( 1e-4, 0 ) ) );
+	const thick = smoothstep( 0.3, 0.36, cloudField( hit.add( toSun.mul( 160 ) ), detail ) );
+	const lit = mix( vec3( 1, 0.99, 0.97 ), U.sunCol.mul( vec3( 1.05, 0.95, 0.9 ) ), U.golden.mul( 0.7 ) ), shade = mix( vec3( 0.66, 0.73, 0.86 ), vec3( 0.72, 0.55, 0.6 ), U.golden.mul( 0.8 ) );
+	const far = skyColor( normalize( vec3( dir.x, max( dir.y, 0.02 ).mul( 0.3 ), dir.z ) ) );
+	const cc = mix( mix( lit, shade, thick.mul( 0.85 ) ), far, smoothstep( 3000, 26000, t ).mul( 0.85 ) );
+	const base = skyColor( dir ).add( U.sunCol.mul( 6 ).mul( smoothstep( 0.9993, 0.9996, dot( dir, U.sunDir ) ) ) );
+	return mix( base, cc, smoothstep( EDGE[ 0 ], EDGE[ 1 ], n ).mul( smoothstep( 0, 0.06, dir.y ) ) );
+
+};
+
+// ---- ink: a pixel nearer than its neighbour (a silhouette), or whose normal turns sharply (a crease). Normal w 1: no line
+export function outlineEdge( { depthTex, normalTex, uv, px, near, far } ) {
+
+	const d = texture( depthTex, uv ).level( 0 ).x, z = perspectiveDepthToViewZ( d, near, far ).negate(), nc = texture( normalTex, uv ).level( 0 );
+	const edge = float( 0 ).toVar();
+	for ( const [ ox, oy ] of [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] ) {
+
+		const o = uv.add( px.mul( vec2( ox, oy ) ) ), zn = perspectiveDepthToViewZ( texture( depthTex, o ).level( 0 ).x, near, far ).negate(), nn = texture( normalTex, o ).level( 0 );
+		edge.assign( max( edge, max( smoothstep( 0.04, 0.09, zn.sub( z ).div( z ) ), smoothstep( 0.82, 0.6, dot( nc.xyz, nn.xyz ) ).mul( float( 1 ).sub( nn.w ) ) ) ) );
+
+	}
+	return { edge: edge.mul( float( 1 ).sub( nc.w ) ).mul( float( 1 ).sub( smoothstep( 40, 150, z ) ) ), d };
+
+}
+export const ink = ( c, line ) => mix( c, c.mul( 0.28 ).add( vec3( 0.01, 0.012, 0.02 ) ), line.mul( 0.85 ) );
+export const grade = ( rgb ) => { const g = saturation( neutralToneMapping( rgb, float( 1 ) ), 1.12 ); return mix( g, g.mul( vec3( 1.08, 0.99, 0.84 ) ).add( vec3( 0.025, 0.008, 0 ) ), U.golden.mul( 0.7 ) ); };

@@ -1,0 +1,129 @@
+// The match everyone shares: which stage, the clock, who's finished, who has which banana, the points. One machine runs
+// it (session.js picks which, and hands it on when that player tabs out); the others copy it. It has the same calls as
+// cel-coop's world simulation, so the session needn't know the difference. No three.js.
+//
+//   const M = createMatch( { roster: () => [ { id, active } ], stage: ( course, i ) => ( { limit, bananas } ) } )
+//   M.update( dt )     every frame          M.state            { phase, t, course, idx, n, … }
+//   M.act( from, a, { ownerId } )           something a player asks for or did:
+//        { type: 'opts', opts } { type: 'start', course } { type: 'next' } { type: 'lobby' }      (the host's)
+//        { type: 'goal', n, t } { type: 'banana', n, i } { type: 'fall', n }                      (anyone's own; n: which stage)
+//   M.clock()          the stage's clock, s: what the moving parts follow; below 0 while counting down
+//
+// Phases: lobby → ready (3.5 s) → play → results (7 s) → ready … → final → lobby
+
+export const READY = 3.5, RESULTS = 7, HURRY = 30; // s (HURRY: what's left for the others once someone's in, at most)
+export const PLACE = [ 100, 80, 65, 50, 40, 30, 20, 10 ];
+const FINAL = 60;
+
+export function createMatch( { roster, stage, stages = ( c ) => 6 } ) {
+
+	let S = { tick: 0, phase: 'lobby', t: 0, course: 0, idx: 0, n: 0, end: 0, over: false, opts: { collide: true, limit: 0 }, players: {}, taken: {} };
+	const M = { running: false, changed: false, onEvent: () => {} };
+	const fresh = () => ( { s: 0, b: 0, f: 0, done: null, pts: 0 } );
+	let acc = 0;
+
+	const sync = () => {
+
+		const here = roster(), ids = new Set( here.map( ( p ) => p.id ) );
+		for ( const p of here ) if ( ! S.players[ p.id ] ) { S.players[ p.id ] = fresh(); M.changed = true; }
+		for ( const id of Object.keys( S.players ) ) if ( ! ids.has( id ) ) { delete S.players[ id ]; M.changed = true; }
+		return here;
+
+	};
+	const go = ( phase ) => { S.phase = phase; S.t = 0; M.changed = true; };
+	const begin = ( idx ) => {
+
+		S.idx = idx; S.n ++; S.taken = {}; S.over = false;
+		S.end = S.opts.limit || stage( S.course, idx ).limit;
+		for ( const p of Object.values( S.players ) ) Object.assign( p, { b: 0, f: 0, done: null, pts: 0 } );
+		go( 'ready' );
+
+	};
+	// this stage's points: the place, the seconds left, 10 a banana (a bunch counts ten), only once through the goal; the bananas anyway
+	const score = () => {
+
+		const limit = S.opts.limit || stage( S.course, S.idx ).limit;
+		const order = Object.values( S.players ).filter( ( p ) => p.done !== null ).sort( ( a, b ) => a.done - b.done );
+		for ( const p of Object.values( S.players ) ) { const k = order.indexOf( p ), pts = p.b * 10 + ( k < 0 ? 0 : PLACE[ Math.min( k, PLACE.length - 1 ) ] + Math.max( 0, Math.floor( limit - p.done ) ) ); p.s += pts - p.pts; p.pts = pts; }
+
+	};
+	const step = ( dt ) => {
+
+		S.tick ++; S.t += dt;
+		const here = sync();
+		if ( S.phase === 'ready' && S.t >= READY ) { go( 'play' ); }
+		else if ( S.phase === 'play' ) {
+
+			// (everyone who's here is in: a moment for the last one's leap, then the results)
+			const left = here.filter( ( p ) => p.active && S.players[ p.id ].done === null );
+			if ( ! S.over && here.length && ! left.length && Object.values( S.players ).some( ( p ) => p.done !== null ) ) { S.over = true; S.end = Math.min( S.end, S.t + 2 ); M.changed = true; }
+			if ( S.t >= S.end ) go( 'results' );
+
+		} else if ( S.phase === 'results' && S.t >= RESULTS ) { if ( S.idx + 1 < stages( S.course ) ) begin( S.idx + 1 ); else go( 'final' ); }
+		else if ( S.phase === 'final' && S.t >= FINAL ) go( 'lobby' );
+
+	};
+
+	Object.assign( M, {
+		update( dt, paused = false ) {
+
+			if ( ! M.running ) { if ( ! paused ) S.t += dt; return; }
+			acc = Math.min( acc + dt, 0.25 );
+			while ( acc >= 1 / 60 ) { acc -= 1 / 60; step( 1 / 60 ); }
+
+		},
+		clock() { return S.phase === 'ready' ? S.t - READY : S.phase === 'results' ? S.end + S.t : S.t; },
+		left() { return S.phase === 'play' ? Math.max( 0, S.end - S.t ) : S.phase === 'ready' ? S.end : 0; },
+		act( from, a, { ownerId } = {} ) {
+
+			if ( ! M.running || ! a ) return false;
+			sync();
+			const me = S.players[ from ], host = from === ownerId;
+			const inPlay = me && a.n === S.n && S.phase === 'play';
+			switch ( a.type ) {
+
+				case 'opts': if ( ! host || S.phase !== 'lobby' ) return false; S.opts = { collide: a.opts?.collide !== false, limit: [ 0, 30, 60, 90, 120 ].includes( a.opts?.limit ) ? a.opts.limit : 0 }; break;
+				case 'course': if ( ! host || S.phase !== 'lobby' || ! ( stages( a.course ) > 0 ) ) return false; S.course = a.course; break;
+				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; if ( stages( a.course ) > 0 ) S.course = a.course; for ( const p of Object.values( S.players ) ) p.s = 0; begin( Math.max( 0, Math.min( stages( S.course ) - 1, a.idx | 0 ) ) ); break;
+				case 'next': if ( ! host ) return false; if ( S.phase === 'play' ) go( 'results' ); else if ( S.phase === 'results' ) S.t = RESULTS; else return false; break;
+				case 'lobby': if ( ! host || S.phase === 'lobby' ) return false; go( 'lobby' ); S.n ++; S.taken = {}; break;
+				case 'goal':
+					if ( ! inPlay || me.done !== null || ! ( a.t >= 0 ) ) return false;
+					me.done = Math.round( Math.min( a.t, S.end ) * 1000 ) / 1000;
+					if ( Object.keys( S.players ).length > 1 ) S.end = Math.min( S.end, S.t + HURRY );
+					score();
+					break;
+				case 'banana': {
+
+					const B = stage( S.course, S.idx ).bananas[ a.i ];
+					if ( ! inPlay || me.done !== null || ! B || S.taken[ a.i ] ) return false;
+					S.taken[ a.i ] = from; me.b += B.worth; score();
+					break;
+
+				}
+				case 'fall': if ( ! inPlay || me.done !== null ) return false; me.f ++; break;
+				default: return false;
+
+			}
+			M.changed = true;
+			return true;
+
+		},
+		full() { return JSON.parse( JSON.stringify( { ...S, t: Math.round( S.t * 1000 ) / 1000 } ) ); },
+		start( snap ) { if ( snap ) M.apply( snap, true ); M.running = true; acc = 0; M.changed = true; },
+		stop() { M.running = false; },
+		/** a copy of the state from whoever runs it: the clock drawn on smoothly (late news is never ahead) */
+		apply( snap, force = false ) {
+
+			if ( ! snap || ( M.running && ! force ) ) return;
+			const was = S, late = was.t - snap.t;
+			S = JSON.parse( JSON.stringify( snap ) );
+			if ( was.phase === S.phase && was.n === S.n && late > 0 && late < 0.4 ) S.t = was.t - late * 0.03;
+
+		}
+	} );
+	// (S is replaced by each copy: looked up each time — Object.assign would have read these once)
+	Object.defineProperties( M, { state: { get: () => S }, tick: { get: () => S.tick } } );
+	return M;
+
+}
