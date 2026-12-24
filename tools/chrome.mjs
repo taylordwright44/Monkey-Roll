@@ -4,10 +4,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 export const sleep = ( ms ) => new Promise( ( r ) => setTimeout( r, ms ) );
-export async function openChrome( { size = '1600,900', limit = 100, flags = [] } = {} ) {
+export async function openChrome( { size = '1600,900', limit = 100, flags = [], soft = false } = {} ) {
 
 	const PORT = 9400 + Math.floor( Math.random() * 400 ), profile = mkdtempSync( join( tmpdir(), 'monkey-roll-chrome-' ) );
-	const chrome = spawn( process.env.CHROME ?? 'google-chrome', [ '--enable-unsafe-webgpu', '--ozone-platform=x11', '--use-angle=vulkan', '--enable-features=Vulkan,VulkanFromANGLE', '--no-first-run', '--no-default-browser-check', '--mute-audio', ...flags, '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', `--remote-debugging-port=${ PORT }`, `--user-data-dir=${ profile }`, `--window-size=${ size }`, 'about:blank' ], { stdio: 'ignore' } );
+	const chrome = spawn( process.env.CHROME ?? 'google-chrome', [ ...( soft ? [ '--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing' ] : [ '--enable-unsafe-webgpu', '--ozone-platform=x11', '--use-angle=vulkan', '--enable-features=Vulkan,VulkanFromANGLE' ] ), '--no-first-run', '--no-default-browser-check', '--mute-audio', ...flags, '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', `--remote-debugging-port=${ PORT }`, `--user-data-dir=${ profile }`, `--window-size=${ size }`, 'about:blank' ], { stdio: 'ignore' } );
 	const quit = async () => { if ( chrome.exitCode === null && ! chrome.signalCode ) { chrome.kill(); for ( let i = 0; i < 30 && chrome.exitCode === null && ! chrome.signalCode; i ++ ) await sleep( 100 ); if ( chrome.exitCode === null && ! chrome.signalCode ) chrome.kill( 'SIGKILL' ); await sleep( 300 ); } rmSync( profile, { recursive: true, force: true } ); };
 	for ( const s of [ 'SIGINT', 'SIGTERM' ] ) process.on( s, () => { chrome.kill( 'SIGKILL' ); process.exit( 130 ); } );
 	setTimeout( async () => { console.log( 'TIMED OUT' ); await quit(); process.exit( 2 ); }, limit * 1000 ).unref();

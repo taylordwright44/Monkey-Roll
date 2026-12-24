@@ -1,8 +1,9 @@
-// How the player tips the floor: { x (right), y (ahead) }, 0 … 1 long — keys, a gamepad's left stick, or a thumb dragged on
-// a screen; and looking round: the mouse itself (the pointer's held while playing: a click takes it, Esc gives it back), the
-// pad's right stick, Q / E, or a second thumb.
+// How the player tips the floor: { x (right), y (ahead) }, 0 … 1 long — keys, a gamepad's left stick, or the left of
+// two sticks on a phone's screen; and looking round: the mouse itself (the pointer's held while playing: a click takes it, Esc gives it back), the
+// pad's right stick, Q / E, or the phone's right stick.
 //   jumping (Space, the pad's A) and boosting (Shift, a click while the mouse is held, the pad's X or B): true in read() once a press
 //   input.press( 'jump' | 'boost' )   the same, from a button on the screen
+//   input.touch   played with thumbs?   input.sticks = true while the two sticks should be there (if it is)
 //   input.wanted = true while a click on the picture should take the mouse;  input.lock(), input.unlock()
 //   input.onFree()   the player let the mouse go (Esc)
 const REACH = 60, SEE = 0.0023; // px: a thumb's full tilt; rad a pixel of mouse
@@ -16,7 +17,7 @@ export function createInput( el ) {
 	addEventListener( 'blur', () => keys.clear() );
 
 	// ---- the mouse
-	let turned = 0, tilted = 0, held = false, mine = false, freed = - 1e9, touched = false;
+	let turned = 0, tilted = 0, held = false, mine = false, freed = - 1e9;
 	const canLock = !! el.requestPointerLock && matchMedia( '(any-pointer: fine)' ).matches;
 	const lock = async ( again = true ) => {
 
@@ -41,46 +42,60 @@ export function createInput( el ) {
 
 	} );
 
-	// ---- thumbs: the first tips, another looks
-	let stick = null, drag = null;
-	const knob = document.createElement( 'div' ); knob.id = 'stick'; knob.innerHTML = '<i></i>'; knob.hidden = true; document.body.append( knob );
+	// ---- thumbs, on a phone or a tablet: two sticks, the left one tips, the right one looks. Each waits in its corner, and comes to
+	// wherever a thumb lands on its half of the picture
+	const phone = matchMedia( '(hover: none) and (pointer: coarse)' ), pads = {};
+	let touched = false, shown = false;
+	for ( const side of [ 'left', 'right' ] ) {
+
+		const k = document.createElement( 'div' ); k.className = `stick ${ side }`; k.innerHTML = '<i></i>'; k.hidden = true; document.body.append( k );
+		pads[ side ] = { k, id: null, x0: 0, y0: 0, x: 0, y: 0 };
+
+	}
+	const letGo = ( s ) => { s.id = null; s.x = s.y = 0; s.k.classList.remove( 'on' ); s.k.style.left = s.k.style.top = s.k.firstChild.style.transform = ''; };
 	el.addEventListener( 'pointerdown', ( e ) => {
 
-		if ( e.pointerType === 'mouse' ) { if ( api.wanted && e.button === 0 ) lock(); return; }
+		if ( e.pointerType === 'mouse' ) { touched = false; if ( api.wanted && e.button === 0 ) lock(); return; }
 		touched = true;
-		if ( stick ) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
-		stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 };
-		knob.hidden = false; knob.style.left = e.clientX + 'px'; knob.style.top = e.clientY + 'px'; knob.firstChild.style.transform = '';
+		const s = pads[ e.clientX < innerWidth / 2 ? 'left' : 'right' ];
+		if ( ! shown || s.id !== null ) return;
+		// (not so near an edge that the thumb runs out of glass)
+		s.id = e.pointerId; s.x0 = Math.max( REACH, Math.min( innerWidth - REACH, e.clientX ) ); s.y0 = Math.max( REACH, Math.min( innerHeight - REACH, e.clientY ) );
+		s.k.classList.add( 'on' ); s.k.style.left = s.x0 + 'px'; s.k.style.top = s.y0 + 'px'; moved( s, e );
 
 	} );
-	addEventListener( 'pointermove', ( e ) => {
+	const moved = ( s, e ) => {
 
-		if ( drag?.id === e.pointerId ) { turned -= ( e.clientX - drag.x ) * 0.005; tilted += ( e.clientY - drag.y ) * 0.004; drag.x = e.clientX; drag.y = e.clientY; }
-		if ( stick?.id !== e.pointerId ) return;
-		let x = ( e.clientX - stick.x0 ) / REACH, y = - ( e.clientY - stick.y0 ) / REACH; const l = Math.hypot( x, y );
+		let x = ( e.clientX - s.x0 ) / REACH, y = - ( e.clientY - s.y0 ) / REACH; const l = Math.hypot( x, y );
 		if ( l > 1 ) { x /= l; y /= l; }
-		stick.x = x; stick.y = y; knob.firstChild.style.transform = `translate(${ x * REACH }px, ${ - y * REACH }px)`;
+		s.x = x; s.y = y; s.k.firstChild.style.transform = `translate(${ x * REACH * 0.7 }px, ${ - y * REACH * 0.7 }px)`;
 
-	} );
-	const up = ( e ) => { if ( drag?.id === e.pointerId ) drag = null; if ( stick?.id === e.pointerId ) { stick = null; knob.hidden = true; } };
-	addEventListener( 'pointerup', up ); addEventListener( 'pointercancel', up );
+	};
+	addEventListener( 'pointermove', ( e ) => { for ( const s of Object.values( pads ) ) if ( s.id === e.pointerId ) moved( s, e ); } );
+	const up = ( e ) => { for ( const s of Object.values( pads ) ) if ( s.id === e.pointerId ) letGo( s ); };
+	addEventListener( 'pointerup', up ); addEventListener( 'pointercancel', up ); addEventListener( 'blur', () => Object.values( pads ).forEach( letGo ) );
+	el.addEventListener( 'contextmenu', ( e ) => { if ( api.touch ) e.preventDefault(); } ); // (a thumb held still)
 	const dead = ( v ) => ( Math.abs( v ) < 0.14 ? 0 : v );
 
 	const api = {
 		keys, lock, wanted: false, speed: 1, onFree: null,
 		get locked() { return held; },
 		/** worth telling them to click? */
-		get offer() { return canLock && ! held && ! touched; },
+		get offer() { return canLock && ! held && ! api.touch; },
+		get touch() { return phone.matches || touched; },
+		set sticks( v ) { v &&= api.touch; if ( v === shown ) return; shown = v; for ( const s of Object.values( pads ) ) { letGo( s ); s.k.hidden = ! v; } },
 		/** just let go by Esc (the same press may arrive as a key too) */
 		get justFreed() { return performance.now() - freed < 250; },
 		unlock() { if ( document.pointerLockElement ) { mine = true; document.exitPointerLock(); } },
-		press( k ) { asked[ k ] = true; touched ||= matchMedia( '(pointer: coarse)' ).matches; },
+		press( k ) { asked[ k ] = true; },
 		read( dt ) {
 
 			const k = ( ...c ) => ( c.some( ( q ) => keys.has( q ) ) ? 1 : 0 );
 			let x = k( 'KeyD', 'ArrowRight' ) - k( 'KeyA', 'ArrowLeft' ), y = k( 'KeyW', 'ArrowUp' ) - k( 'KeyS', 'ArrowDown' ), turn = ( k( 'KeyQ' ) - k( 'KeyE' ) ) * 2.2 * dt + turned, tilt = tilted;
 			turned = tilted = 0;
-			if ( stick ) { x += stick.x; y += stick.y; }
+			x += dead( pads.left.x ); y += dead( pads.left.y );
+			const lx = dead( pads.right.x ), ly = dead( pads.right.y ); // (gently near the middle)
+			turn -= lx * Math.abs( lx ) ** 0.6 * 2.9 * dt * api.speed; tilt -= ly * Math.abs( ly ) ** 0.6 * 1.5 * dt * api.speed;
 			for ( const p of navigator.getGamepads?.() ?? [] ) if ( p?.connected && p.axes.length > 1 ) { x += dead( p.axes[ 0 ] ); y -= dead( p.axes[ 1 ] ); turn -= dead( p.axes[ 2 ] ?? 0 ) * 2.6 * dt; tilt += dead( p.axes[ 3 ] ?? 0 ) * 1.6 * dt; const now = { jump: !! p.buttons[ 0 ]?.pressed, boost: !! ( p.buttons[ 1 ]?.pressed || p.buttons[ 2 ]?.pressed ) }; for ( const q in now ) { if ( now[ q ] && ! padWas[ q ] ) asked[ q ] = true; padWas[ q ] = now[ q ]; } }
 			const l = Math.max( 1, Math.hypot( x, y ) );
 			const { jump, boost } = asked; asked.jump = asked.boost = false;

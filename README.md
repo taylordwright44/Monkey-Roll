@@ -9,12 +9,14 @@ our own. Cel-shaded, in three.js (WebGPU, or WebGL 2 where there is none).
     npm run build      # dist/: a static site, for any host
 
 With the dev server running, over the real network: `node tools/two-players.mjs` plays two windows against each other,
-`tools/join-late.mjs` joins in the middle of a stage, `tools/hosting.mjs` checks the host's options, bans and handing over.
+`tools/join-late.mjs` joins in the middle of a stage, `tools/hosting.mjs` checks the host's options, bans and handing over. `tools/phone.mjs` checks the phone
+layouts and sticks, without a window.
 
 ## Playing
 
 WASD or the arrows roll, the mouse looks: click the picture to give it the mouse, Esc to get it back. Or a gamepad's two
-sticks, or two thumbs on a phone (one rolls, one looks). Hold T to talk, Enter to type, Esc for the menu. **Host a game** gives a code and an invite link; everyone rolls about in the
+sticks. On a phone or tablet two sticks appear on the screen (left rolls, right looks), with jump and boost by the right thumb
+if the host allows them. Hold T to talk, Enter to type, Esc for the menu. **Host a game** gives a code and an invite link; everyone rolls about in the
 playground while the host picks the course (or a random mix of stages from all of them), the time and lives a stage (no limit to start with), whether balls bump
 each other, whether there's voice chat, and the extras: a jump or super jump (Space, a pad's A) and a boost every 4 seconds
 (Shift, a click while the mouse is held, a pad's X or B).
@@ -43,6 +45,8 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
   with a `route` for the bot, and `npm test` says whether it can be finished.
 - **Loops** (`S.loop`) are track the ball really rolls round: it keeps its speed and is steered along the way, and needs about
   20 m/s for a 4 m one, so a speed pad (`S.boost`) comes first.
+- **Speed effects** (`render/speedfx.js`, from cel-coop): on a boost or very fast, a wider view, blurred edges, speed lines and
+  afterimages. They can be turned off in the menu, and are to start with where the system asks for less motion.
 - **Holes** (`game/cut.js`) are cut with three-bvh-csg as a stage is built: `holes: [ … ]` on a box, disc or wall.
 - **Pieces that overlap** at the same height get a layer each, drawn that bit nearer the camera, so they don't flicker.
 - **The land** round a stage (`render/land.js`) is made up from noise, only to look at; `render/themes.js` has the colours.
@@ -51,6 +55,6 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 
 ## The models
 
-`public/models` is made from two downloads by `tools/make-models.py` (Blender): "monkey-cartoon-cute-rigged" and
-"gachapon-ball". **Their licences and authors aren't recorded here yet: check them, and credit the authors, before
-publishing this.** The monkey's movements are code (`render/avatar.js`).
+`public/models` is made by `tools/make-models.mjs` from a character pack made for this game: the monkey with its eight
+animations, and the ball. Only the monkey's picture is made smaller. **Who made it, and on what terms, isn't recorded here yet.**
+Which animation plays when: `render/moves.js`.

@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, mrt, output, vec2, vec3, vec4, float, uniform, texture, screenUV, normalView, normalize, mix, select } from 'three/tsl';
 import { U, sky, outlineEdge, ink, grade, hazeFog } from './shade.js';
+import { createSpeedFx } from './speedfx.js';
 import { THEMES, TILES } from './themes.js';
 
 export async function createEngine( { scale = 1 } = {} ) {
@@ -21,7 +22,8 @@ export async function createEngine( { scale = 1 } = {} ) {
 	const uInv = uniform( new THREE.Matrix4() ), uWorld = uniform( new THREE.Matrix4() ), uCam = uniform( new THREE.Vector3() ), uNear = uniform( 0.1 ), uFar = uniform( 2200 );
 	const sceneMRT = mrt( { output, normal: vec4( normalView, 0 ) } );
 	sceneMRT.setBlendMode( 'normal', new THREE.BlendMode( THREE.MaterialBlending ) ); // (glass, normal w 0: leaves what's behind it as it is)
-	let rt = null, quad = null, W = 0, H = 0;
+	const speedFx = createSpeedFx();
+	let fov = 58, rt = null, quad = null, W = 0, H = 0;
 	const make = () => {
 
 		rt?.dispose(); quad?.material.dispose();
@@ -32,22 +34,22 @@ export async function createEngine( { scale = 1 } = {} ) {
 
 			const v = uInv.mul( vec4( screenUV.x.mul( 2 ).sub( 1 ), float( 1 ).sub( screenUV.y.mul( 2 ) ), 0.5, 1 ) ), dir = normalize( uWorld.mul( vec4( v.xyz.div( v.w ), 0 ) ).xyz );
 			const { edge, d } = outlineEdge( { depthTex: rt.depthTexture, normalTex: rt.textures[ 1 ], uv: screenUV, px: vec2( 1 / W, 1 / H ), near: uNear, far: uFar } );
-			const c = texture( rt.textures[ 0 ], screenUV ).level( 0 );
-			return vec4( grade( select( d.greaterThanEqual( 1 ), sky( dir, uCam ).mul( float( 1 ).sub( c.a ) ).add( c.rgb ), ink( c.rgb, edge ) ) ), 1 );
+			const c = speedFx.sample( rt.textures[ 0 ] ).toVar(), over = sky( dir, uCam ).mul( float( 1 ).sub( c.a ) ).add( c.rgb ); // (blurred, a thing's edge has some sky in it)
+			return vec4( grade( select( d.greaterThanEqual( 1 ), over, ink( over, edge ) ) ).mul( speedFx.dark() ).add( speedFx.lines() ), 1 );
 
 		} );
 		quad = new THREE.QuadMesh( new THREE.MeshBasicNodeMaterial( { colorNode: post(), blending: THREE.NoBlending } ) );
 
 	};
 	const E = {
-		renderer, scene, camera, sun, scale,
+		renderer, scene, camera, sun, scale, speedFx,
 		resize() {
 
 			const k = Math.min( devicePixelRatio, 2 ) * E.scale, w = Math.max( 2, Math.round( innerWidth * k ) ), h = Math.max( 2, Math.round( innerHeight * k ) );
 			if ( w === W && h === H ) return;
 			W = w; H = h;
 			renderer.setSize( W, H, false );
-			camera.aspect = W / H; camera.fov = W < H ? 78 : 58; camera.updateProjectionMatrix();
+			camera.aspect = W / H; fov = W < H ? 78 : 58; speedFx.aspect = W / H; camera.fov = fov; camera.updateProjectionMatrix();
 			make();
 
 		},
@@ -66,6 +68,8 @@ export async function createEngine( { scale = 1 } = {} ) {
 		light( x, y, z ) { const s = 2 * 68 / 2048; x = Math.round( x / s ) * s; z = Math.round( z / s ) * s; sun.target.position.set( x, y - 6, z ); sun.position.copy( U.sunDir.value ).multiplyScalar( 95 ).add( sun.target.position ); },
 		render() {
 
+			const f = fov + speedFx.widen * ( W < H ? 0.7 : 1 );
+			if ( Math.abs( f - camera.fov ) > 1e-3 ) { camera.fov = f; camera.updateProjectionMatrix(); }
 			camera.updateMatrixWorld();
 			uInv.value.copy( camera.projectionMatrixInverse ); uWorld.value.copy( camera.matrixWorld ); uCam.value.setFromMatrixPosition( camera.matrixWorld ); uNear.value = camera.near; uFar.value = camera.far;
 			renderer.setRenderTarget( rt ); renderer.setMRT( sceneMRT );

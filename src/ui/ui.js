@@ -12,6 +12,7 @@ const nth = ( n ) => n + ( [ 'th', 'st', 'nd', 'rd' ][ n % 100 >> 3 ^ 1 && n % 1
 
 export function createUI( { me, on } ) {
 
+	let folded = false; // (the lobby's panel put away, on a phone: to roll about)
 	let managed = null, input = null; // (whose buttons are open: make host, kick, ban)
 	const root = document.createElement( 'div' );
 	root.id = 'ui';
@@ -32,21 +33,23 @@ export function createUI( { me, on } ) {
 	<div id="powers" hidden><button data-p="jump"><b>Jump</b><small>Space</small></button><button data-p="boost"><b>Boost</b><small>Shift or click</small></button></div>
 	<button id="talk" hidden></button><p id="hint" hidden>Click to look round with the mouse</p>
 	<div id="asks"></div><div id="toasts"></div>
+	<button id="chat-btn" hidden aria-label="Chat">💬</button><button id="unfold" class="big" hidden>Game settings</button>
 	<button id="menu-btn" hidden aria-label="Menu">☰</button>
 	<section id="menu" hidden><div class="card"><h2>Paused?</h2><p class="note"></p>
 		<button data-a="resume" class="big">Back to the game</button>
 		<div class="code" hidden><small>Game code: friends can join now</small><b></b><button class="alt" data-a="copy">Copy invite link</button></div>
 		<ul class="players" id="mlist"></ul>
 		<label>Sound <input type="range" id="vol" min="0" max="1" step="0.05"></label>
-		<label class="mouse">Mouse speed <input type="range" id="mouse" min="0.3" max="2.5" step="0.1"></label>
+		<label class="mouse"><span>Mouse speed</span> <input type="range" id="mouse" min="0.3" max="2.5" step="0.1"></label>
 		<label class="voice">Microphone <select id="mic"><option value="ptt">Hold T to talk</option><option value="open">Always on</option><option value="off">Off</option></select></label>
 		<label class="voice">Voices <input type="range" id="voices" min="0" max="2" step="0.1"></label>
 		<label>Picture <select id="res"><option value="1">Sharp</option><option value="0.75">Balanced</option><option value="0.5">Fast</option></select></label>
+		<label>Speed effects <select id="rush"><option value="1">On</option><option value="0">Off</option></select></label>
 		<button data-a="skip" class="alt host">Skip this stage</button><button data-a="lobby" class="alt host">Back to the lobby</button><button data-a="leave" class="alt">Leave</button><button data-a="end" class="alt">End the game for everyone</button></div></section>
 	<section id="over" hidden><div class="card"><h2>That's all</h2><p></p><button class="big" data-a="title">Back to the title</button></div></section>`;
 	document.body.append( root );
 	const $ = ( s ) => root.querySelector( s );
-	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( ! a || a.disabled ) return; if ( a.dataset.a === 'manage' ) managed = managed === a.dataset.v ? null : a.dataset.v; else { if ( [ 'kick', 'ban', 'pass' ].includes( a.dataset.a ) ) managed = null; on[ a.dataset.a ]?.( a.dataset.v, a ); } } );
+	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( ! a || a.disabled ) return; if ( a.dataset.a === 'fold' ) folded = true; else if ( a.dataset.a === 'manage' ) managed = managed === a.dataset.v ? null : a.dataset.v; else { if ( [ 'kick', 'ban', 'pass' ].includes( a.dataset.a ) ) managed = null; on[ a.dataset.a ]?.( a.dataset.v, a ); } } );
 	for ( const b of root.querySelectorAll( '#powers button' ) ) b.addEventListener( 'pointerdown', ( e ) => { e.preventDefault(); input?.press( b.dataset.p ); } );
 
 	const name = $( '#pname' ), code = $( '#code' );
@@ -56,8 +59,9 @@ export function createUI( { me, on } ) {
 	const swatches = () => COLORS.map( ( c ) => `<button data-a="color" data-v="${ c }" style="--c:${ c }" class="${ c === me.color ? 'on' : '' }" aria-label="ball colour ${ c }"></button>` ).join( '' );
 	const drawSwatches = () => { $( '#title .swatches' ).innerHTML = swatches(); lobbyHtml = ''; };
 	$( '#vol' ).value = saved( 'volume', 0.6 ); $( '#vol' ).addEventListener( 'input', ( e ) => on.volume( + e.target.value ) );
-	$( '#res' ).value = String( saved( 'scale', 1 ) ); $( '#res' ).addEventListener( 'change', ( e ) => on.scale( + e.target.value ) );
+	$( '#res' ).value = String( saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) ); $( '#res' ).addEventListener( 'change', ( e ) => on.scale( + e.target.value ) );
 
+	$( '#rush' ).value = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) ? '1' : '0'; $( '#rush' ).addEventListener( 'change', ( e ) => on.rush( e.target.value === '1' ) );
 	$( '#mouse' ).value = saved( 'mouse', 1 ); $( '#mouse' ).addEventListener( 'input', ( e ) => on.mouse( + e.target.value ) );
 	$( '#mic' ).value = saved( 'mic', 'ptt' ); $( '#mic' ).addEventListener( 'change', ( e ) => { on.mic( e.target.value ); e.target.blur(); } );
 	$( '#voices' ).value = saved( 'voices', 1 ); $( '#voices' ).addEventListener( 'input', ( e ) => on.voices( + e.target.value ) );
@@ -80,6 +84,10 @@ export function createUI( { me, on } ) {
 		if ( e.key === 'Escape' && ! e.repeat && ! justFreed && $( '#title' ).hidden && $( '#over' ).hidden ) ui.menu();
 
 	} );
+
+	$( '#chat-btn' ).addEventListener( 'click', () => { line.hidden = false; line.focus(); } );
+	line.addEventListener( 'blur', () => { if ( input?.touch ) line.hidden = true; } );
+	$( '#unfold' ).addEventListener( 'click', () => { folded = false; } );
 
 	let justFreed = false;
 	const v = new THREE.Vector3(), tags = new Map();
@@ -115,8 +123,11 @@ export function createUI( { me, on } ) {
 			for ( const b of root.querySelectorAll( '#menu .host' ) ) b.hidden = ! host || S.phase === 'lobby' || ( b.dataset.a === 'skip' && S.phase !== 'play' );
 
 			// ---- the lobby
-			const lobby = $( '#lobby' ); lobby.hidden = h.phase !== 'lobby';
-			justFreed = G.input.justFreed; input = G.input;
+			const lobby = $( '#lobby' ), touch = G.input.touch; justFreed = G.input.justFreed; input = G.input;
+			if ( h.phase !== 'lobby' ) folded = false;
+			lobby.hidden = h.phase !== 'lobby' || ( touch && folded ); $( '#unfold' ).hidden = h.phase !== 'lobby' || ! touch || ! folded;
+			document.body.classList.toggle( 'touch', touch ); $( '#chat-btn' ).hidden = ! touch || ! G.net || title;
+			G.input.sticks = [ 'lobby', 'ready', 'play' ].includes( h.phase ) && lobby.hidden && $( '#menu' ).hidden && $( '#over' ).hidden;
 			if ( ! lobby.hidden ) {
 
 				const s = G.net?.session, o = S.opts, dis = host ? '' : 'disabled';
@@ -135,14 +146,15 @@ export function createUI( { me, on } ) {
 				${ seg( 'Time a stage', 'limit', o.limit, [ [ 0, 'Normal' ], [ 30, '30 s' ], [ 90, '90 s' ] ] ) }
 				${ s?.isOwner ? `<div class="row"><span>Ask me before letting people in</span><button role="switch" aria-checked="${ ! s.autoAccept }" class="switch ${ s.autoAccept ? '' : 'on' }" data-a="auto"><i></i></button></div>` : '' }
 				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start. Have a roll about!</p>' }
-				<small class="keys">WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back.${ s ? ' T to talk, Enter to chat.' : '' }</small>`;
+				${ touch ? '<button class="alt" data-a="fold">Try the playground</button>' : '' }
+				<small class="keys">${ touch ? 'The left stick rolls, the right one looks.' : `WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>`;
 				if ( html !== lobbyHtml ) { const y = lobby.scrollTop; lobbyHtml = html; lobby.innerHTML = html; lobby.scrollTop = y; }
 
 			}
 
 			// ---- what the host allows: jump, boost
 			const pw = $( '#powers' ), able = [ 'lobby', 'ready', 'play' ].includes( h.phase ) && h.st !== 'in' && h.st !== 'dead';
-			pw.hidden = ! able || ! ( S.opts.jump || S.opts.boost );
+			pw.hidden = ! able || ( touch && h.phase === 'lobby' && ! folded ) || ! $( '#menu' ).hidden || ! ( S.opts.jump || S.opts.boost );
 			if ( ! pw.hidden ) { const [ j, q ] = pw.children, l = S.opts.jump > 1 ? 'Super jump' : 'Jump'; j.hidden = ! S.opts.jump; q.hidden = ! S.opts.boost; if ( j.firstChild.textContent !== l ) j.firstChild.textContent = l; q.style.setProperty( '--f', `${ Math.round( h.charge * 100 ) }%` ); q.classList.toggle( 'full', h.charge >= 1 ); }
 
 			// ---- leaving: who'd be host then
@@ -153,8 +165,8 @@ export function createUI( { me, on } ) {
 			// ---- voice, and the mouse
 			const vc = on.voice(), vs = vc?.state ?? 'none', voiced = !! vc && vs !== 'none' && vs !== 'unavailable';
 			talk.hidden = title || ! voiced || vc.input === 'off';
-			if ( ! talk.hidden ) { const t = vs === 'denied' ? '🎤 Microphone blocked' : vs === 'asking' ? '🎤 Allow the microphone' : vc.input === 'open' ? '🎤 Mic on' : vc.transmitting ? '🎤 Talking' : '🎤 Hold T to talk'; if ( talk.textContent !== t ) talk.textContent = t; talk.classList.toggle( 'live', vc.transmitting ); talk.classList.toggle( 'loud', vc.speaking ); }
-			if ( ! $( '#menu' ).hidden ) { const mc = $( '#menu .code' ), cd = G.net?.session.code ?? ''; mc.hidden = ! cd; if ( mc.querySelector( 'b' ).textContent !== cd ) { mc.querySelector( 'b' ).textContent = cd; mc.querySelector( 'button' ).textContent = 'Copy invite link'; } const m = G.net ? peopleHtml( list, G.net.session, true ) : ''; if ( m !== menuHtml ) { menuHtml = m; $( '#mlist' ).innerHTML = m; } for ( const l of root.querySelectorAll( '#menu .voice' ) ) l.hidden = ! voiced; $( '#menu .mouse' ).hidden = ! G.input.offer && ! G.input.locked; }
+			if ( ! talk.hidden ) { const t = vs === 'denied' ? '🎤 Microphone blocked' : vs === 'asking' ? '🎤 Allow the microphone' : vc.input === 'open' ? '🎤 Mic on' : vc.transmitting ? '🎤 Talking' : G.input.touch ? '🎤 Hold to talk' : '🎤 Hold T to talk'; if ( talk.textContent !== t ) talk.textContent = t; talk.classList.toggle( 'live', vc.transmitting ); talk.classList.toggle( 'loud', vc.speaking ); }
+			if ( ! $( '#menu' ).hidden ) { const mc = $( '#menu .code' ), cd = G.net?.session.code ?? ''; mc.hidden = ! cd; if ( mc.querySelector( 'b' ).textContent !== cd ) { mc.querySelector( 'b' ).textContent = cd; mc.querySelector( 'button' ).textContent = 'Copy invite link'; } const m = G.net ? peopleHtml( list, G.net.session, true ) : ''; if ( m !== menuHtml ) { menuHtml = m; $( '#mlist' ).innerHTML = m; } for ( const l of root.querySelectorAll( '#menu .voice' ) ) l.hidden = ! voiced; $( '#menu .mouse' ).hidden = ! G.input.offer && ! G.input.locked && ! touch; $( '#menu .mouse span' ).textContent = touch ? 'Look speed' : 'Mouse speed'; $( '#mic option' ).textContent = touch ? 'Hold to talk' : 'Hold T to talk'; }
 			$( '#hint' ).hidden = title || ! G.input.offer || ! [ 'ready', 'play' ].includes( h.phase ) || ! $( '#menu' ).hidden;
 			for ( const l of root.querySelectorAll( '.players li, .board li' ) ) l.classList.toggle( 'talking', speaking( l.dataset.id, G.myId ) );
 

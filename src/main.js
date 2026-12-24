@@ -27,12 +27,12 @@ const say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
 try {
 
 	say( 'Starting' );
-	const engine = await createEngine( { scale: saved( 'scale', 1 ) } );
+	const engine = await createEngine( { scale: saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) } );
 	say( 'Fetching the monkeys' );
 	const models = await loadModels(), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } );
 	await G.warm( say );
-	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 );
-	for ( const e of [ 'pointerdown', 'keydown' ] ) addEventListener( e, unlock );
+	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); engine.speedFx.enabled = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
+	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, unlock );
 
 	const state = () => G.M.state;
 	let online = null, voice = null;
@@ -109,6 +109,7 @@ try {
 		end() { ui.menu( false ); online?.end(); },
 		title() { location.assign( location.pathname ); },
 		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },
+		rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); },
 		volume( v ) { setVolume( v ); save( 'volume', v ); },
 		scale( v ) { engine.scale = v; engine.resize(); save( 'scale', v ); }
 	} } );

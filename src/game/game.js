@@ -3,7 +3,8 @@
 import * as THREE from 'three/webgpu';
 import { createLand } from '../render/land.js';
 import { createStageView } from '../render/stage-view.js';
-import { createAvatar } from '../render/avatar.js';
+import { createAvatar, ACT } from '../render/avatar.js';
+import { createTrail } from '../render/speedfx.js';
 import { createFx } from '../render/fx.js';
 import { COURSES, getStage } from './levels.js';
 import { startSpot } from './stage.js';
@@ -19,7 +20,7 @@ const OUT = 1.2, GHOST = 1.6; // s: falling, before being put back; then not to 
 
 export function createGame( { engine, models, input, me } ) {
 
-	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene );
+	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene ), rush = engine.speedFx;
 	const mine = createAvatar( models, scene ), avatars = new Map();
 	let net = null, title = true;
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me ? true : !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
@@ -80,7 +81,10 @@ export function createGame( { engine, models, input, me } ) {
 		if ( b.y < stage.low && st === 'roll' ) { setState( 'out' ); sound.fall(); if ( M.state.phase === 'play' ) act( { type: 'fall', n: M.state.n } ); }
 
 	}
-	const knocked = ( h ) => { sound.knock( h + 3 ); fx.burst( b.x, b.y + 0.3, b.z, { n: 10, speed: 5, colors: [ me.color, 0xffffff ] } ); };
+	// (what my monkey just did, for the others to see: a number that's new each time, the act its last two bits)
+	let deed = 0;
+	const does = ( act ) => { mine.play( act ); deed = ( ( deed >> 2 ) + 1 & 1023 ) << 2 | act; };
+	const knocked = ( h ) => { if ( h > 2.5 ) does( ACT.hit ); sound.knock( h + 3 ); fx.burst( b.x, b.y + 0.3, b.z, { n: 10, speed: 5, colors: [ me.color, 0xffffff ] } ); };
 
 	function frame( dt, now ) {
 
@@ -106,7 +110,7 @@ export function createGame( { engine, models, input, me } ) {
 		for ( const q in power ) power[ q ] = Math.max( 0, power[ q ] - dt );
 		if ( was && ! power.wait && S.opts.boost && live ) sound.charged();
 		if ( inp.jump && S.opts.jump && live ) power.hop = EAGER;
-		if ( power.hop && live && jumpBall( b, S.opts.jump ) ) { power.hop = 0; sound.jump( S.opts.jump > 1 ); fx.burst( b.x, b.y - 0.35, b.z, { n: S.opts.jump > 1 ? 14 : 7, speed: 4, up: 0.6 } ); }
+		if ( power.hop && live && jumpBall( b, S.opts.jump ) ) { power.hop = 0; does( S.opts.jump > 1 ? ACT.super : ACT.jump ); sound.jump( S.opts.jump > 1 ); fx.burst( b.x, b.y - 0.35, b.z, { n: S.opts.jump > 1 ? 14 : 7, speed: 4, up: 0.6 } ); }
 		if ( inp.boost && S.opts.boost && live && ! power.wait ) { // (where it's steered; else on as it goes; else where she looks)
 
 			const v = Math.hypot( b.vx, b.vz ), [ px, pz ] = Math.hypot( ix, iy ) > 0.2 ? [ s * iy - c * ix, c * iy + s * ix ] : v > 1 ? [ b.vx, b.vz ] : [ s, c ];
@@ -141,12 +145,13 @@ export function createGame( { engine, models, input, me } ) {
 		// ---- everyone drawn
 		const speed = Math.hypot( b.vx, b.vz ), cheer = st === 'in' || title;
 		mine.visible = st !== 'dead'; mine.color = me.color; mine.alpha = ghost ? 0.45 + 0.25 * Math.sin( now / 60 ) : cam.clear < 0.4 && ! title ? 0.35 : 1;
-		mine.update( { x, y, z, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground || b.loop || ! free || b.air < 0.12, cheer: cheer && ( ! title || Math.sin( now / 2600 ) > 0.55 ), face: title || st === 'in' ? Math.atan2( camera.position.x - x, camera.position.z - z ) : face }, dt );
+		mine.update( { x, y, z, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground || b.loop || ! free || b.air < 0.12, boost: power.on > 0, cheer: cheer && ( ! title || Math.sin( now / 2600 ) > 0.55 ), face: title || st === 'in' ? Math.atan2( camera.position.x - x, camera.position.z - z ) : face }, dt );
+		if ( ! title && st === 'roll' ) trail.at( 'me', x, y, z, { speed: Math.hypot( speed, b.loop ? b.vy : 0 ), boost: power.on > 0, color: me.color, turn: mine.turn } );
 		if ( speed > 0.7 ) face = mine.yaw;
 		sound.rolling( Math.hypot( speed, b.loop ? b.vy : 0 ), ( b.ground || b.loop ) && st === 'roll' && free && ! title );
 		if ( net ) {
 
-			net.frame( now, dt, T, { p: [ b.x, b.y, b.z, free ? b.vx : 0, free ? b.vy : 0, free ? b.vz : 0 ].map( ( q ) => Math.round( q * 1000 ) / 1000 ), n: S.n, t: Math.round( T * 1000 ) / 1000, s: st === 'in' ? 2 : st === 'out' ? 3 : st === 'dead' ? 4 : ghost ? 1 : 0, f: Math.round( face * 100 ) / 100, g: b.ground || b.loop ? 1 : 0, b: power.on ? 1 : 0 } );
+			net.frame( now, dt, T, { p: [ b.x, b.y, b.z, free ? b.vx : 0, free ? b.vy : 0, free ? b.vz : 0 ].map( ( q ) => Math.round( q * 1000 ) / 1000 ), n: S.n, t: Math.round( T * 1000 ) / 1000, s: st === 'in' ? 2 : st === 'out' ? 3 : st === 'dead' ? 4 : ghost ? 1 : 0, f: Math.round( face * 100 ) / 100, g: b.ground || b.loop ? 1 : 0, b: power.on ? 1 : 0, a: deed } );
 			for ( const [ id, a ] of avatars ) if ( ! net.others.has( id ) ) { a.dispose(); avatars.delete( id ); }
 			for ( const o of net.others.values() ) {
 
@@ -157,7 +162,9 @@ export function createGame( { engine, models, input, me } ) {
 				a.color = /^#[0-9a-f]{6}$/i.test( o.color ?? '' ) ? o.color : '#cccccc';
 				const near = Math.hypot( o.shown.x - camera.position.x, o.shown.y - camera.position.y, o.shown.z - camera.position.z );
 				a.alpha = o.away || o.st.s === 1 || near < 2.2 ? 0.4 : 1;
-				a.update( { ...o.shown, ground: !! o.st.g || S.phase === 'ready', cheer: o.st.s === 2, face: o.st.f }, dt );
+				if ( a.deed !== o.st.a ) { if ( a.deed !== undefined ) a.play( o.st.a & 3 ); a.deed = o.st.a; }
+				a.update( { ...o.shown, ground: !! o.st.g || S.phase === 'ready', boost: !! o.st.b, cheer: o.st.s === 2, face: o.st.f }, dt );
+				if ( o.st.s < 2 && ! o.away ) trail.at( o.id, o.shown.x, o.shown.y, o.shown.z, { speed: Math.hypot( o.shown.vx, o.shown.vz ), boost: !! o.st.b, color: a.color, turn: a.turn } );
 
 			}
 
@@ -169,7 +176,7 @@ export function createGame( { engine, models, input, me } ) {
 			if ( net ) for ( const o of net.others.values() ) if ( o.st?.b && o.shown && o.st.n === S.n && ! o.away ) puff( o.shown.x, o.shown.y, o.shown.z );
 
 		}
-		fx.update( dt );
+		fx.update( dt ); trail.update( dt );
 
 		// ---- the camera: behind the way she's going; the world leans with the floor
 		let tx = x, ty = y, tz = z, vx = b.vx, vz = b.vz, dist = 5.4, pitch = cam.pitch = Math.min( LOOK[ 1 ], Math.max( LOOK[ 0 ], cam.pitch + ( title ? 0 : inp.tilt ) ) );
@@ -213,6 +220,8 @@ export function createGame( { engine, models, input, me } ) {
 		upv.set( 0, 1, 0 ); fwd.set( sy, 0, cy ); upv.applyAxisAngle( fwd, cam.watch ? 0 : tip.x * 0.15 );
 		camera.up.copy( upv );
 		if ( ! still ) camera.lookAt( v3.set( tx, ( drop ? y : cam.y ) + ( title ? 0.28 : 0.75 ), tz ) );
+		// (going fast, or whoever's watched is: speedfx.js)
+		rush.update( dt, title || still || st === 'in' && ! cam.watch ? 0 : Math.hypot( vx, vz, ! cam.watch && b.loop ? b.vy : 0 ), ! cam.watch && st === 'roll' && power.on > 0 ); rush.shake( camera );
 		if ( title ) camera.setViewOffset( innerWidth, innerHeight, innerWidth > 800 ? - innerWidth * 0.17 : 0, innerWidth > 800 ? 0 : innerHeight * 0.24, innerWidth, innerHeight ); else if ( camera.view?.enabled ) camera.clearViewOffset();
 		if ( ! still ) engine.light( tx, ty, tz );
 
@@ -221,7 +230,7 @@ export function createGame( { engine, models, input, me } ) {
 	}
 
 	return {
-		M, act, frame, hud, camera, view, land, ball: b, cam, avatars, mine, input,
+		M, act, frame, hud, camera, view, land, ball: b, cam, avatars, mine, input, trail,
 		get myId() { return myId(); },
 		get net() { return net; },
 		get title() { return title; },
@@ -229,7 +238,7 @@ export function createGame( { engine, models, input, me } ) {
 		stopped() { M.stop(); title = true; at = ''; for ( const a of avatars.values() ) a.dispose(); avatars.clear(); net = null; },
 		direct( from, d ) { const o = net?.others.get( from ); if ( d?.k !== 'bump' || ! o || ! M.state.opts.collide || st !== 'roll' || ghost || ( M.state.phase !== 'play' && M.state.phase !== 'lobby' ) ) return; const h = bumps.receive( from, d, b, performance.now() ); if ( h ) knocked( h ); },
 		/** every place's materials used once, behind the loading screen */
-		async warm( say ) { for ( const [ i, c ] of COURSES.entries() ) { say( `Building ${ c.name }` ); at = '-'; enter( i, Math.max( 0, c.stages.findIndex( ( q, k ) => getStage( i, k ).warps.length ) ) ); fx.burst( b.x, b.y, b.z, { life: 9 } ); frame( 0.001, performance.now() ); engine.render(); await new Promise( ( r ) => setTimeout( r, 20 ) ); } fx.update( 99 ); at = ''; }
+		async warm( say ) { for ( const [ i, c ] of COURSES.entries() ) { say( `Building ${ c.name }` ); at = '-'; enter( i, Math.max( 0, c.stages.findIndex( ( q, k ) => getStage( i, k ).warps.length ) ) ); fx.burst( b.x, b.y, b.z, { life: 9 } ); for ( const d of [ 0, 0, 2 ] ) trail.at( 'warm', b.x, b.y, b.z + d, { speed: 30, color: me.color } ); frame( 0.001, performance.now() ); engine.render(); await new Promise( ( r ) => setTimeout( r, 20 ) ); } fx.update( 99 ); at = ''; }
 	};
 
 }
