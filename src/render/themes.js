@@ -1,5 +1,5 @@
 // The places: light, sky, the land's colours and shapes, the stage's tiles. (song: one it borrows, till it has its own)
-export const TILES = { ice: 0x9fdcff, iceB: 0xd9f3ff, pad: 0x3556e8, padB: 0x6fd0ff, cap: 0xa13be0, spot: 0xfff2fb, stem: 0xf3e3cf, solar: 0x1d3fb8, solarB: 0x8fc4ff, rock: 0x8d8496, rockB: 0x5c5468, boost: 0xe8362f, boostB: 0xffe14a }; // (unless a place has its own)
+export const TILES = { ice: 0x9fdcff, iceB: 0xd9f3ff, pad: 0x3556e8, padB: 0x6fd0ff, cap: 0xa13be0, spot: 0xfff2fb, stem: 0xf3e3cf, solar: 0x1d3fb8, solarB: 0x8fc4ff, rock: 0x8d8496, rockB: 0x5c5468, boost: 0xe8362f, boostB: 0xffe14a, spook: 0x1d6f66, spookB: 0x2f9a86, glow: 0x9dffb8 }; // (unless a place has its own)
 export const THEMES = {
 	meadow: {
 		sun: [ 0.45, 0.72, 0.35 ], sunCol: 0xfff0d0, strength: 3, zenith: 0x2f7fdc, horizon: 0xcfeaf6, golden: 0, cover: 0.52, haze: 420, fill: [ 0xa8cff5, 0x58704a, 1.35 ],
@@ -53,6 +53,12 @@ export const THEMES = {
 		ground: 0xff9fc6, rock: 0xa8674a, cap: 0xfff4f8, capAt: 42, grass: 0xffb6d5, blades: 0.45, land: 'hills', seed: 29,
 		trees: [ 'lolly', 'cane', 'gumdrops', 'floss', 'cupcake', 'lolly', 'floss' ], near: [ 'gumdrops', 'cane', 'lolly' ], thick: 0.12, leaves: [ 0xff5f9e, 0x5fd6c4, 0xffc845, 0xa97bff, 0x5fb4ff ], pines: [ 0xffffff ],
 		tiles: { tileA: 0xff86ba, tileB: 0xfff3f8, moveA: 0x46c9b8, moveB: 0xdffff6, side: 0x8a5238, sideB: 0xa8694a, rail: 0xffd98a, wall: 0x9b7bff, bumper: 0xff3d7f, ice: 0xffc4e2, iceB: 0xfff0fa, cap: 0xff5f9e, stem: 0xfff6ec, pad: 0xff5fa2, padB: 0xfff0a8 }
+	},
+	haunted: { // (a graveyard by moonlight, old houses with their lights on)
+		sun: [ - 0.42, 0.55, 0.62 ], sunCol: 0xc9d4ff, strength: 2.5, zenith: 0x140c33, horizon: 0x5c4590, golden: 0, cover: - 1, haze: 260, mottle: 0.6, stars: 0.8, fill: [ 0xa698f0, 0x8c7cc0, 1.9 ], apart: true,
+		ground: 0x3c4a4a, rock: 0x4a4260, cap: 0x5a5270, capAt: 60, grass: 0x4d6a58, blades: 0.8, land: 'hills', seed: 13,
+		trees: [ 'bare', 'grave', 'bare', 'pumpkin', 'manor', 'grave', 'fence' ], near: [ 'grave', 'pumpkin', 'bare', 'fence' ], thick: 0.16, leaves: [ 0x8d86a8, 0x7a7494, 0xa09ab8 ], pines: [ 0xffffff ],
+		tiles: { tileA: 0x5b3a78, tileB: 0xd8c9ea, moveA: 0x9a5b34, moveB: 0xe0a45c, side: 0x34264e, sideB: 0x46345f, rail: 0xf2a63c, wall: 0x9672b8, bumper: 0xff7a1f, stem: 0xf1e8d6, pad: 0xe8602c, padB: 0xffd98a }
 	}
 };
 /** the song that goes with a place */

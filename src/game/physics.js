@@ -13,7 +13,7 @@ const BOUNCE = 0.42, SOFT = 1.6; // how much of a knock comes back; m/s: slower 
 const BUMPER = 13; // m/s: how fast a bumper sends the ball off
 const ICE = 0.5, ICE_ROLL = 0.03; // on ice: how much of the tipping is felt; how fast rolling dies away
 /** what a triangle is: how it's drawn, and for ice, trampolines (pad) and mushroom caps, how it feels */
-export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different)
+export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19, spook: 20, spookpad: 21 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different. spook: haunted floor: down is into it, whichever way it faces; spookpad: a trampoline of it)
 export const JUMP = [ 0, 7.5, 12.5 ], BOOST = 9, BOOST_TOP = 20; // m/s: up, for a jump (1.3 m) and a super jump (3.7 m); on, for a boost; no faster than this with one
 // track to ride (KIND.ride): fast enough, the ball holds to it, up a wall or over a ceiling. m/s: from how fast, and no faster than;
 // m/s²: how hard it's held, and how hard it steers across; 1/s: how fast going sideways dies away, and going on
@@ -22,7 +22,27 @@ const HOLD = 45, GRIP = 170, STEER = 22, SETTLE = 2.2, RIDE_ROLL = 0.05, KEEP = 
 const AIR = 0.55; // where there's less gravity: how much of the tipping is felt in the air (jumps are long there: all of it would double them)
 const CELL = 2.5;
 
-export const newBall = ( x = 0, y = 0, z = 0 ) => ( { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, air: 0, on: - 1, hit: 0, bumped: 0, sprung: 0, by: - 1, ice: false, loop: false, boosted: null, warped: null, ride: 0, up: [ 0, 1, 0 ], way: [ 0, 0, 1 ], head: [ 0, 1 ], flip: 1, grip: HOLD } ); // (ride: s still held to a track; up, way: from it, and along it; head: the way ( x, z ) that's "forward" to whoever steers: the same over the top of a loop, where the ball comes back: flip −1)
+export const newBall = ( x = 0, y = 0, z = 0 ) => ( { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, air: 0, on: - 1, hit: 0, bumped: 0, sprung: 0, by: - 1, ice: false, loop: false, boosted: null, warped: null, ride: 0, up: [ 0, 1, 0 ], way: [ 0, 0, 1 ], head: [ 0, 1 ], flip: 1, grip: HOLD, frame: null, road: null, thrown: 0, look: 0, spun: 0, lost: 0, open: 0, pressed: 0 } ); // (ride: s still held to a track; up, way: from it, and along it; head: the way ( x, z ) that's "forward" to whoever steers: the same over the top of a loop, where the ball comes back: flip −1; frame: null, or while down isn't down: its own x, up and z, in the world's; look: the yaw, in its frame, whoever steers looks; spun: how far its frame had turned about when it came back to the world's; lost: s in the air like that; open: a bit for each button pressed)
+
+// ---- which way down is
+const dot3 = ( a, b ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ], cross3 = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
+const mix3 = ( a, k, b, q ) => [ a[ 0 ] * k + b[ 0 ] * q, a[ 1 ] * k + b[ 1 ] * q, a[ 2 ] * k + b[ 2 ] * q ];
+/** a direction in the world as the ball has it ( x, up, z ), and back */
+export const toFrame = ( b, v ) => ( b.frame ? b.frame.map( ( a ) => dot3( a, v ) ) : v );
+export const fromFrame = ( b, v ) => { const F = b.frame; return F ? [ 0, 1, 2 ].map( ( i ) => F[ 0 ][ i ] * v[ 0 ] + F[ 1 ][ i ] * v[ 1 ] + F[ 2 ][ i ] * v[ 2 ] ) : v; };
+/** up is n from now on: turned the short way; right over, rolled about the way it looks, so on stays on. v: a velocity to turn along with it */
+export function turnTo( b, n, v = null ) {
+
+	let [ x, u, z ] = b.frame ?? [ [ 1, 0, 0 ], [ 0, 1, 0 ], [ 0, 0, 1 ] ];
+	if ( dot3( u, n ) < - 0.5 ) { const f = mix3( x, Math.sin( b.look ), z, Math.cos( b.look ) ), over = ( a ) => mix3( f, 2 * dot3( f, a ), a, - 1 ); x = over( x ); u = over( u ); z = over( z ); }
+	const w = cross3( u, n ), c = dot3( u, n ), turn = ( a ) => { const s = cross3( w, a ), k = dot3( w, a ) / ( 1 + c ); return [ a[ 0 ] * c + s[ 0 ] + w[ 0 ] * k, a[ 1 ] * c + s[ 1 ] + w[ 1 ] * k, a[ 2 ] * c + s[ 2 ] + w[ 2 ] * k ]; };
+	z = turn( z ); z = mix3( z, 1, n, - dot3( z, n ) ); const l = Math.hypot( ...z ); z = z.map( ( q ) => q / l );
+	if ( n[ 1 ] > 0.99999 ) { const d = Math.atan2( z[ 0 ], z[ 2 ] ); b.frame = null; b.spun += d; b.look += d; } else b.frame = [ cross3( n, z ), [ ...n ], z ];
+	return v && turn( v );
+
+}
+/** off the stage for good? */
+export const fallen = ( stage, b ) => { const o = stage.box; return b.y < stage.low || !! b.frame && ( b.lost > 1.5 || b.y > o.y1 + 14 || b.x < o.x0 - 14 || b.x > o.x1 + 14 || b.z < o.z0 - 14 || b.z > o.z1 + 14 ); };
 
 // ---- where a moving part is: { x, y, z, yaw, pitch, roll } at T; to and from its own space (turned: yaw, then pitch, then roll)
 export function poseOf( g, T ) {
@@ -62,7 +82,7 @@ export function createCollider( stage ) {
 
 	} );
 	C.g = G * ( stage.gravity ?? 1 ); // (tipping steers as hard where there's less)
-	C.warps = stage.warps ?? []; C.boosts = stage.boosts ?? [];
+	C.buttons = stage.buttons ?? []; C.warps = stage.warps ?? []; C.boosts = stage.boosts ?? [];
 	return C;
 
 }
@@ -99,6 +119,50 @@ export function speedAt( g, x, y, z, T ) {
 
 }
 
+// off a haunted trampoline that's aimed ( g.to: a point on what's across from it ): thrown to come down just there, wherever on it the ball was and
+// however it came. A miss isn't carried on into the next; steering on the way still counts. False: it isn't facing there now
+function aimed( C, b, g, u ) {
+
+	const d = [ g.to[ 0 ] - b.x, g.to[ 1 ] - b.y, g.to[ 2 ] - b.z ], far = dot3( d, u ), up = far - R, V = g.spring, q = V * V - 2 * C.g * up;
+	if ( up < 0.5 || far < 0.5 * Math.hypot( ...d ) || q < 1 ) return false;
+	const t = ( V - Math.sqrt( q ) ) / C.g; b.thrown = 1;
+	[ b.vx, b.vy, b.vz ] = [ 0, 1, 2 ].map( ( i ) => ( d[ i ] - u[ i ] * far ) / t + u[ i ] * V );
+	return true;
+
+}
+
+// the way the surface faces at the point of the triangle nearest p: smooth from one to the next, where its corners' own differ
+function leanAt( g, P, t, px, py, pz ) {
+
+	nearest( P, t, px, py, pz );
+	const N = g.nrm, e = ( j, k ) => { const ux = P[ j ] - Q[ 0 ], uy = P[ j + 1 ] - Q[ 1 ], uz = P[ j + 2 ] - Q[ 2 ], vx = P[ k ] - Q[ 0 ], vy = P[ k + 1 ] - Q[ 1 ], vz = P[ k + 2 ] - Q[ 2 ]; return Math.hypot( uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx ); };
+	const a = e( t + 3, t + 6 ), b = e( t + 6, t ), c = e( t, t + 3 ), n = [ 0, 1, 2 ].map( ( i ) => N[ t + i ] * a + N[ t + 3 + i ] * b + N[ t + 6 + i ] * c ), l = Math.hypot( ...n ) || 1;
+	return n.map( ( v ) => v / l );
+
+}
+
+// on a haunted road that twists: the way it's rolling turns with the road, so straight on stays straight on along it
+function along( b, g, t, n, v ) {
+
+	// (the way its middle goes, R above the road's edge between those two corners)
+	const P = g.pos, N = g.nrm, w = [ 0, 1, 2 ].map( ( i ) => P[ t + 3 + i ] - P[ t + i ] + R * ( N[ t + 3 + i ] - N[ t + i ] ) ), q = dot3( w, n ), f = w.map( ( a, i ) => a - n[ i ] * q ), l = Math.hypot( ...f ) || 1, o = b.road;
+	for ( let i = 0; i < 3; i ++ ) f[ i ] /= l;
+	if ( o && dot3( o.f, f ) < 0 ) for ( let i = 0; i < 3; i ++ ) f[ i ] = - f[ i ];
+	// (and so does its frame: the road doesn't swing round in front of it)
+	const way = () => { const [ x, , z ] = toFrame( b, f ); return Math.atan2( x, z ); };
+	if ( o && b.frame && dot3( o.f, f ) > 0.8 && dot3( o.n, n ) > 0.8 ) {
+
+		const a = way() - o.a, c = Math.cos( a ), s = Math.sin( a ), [ x, u, z ] = b.frame;
+		b.frame = [ x.map( ( v, i ) => v * c - z[ i ] * s ), u, z.map( ( v, i ) => v * c + x[ i ] * s ) ];
+
+	}
+	b.road = { f, n, a: way() };
+	if ( ! o || dot3( o.f, f ) < 0.8 || dot3( o.n, n ) < 0.8 ) return v;
+	const s = ( N, F ) => [ N[ 1 ] * F[ 2 ] - N[ 2 ] * F[ 1 ], N[ 2 ] * F[ 0 ] - N[ 0 ] * F[ 2 ], N[ 0 ] * F[ 1 ] - N[ 1 ] * F[ 0 ] ], a = dot3( v, o.f ), c = dot3( v, s( o.n, o.f ) ), u = dot3( v, o.n ), S = s( n, f );
+	return [ 0, 1, 2 ].map( ( i ) => f[ i ] * a + S[ i ] * c + n[ i ] * u );
+
+}
+
 export function stepBall( C, b, lean, T, dt = DT ) {
 
 	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) * ( b.ice ? ICE : C.g < G && b.air > 0.1 ? AIR : 1 ) : 0;
@@ -109,21 +173,26 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 		const on = ( lean.x * fx + lean.z * fz ) * TILT * G - f[ 1 ] * C.g, over = ( lean.x * fz - lean.z * fx ) * STEER - c[ 1 ] * C.g * 0.12;
 		b.vx += ( f[ 0 ] * on + c[ 0 ] * over - n[ 0 ] * b.grip ) * dt; b.vy += ( f[ 1 ] * on + c[ 1 ] * over - n[ 1 ] * b.grip ) * dt; b.vz += ( f[ 2 ] * on + c[ 2 ] * over - n[ 2 ] * b.grip ) * dt;
 
-	} else { b.vx += G * s * lean.x * dt; b.vz += G * s * lean.z * dt; b.vy -= C.g * Math.cos( a ) * dt; }
+	} else if ( b.frame ) { const [ x, u, z ] = b.frame, p = G * s * lean.x * dt, q = G * s * lean.z * dt, o = - C.g * Math.cos( a ) * dt; b.vx += x[ 0 ] * p + z[ 0 ] * q + u[ 0 ] * o; b.vy += x[ 1 ] * p + z[ 1 ] * q + u[ 1 ] * o; b.vz += x[ 2 ] * p + z[ 2 ] * q + u[ 2 ] * o; }
+	else { b.vx += G * s * lean.x * dt; b.vz += G * s * lean.z * dt; b.vy -= C.g * Math.cos( a ) * dt; }
 	// (standing on a moving part: taken along by it)
 	if ( b.on >= 0 && C[ b.on ].g.move ) {
 
-		const g = C[ b.on ].g, p = speedAt( g, b.x, b.y - R, b.z, T ), q = speedAt( g, b.x + b.vx * dt, b.y - R, b.z + b.vz * dt, T + dt ); // (where it's got to by then: round with a turntable)
+		const g = C[ b.on ].g;
+		if ( b.frame ) { const u = b.frame[ 1 ], x = b.x - u[ 0 ] * R, y = b.y - u[ 1 ] * R, z = b.z - u[ 2 ] * R, p = speedAt( g, x, y, z, T ), q = speedAt( g, x + b.vx * dt, y + b.vy * dt, z + b.vz * dt, T + dt ), d = [ q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ], q[ 2 ] - p[ 2 ] ], k = Math.max( 0, dot3( d, u ) ); b.vx += d[ 0 ] - u[ 0 ] * k; b.vy += d[ 1 ] - u[ 1 ] * k; b.vz += d[ 2 ] - u[ 2 ] * k; }
+		else { const p = speedAt( g, b.x, b.y - R, b.z, T ), q = speedAt( g, b.x + b.vx * dt, b.y - R, b.z + b.vz * dt, T + dt ); // (where it's got to by then: round with a turntable)
 		b.vx += q[ 0 ] - p[ 0 ]; b.vz += q[ 2 ] - p[ 2 ];
 		if ( q[ 1 ] < p[ 1 ] ) b.vy += q[ 1 ] - p[ 1 ]; // (sinking: kept on it)
+		}
 
 	}
 	b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
 	b.ground = false; b.hit = 0; b.bumped = 0; b.sprung = 0; b.ice = false; b.loop = false; b.boosted = null; b.warped = null;
-	let on = - 1;
+	let on = - 1; const road = b.road; b.road = null;
 	for ( let i = 0; i < C.length; i ++ ) {
 
 		const c = C[ i ], g = c.g;
+		if ( g.lock && b.open >> g.lock & 1 || g.need && ! ( b.open >> g.need & 1 ) ) continue; // (a gate that's open to it; a bridge that isn't there for it yet)
 		if ( g.move && Math.hypot( b.x - g.x, b.z - g.z ) > c.r + R + ( g.reach ?? 0 ) ) continue;
 		const o = g.move || g.x || g.y || g.z || g.yaw ? poseOf( g, T + dt ) : null;
 		let vs = null;
@@ -149,9 +218,48 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 				if ( k > - 0.3 && k < 0.62 ) { const l = Math.sqrt( 1 - k * k ); nx = ( nx - u[ 0 ] * k ) / l; ny = ( ny - u[ 1 ] * k ) / l; nz = ( nz - u[ 2 ] * k ) / l; out /= l; }
 
 			}
+			const twist = kd === KIND.spook && ! g.move ? leanAt( g, c.P, tri * 9, b.x, b.y, b.z ) : null, level = twist && twist[ 0 ] * nx + twist[ 1 ] * ny + twist[ 2 ] * nz > 0.9; // (a haunted road, on its top)
+			if ( level ) [ nx, ny, nz ] = twist;
 			b.x += nx * out; b.y += ny * out; b.z += nz * out;
 			vs ??= speedAt( g, b.x - nx * R, b.y - ny * R, b.z - nz * R, T + dt );
 			let rx = b.vx - vs[ 0 ], ry = b.vy - vs[ 1 ], rz = b.vz - vs[ 2 ];
+			const pad = kd === KIND.spookpad;
+			if ( pad || kd === KIND.spook || b.frame && ( kd === KIND.floor || kd === KIND.moving || kd === KIND.ice || kd === KIND.pad || kd === KIND.cloud ) ) { // (haunted: down is into it now. Any other floor: down again)
+
+				let f = level ? twist : [ 0, 1, 2 ].map( ( a ) => g.nrm[ tri * 9 + a ] + g.nrm[ tri * 9 + 3 + a ] + g.nrm[ tri * 9 + 6 + a ] ); { const l = Math.hypot( ...f ); f = f.map( ( v ) => v / l ); }
+				if ( o ) { const m = o.m; f = [ 0, 3, 6 ].map( ( a ) => m[ a ] * f[ 0 ] + m[ a + 1 ] * f[ 1 ] + m[ a + 2 ] * f[ 2 ] ); }
+				if ( f[ 0 ] * nx + f[ 1 ] * ny + f[ 2 ] * nz > 0.9 ) {
+
+					const haunt = pad || kd === KIND.spook, d = b.frame ? dot3( f, b.frame[ 1 ] ) : f[ 1 ], into = rx * nx + ry * ny + rz * nz;
+					if ( ! haunt ) { if ( f[ 1 ] > 0.75 ) turnTo( b, [ 0, 1, 0 ] ); }
+					else if ( d < 0.9999999 && ( d > 0.9 || pad || b.air > 0.04 || into < - 0.8 ) ) { // (from floor to wall only if it's rolled at it: in the corner between two it stays where it was. And then on up it, hardly slower)
+
+						const r = turnTo( b, f, [ rx, ry, rz ] ); if ( d < 0.9 && d > - 0.5 && b.air < 0.04 && ! pad ) { rx = r[ 0 ] * 0.85; ry = r[ 1 ] * 0.85; rz = r[ 2 ] * 0.85; }
+
+					}
+
+				}
+				if ( pad && b.look !== undefined ) {
+
+					const u = b.frame ? b.frame[ 1 ] : [ 0, 1, 0 ], s = rx * u[ 0 ] + ry * u[ 1 ] + rz * u[ 2 ];
+					if ( u[ 0 ] * nx + u[ 1 ] * ny + u[ 2 ] * nz > 0.5 && s < 0.5 ) { if ( g.to && aimed( C, b, g, u ) ) { b.sprung = 1; b.by = i; on = i; b.lost = 0; continue; } const k = g.spring - s * 0.85; b.vx = rx * 0.85 + u[ 0 ] * k + vs[ 0 ]; b.vy = ry * 0.85 + u[ 1 ] * k + vs[ 1 ]; b.vz = rz * 0.85 + u[ 2 ] * k + vs[ 2 ]; b.sprung = 1; b.by = i; on = i; b.lost = 0; continue; }
+
+				}
+
+			}
+			if ( b.thrown ) { // (landed where the trampoline threw it: hardly rolling on, so there's time to look about)
+
+				const u = b.frame ? b.frame[ 1 ] : [ 0, 1, 0 ];
+				if ( nx * u[ 0 ] + ny * u[ 1 ] + nz * u[ 2 ] > 0.7 ) { const k = rx * nx + ry * ny + rz * nz; rx = ( rx - nx * k ) * 0.4; ry = ( ry - ny * k ) * 0.4; rz = ( rz - nz * k ) * 0.4; b.thrown = 0; b.hit = Math.max( b.hit, - k * 0.5 ); }
+
+			}
+			if ( level ) { // (turned with the road, not slowed by it, and no bouncing off it unless it's come down hard)
+
+				if ( road && ! b.road ) b.road = road;
+				[ rx, ry, rz ] = along( b, g, tri * 9, twist, [ rx, ry, rz ] );
+				const into = rx * nx + ry * ny + rz * nz; if ( into < 0 && into > - 5 ) { rx -= nx * into; ry -= ny * into; rz -= nz * into; }
+
+			}
 			let vn = rx * nx + ry * ny + rz * nz;
 			if ( ( kd === KIND.pad || kd === KIND.cap || kd === KIND.cloud ) && ny > 0.15 && vn < 0.5 ) { // (always thrown as high, whatever it fell from)
 
@@ -214,8 +322,27 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 				b.hit = Math.max( b.hit, - vn );
 
 			}
-			if ( ny > 0.5 ) { b.ground = true; on = i; b.ice = kd === KIND.ice; const f = 1 - ( b.ice ? ICE_ROLL : g.move ? RIDE : ROLL ) * dt; rx *= f; rz *= f; }
+			if ( b.frame ) { const u = b.frame[ 1 ]; if ( nx * u[ 0 ] + ny * u[ 1 ] + nz * u[ 2 ] > 0.5 ) { b.ground = true; on = i; b.ice = false; const s = rx * u[ 0 ] + ry * u[ 1 ] + rz * u[ 2 ], f = 1 - ( g.move ? RIDE : ROLL ) * dt; rx = u[ 0 ] * s + ( rx - u[ 0 ] * s ) * f; ry = u[ 1 ] * s + ( ry - u[ 1 ] * s ) * f; rz = u[ 2 ] * s + ( rz - u[ 2 ] * s ) * f; } }
+			else if ( ny > 0.5 ) { b.ground = true; on = i; b.ice = kd === KIND.ice; const f = 1 - ( b.ice ? ICE_ROLL : g.move ? RIDE : ROLL ) * dt; rx *= f; rz *= f; }
 			b.vx = rx + vs[ 0 ]; b.vy = ry + vs[ 1 ]; b.vz = rz + vs[ 2 ];
+
+		}
+
+	}
+	if ( road && ! b.ground && ! b.sprung && ! b.ride && b.frame ) { // (it was on a haunted road, which has turned away from under it: kept on, unless it's jumping, or over the edge)
+
+		let best = R + 0.2, t = - 1, d = null; const P = C[ 0 ].P;
+		for ( const k of C[ 0 ].near( b.x, b.z ) ?? [] ) { if ( C[ 0 ].K[ k * 3 ] !== KIND.spook ) continue; nearest( P, k * 9, b.x, b.y, b.z ); const l = Math.hypot( b.x - Q[ 0 ], b.y - Q[ 1 ], b.z - Q[ 2 ] ); if ( l < best ) { best = l; t = k * 9; d = [ ( b.x - Q[ 0 ] ) / l, ( b.y - Q[ 1 ] ) / l, ( b.z - Q[ 2 ] ) / l ]; } }
+		if ( d ) {
+
+			const n = leanAt( C[ 0 ].g, P, t, b.x, b.y, b.z ), v = [ b.vx, b.vy, b.vz ], off = dot3( v, n );
+			if ( dot3( n, d ) > 0.97 && off < 3 ) {
+
+				b.x -= d[ 0 ] * ( best - R ); b.y -= d[ 1 ] * ( best - R ); b.z -= d[ 2 ] * ( best - R );
+				b.road = road; turnTo( b, n, v ); const w = along( b, C[ 0 ].g, t, n, v ), k = dot3( w, n ), f = 1 - ROLL * dt; b.vx = ( w[ 0 ] - n[ 0 ] * k ) * f; b.vy = ( w[ 1 ] - n[ 1 ] * k ) * f; b.vz = ( w[ 2 ] - n[ 2 ] * k ) * f;
+				b.ground = true; on = 0;
+
+			}
 
 		}
 
@@ -249,10 +376,12 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 		const s = Math.sin( w.yaw ), c = Math.cos( w.yaw ), x = b.x - w.x, z = b.z - w.z, y = b.y - w.y;
 		if ( Math.abs( x * s + z * c ) > 0.35 || Math.abs( x * c - z * s ) > 1.15 || y < - 0.3 || y > 2.3 ) continue;
 		const o = w.to, v = Math.max( 5, Math.min( 12, Math.hypot( b.vx, b.vz ) ) );
-		b.x = o.x; b.y = o.y + R + 0.1; b.z = o.z; b.vx = Math.sin( o.yaw ) * v; b.vz = Math.cos( o.yaw ) * v; b.vy = 0; b.on = - 1; b.warped = w;
+		b.frame = null; b.x = o.x; b.y = o.y + R + 0.1; b.z = o.z; b.vx = Math.sin( o.yaw ) * v; b.vz = Math.cos( o.yaw ) * v; b.vy = 0; b.on = - 1; b.warped = w;
 		break;
 
 	}
+	b.lost = b.ground || b.sprung || ! b.frame ? 0 : b.lost + dt;
+	b.pressed = 0; for ( const p of C.buttons ) if ( ! ( b.open >> p.id & 1 ) && Math.hypot( b.x - p.x - p.up[ 0 ] * R, b.y - p.y - p.up[ 1 ] * R, b.z - p.z - p.up[ 2 ] * R ) < 1.05 ) { b.open |= 1 << p.id; b.pressed = p.id; }
 	b.air = b.ground ? 0 : b.sprung ? 1 : b.air + dt; // (thrown: no jumping on top of it)
 	return b;
 
@@ -263,26 +392,28 @@ export function jumpBall( b, how ) {
 
 	if ( ! JUMP[ how ] || ! ( b.ground || b.air < 0.1 ) ) return false;
 	if ( b.ride ) { b.vx += b.up[ 0 ] * JUMP[ how ]; b.vy += b.up[ 1 ] * JUMP[ how ]; b.vz += b.up[ 2 ] * JUMP[ how ]; b.ride = 0; } // (off the wall)
+	else if ( b.frame ) { const u = b.frame[ 1 ], k = Math.max( 0, - b.vx * u[ 0 ] - b.vy * u[ 1 ] - b.vz * u[ 2 ] ) + JUMP[ how ]; b.vx += u[ 0 ] * k; b.vy += u[ 1 ] * k; b.vz += u[ 2 ] * k; }
 	else b.vy = Math.max( 0, b.vy ) + JUMP[ how ];
 	b.ground = false; b.air = 1; b.on = - 1;
 	return true;
 
 }
-/** faster, the way ( x, z ) points */
+/** faster, the way ( x, z ) points, in its frame */
 export function boostBall( b, x, z ) {
 
 	if ( b.ride ) { const v = Math.hypot( b.vx, b.vy, b.vz ), k = Math.max( 0, Math.min( BOOST, RIDE_TOP - v ) ); b.vx += b.way[ 0 ] * k; b.vy += b.way[ 1 ] * k; b.vz += b.way[ 2 ] * k; return; } // (on along the track)
-	const l = Math.hypot( x, z ) || 1, top = Math.max( BOOST_TOP, Math.hypot( b.vx, b.vz ) );
-	b.vx += x / l * BOOST; b.vz += z / l * BOOST;
-	const v = Math.hypot( b.vx, b.vz ); if ( v > top ) { b.vx *= top / v; b.vz *= top / v; }
+	const l = Math.hypot( x, z ) || 1, q = [ ...toFrame( b, [ b.vx, b.vy, b.vz ] ) ], top = Math.max( BOOST_TOP, Math.hypot( q[ 0 ], q[ 2 ] ) );
+	q[ 0 ] += x / l * BOOST; q[ 2 ] += z / l * BOOST;
+	const v = Math.hypot( q[ 0 ], q[ 2 ] ); if ( v > top ) { q[ 0 ] *= top / v; q[ 2 ] *= top / v; }
+	[ b.vx, b.vy, b.vz ] = fromFrame( b, q );
 
 }
 
 /** how much of the way from a to b is clear of the stage, 0 … 1 (for the camera; rails, bumpers and springs don't count) */
-export function clearWay( C, T, a, b, r = 0.2 ) {
+export function clearWay( C, T, a, b, open = 0, r = 0.2 ) {
 
 	const n = Math.max( 1, Math.ceil( Math.hypot( b.x - a.x, b.y - a.y, b.z - a.z ) / 0.2 ) );
-	const on = C.filter( ( c ) => ! c.bouncy && ! c.g.spring && ( ! c.g.move || Math.hypot( a.x - c.g.x, a.z - c.g.z ) < c.r + c.g.reach + n * 0.2 ) ).map( ( c ) => ( { c, o: c.g.move || c.g.x || c.g.y || c.g.z || c.g.yaw ? poseOf( c.g, T ) : null } ) );
+	const on = C.filter( ( c ) => ! ( c.g.lock && open >> c.g.lock & 1 ) && ! ( c.g.need && ! ( open >> c.g.need & 1 ) ) && ! c.bouncy && ! c.g.spring && ( ! c.g.move || Math.hypot( a.x - c.g.x, a.z - c.g.z ) < c.r + c.g.reach + n * 0.2 ) ).map( ( c ) => ( { c, o: c.g.move || c.g.x || c.g.y || c.g.z || c.g.yaw ? poseOf( c.g, T ) : null } ) );
 	for ( let i = 1; i <= n; i ++ ) {
 
 		const f = i / n, x = a.x + ( b.x - a.x ) * f, y = a.y + ( b.y - a.y ) * f, z = a.z + ( b.z - a.z ) * f;

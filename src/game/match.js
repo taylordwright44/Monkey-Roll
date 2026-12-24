@@ -6,7 +6,7 @@
 //   M.update( dt )     every frame          M.state            { phase, t, course, idx, n, … }
 //   M.act( from, a, { ownerId } )           something a player asks for or did:
 //        { type: 'opts', opts } { type: 'course', course, only } { type: 'start', course } (course −1: a random mix; only: just that level of it, −1: all) { type: 'next' } { type: 'lobby' }      (the host's)
-//        { type: 'again' }                (this stage once more, at its results: for someone playing alone)
+//        { type: 'again' }                (this stage once more, at its results or in the middle of it: for someone playing alone)
 //        { type: 'goal', n, t } { type: 'banana', n, i } { type: 'fall', n }                      (anyone's own; n: which stage)
 //   M.clock()          the stage's clock, s: what the moving parts follow; below 0 while counting down
 //
@@ -14,6 +14,7 @@
 
 export const READY = 3.5, RESULTS = 7, HURRY = 30; // s (HURRY: what's left for the others once someone's in, at most)
 export const PLACE = [ 100, 80, 65, 50, 40, 30, 20, 10 ];
+export const QUICK = 1; // s
 const FINAL = 60, BRIEF = 1.6; // (BRIEF: the results of just one level, before the end says it all)
 
 export const MIX = - 1, COUNTS = [ 5, 10, 20, 0 ]; // a random mix, from every course; how many of them (0: all there are)
@@ -104,7 +105,7 @@ export function createMatch( { roster, stage, stages = ( c ) => 6, courses = 1, 
 				case 'course': if ( ! host || S.phase !== 'lobby' || ! known( a.course ) ) return false; { const n = stages( a.course ), k = a.only ?? ( S.only < 0 ? - 1 : a.course === S.pick ? S.only : 0 ); S.pick = a.course; S.only = a.course !== MIX && Number.isInteger( k ) && k >= 0 && k < n ? k : - 1; } break;
 				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; if ( known( a.course ) && a.course !== S.pick ) { S.pick = a.course; S.only = - 1; } if ( S.only >= 0 && a.only >= 0 && a.only < stages( S.pick ) ) S.only = a.only | 0; for ( const p of Object.values( S.players ) ) p.s = 0; S.list = deal(); begin( Math.max( 0, Math.min( S.list.length - 1, a.idx | 0 ) ) ); break;
 				case 'next': if ( ! host ) return false; if ( S.phase === 'play' ) go( 'results' ); else if ( S.phase === 'results' ) S.t = RESULTS; else return false; break;
-				case 'again': if ( ! host || S.phase !== 'results' || Object.keys( S.players ).length > 1 ) return false; me.s -= me.pts; begin( S.at ); break;
+				case 'again': if ( ! host || ! [ 'results', 'play' ].includes( S.phase ) || Object.keys( S.players ).length > 1 ) return false; { const quick = S.phase === 'play'; me.s -= me.pts; begin( S.at ); if ( quick ) S.t = READY - QUICK; } break; // (started over: hardly any countdown)
 				case 'lobby': if ( ! host || S.phase === 'lobby' ) return false; go( 'lobby' ); S.n ++; S.taken = {}; break;
 				case 'goal':
 					if ( ! inPlay || me.done !== null || ! ( a.t >= 0 ) ) return false;

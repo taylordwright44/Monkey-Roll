@@ -1,5 +1,5 @@
 // A bot that rolls a stage along its route: → { done: s or null, falls, at }
-import { createCollider, newBall, stepBall, throughGoal, DT } from '../src/game/physics.js';
+import { createCollider, newBall, stepBall, throughGoal, toFrame, fallen, DT } from '../src/game/physics.js';
 import { createMines, blast, TOUCH } from '../src/game/mines.js';
 import { startSpot } from '../src/game/stage.js';
 export function roll( stage, { spot = 0, trace = null, each = null } = {} ) {
@@ -11,7 +11,7 @@ export function roll( stage, { spot = 0, trace = null, each = null } = {} ) {
 	const lean = { x: 0, z: 0 }, at = {}, G = C.g;
 	for ( ; T < stage.limit; T += DT ) {
 
-		const q = R[ i ][ 2 ] ?? {}, o = q.safe ? { ...q, wait: () => clear( [ b.x, b.z ], R[ i + 1 ], q.safe ) } : q;
+		const far = typeof R[ i ][ 2 ] === 'number', q = R[ i ][ far ? 3 : 2 ] ?? {}, V = toFrame( b, [ b.vx, b.vy, b.vz ] ), o = q.safe ? { ...q, wait: () => clear( [ b.x, b.z ], R[ i + 1 ], q.safe ) } : q;
 		// (land: coming down on a spring, or a ledge, at that height: there as it lands; on to the next once thrown up again)
 		const air = o.land === undefined ? 0 : Math.max( 0.12, ( b.vy + Math.sqrt( Math.max( 0, b.vy * b.vy + 2 * G * ( b.y - 0.5 - o.land ) ) ) ) / G );
 		if ( o.track ) { // (a track of pieces: to where it goes a bit further on)
@@ -22,11 +22,14 @@ export function roll( stage, { spot = 0, trace = null, each = null } = {} ) {
 			if ( k >= F.length - 3 ) { i ++; continue; }
 
 		}
-		const [ x, z ] = o.track ? [ at.f.p[ 0 ] + at.f.r[ 0 ] * at.u, at.f.p[ 2 ] + at.f.r[ 2 ] * at.u ] : o.at ? o.at( T, b, air ) : R[ i ], dx = x - b.x, dz = z - b.z, d = Math.hypot( dx, dz ), r = o.r ?? 1.2;
-		if ( ! o.track && i < R.length - 1 && ( o.on ? o.on( b ) : o.land !== undefined ? ( d < Math.max( r, 2.6 ) && b.sprung ) || ( d < r && b.ground ) : d < r && ( ! o.wait || o.wait( T, b ) ) ) ) { i ++; continue; }
+		// (haunted stages have points in space: [ x, y, z, … ], y where the ball's middle will be; what's below is all as the ball has it, whichever way it's up. fly: there through the air)
+		const goes = ( p ) => toFrame( b, p.length > 2 && typeof p[ 2 ] === 'number' ? [ p[ 0 ] - b.x, p[ 1 ] - b.y, p[ 2 ] - b.z ] : [ p[ 0 ] - b.x, 0, p[ 1 ] - b.z ] );
+		const P = o.track ? [ at.f.p[ 0 ] + at.f.r[ 0 ] * at.u, at.f.p[ 2 ] + at.f.r[ 2 ] * at.u ] : o.at ? o.at( T, b, air ) : R[ i ], miss = o.fly && b.ground && ! b.sprung && Math.abs( goes( P )[ 1 ] ) > 1.2, [ dx, dy, dz ] = goes( miss ? R[ i - 1 ] : P ), d = Math.hypot( dx, dz ), r = o.r ?? 1.2; // (miss: down beside the spring that was to throw it: onto that again)
+		const hang = o.fly ? Math.max( 0.1, dy > 0 ? ( V[ 1 ] - Math.sqrt( Math.max( 0, V[ 1 ] * V[ 1 ] - 2 * G * dy ) ) ) / G : ( V[ 1 ] + Math.sqrt( V[ 1 ] * V[ 1 ] - 2 * G * dy ) ) / G ) : 0;
+		if ( ! o.track && i < R.length - 1 && ( miss ? false : o.fly ? Math.hypot( dx, dy, dz ) < ( o.r ?? 1.7 ) && ( b.sprung || b.ground ) : o.on ? o.on( b, T ) : o.land !== undefined ? ( d < Math.max( r, 2.6 ) && b.sprung ) || ( d < r && b.ground ) : d < r && ( ! o.wait || o.wait( T, b ) ) ) ) { i ++; continue; }
 		// (the speed it wants: toward the point, slower as it nears one it has to wait at)
-		const v = o.land !== undefined ? Math.min( 11, d / air ) : o.wait ? Math.min( o.v ?? 7, d * 1.8 ) : o.v ?? 7, ahead = air ? null : o.at?.( T + 0.02, b ), gx = ahead ? [ ( ahead[ 0 ] - x ) / 0.02, ( ahead[ 1 ] - z ) / 0.02 ] : [ 0, 0 ]; // (a place that moves: its own speed too)
-		const ex = dx / ( d || 1 ) * v + gx[ 0 ] - b.vx, ez = dz / ( d || 1 ) * v + gx[ 1 ] - b.vz;
+		const v = miss ? 4 : o.fly ? Math.min( 11, d / hang ) : o.land !== undefined ? Math.min( 11, d / air ) : o.wait ? Math.min( o.v ?? 7, d * 1.8 ) : o.v ?? 7, ahead = air || hang || ! o.at ? null : goes( o.at( T + 0.02, b ) ), gx = ahead ? [ ( ahead[ 0 ] - dx ) / 0.02, ( ahead[ 2 ] - dz ) / 0.02 ] : [ 0, 0 ]; // (a place that moves: its own speed too)
+		const ex = dx / ( d || 1 ) * v + gx[ 0 ] - V[ 0 ], ez = dz / ( d || 1 ) * v + gx[ 1 ] - V[ 2 ];
 		let lx = ex * 0.7, lz = ez * 0.7; const l = Math.hypot( lx, lz ); if ( l > 1 ) { lx /= l; lz /= l; }
 		if ( b.ride && ( o.mid || o.track || o.round !== undefined ) ) { // (on a track to ride: along its middle line, or at an angle round a pipe)
 
@@ -46,7 +49,7 @@ export function roll( stage, { spot = 0, trace = null, each = null } = {} ) {
 		if ( mines.count ) { const m = mines.trip( b, T ); if ( m >= 0 ) mines.light( m, T ); for ( const e of mines.step( T ) ) if ( blast( b, e ) ) booms ++; }
 		if ( trace && Math.round( T / DT ) % 60 === 0 ) trace( T, b, i );
 		if ( throughGoal( stage.goal, px, py, pz, b.x, b.y, b.z ) ) return { done: T, i, booms };
-		if ( b.y < stage.low ) return { done: null, i, T, booms, at: [ px, py, pz ].map( ( v ) => + v.toFixed( 1 ) ) };
+		if ( fallen( stage, b ) ) return { done: null, i, T, booms, at: [ px, py, pz ].map( ( v ) => + v.toFixed( 1 ) ) };
 
 	}
 	return { done: null, i, T, booms, at: [ b.x, b.y, b.z ].map( ( v ) => + v.toFixed( 1 ) ) };

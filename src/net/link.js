@@ -45,7 +45,7 @@ export function link( session, M ) {
 				if ( ! o.st ) continue;
 				// (where it'd be now, going on as it was: by the stage's clock, which everyone shares; a quarter second at most)
 				const [ x, y, z, vx, vy, vz ] = o.st.p, age = Math.min( 0.25, Math.max( 0, o.st.n === pose?.n ? clock - o.st.t : 0, ( now - o.at ) / 1000 ) );
-				const fall = o.st.g || o.st.u ? 0 : - 10 * age * age * net.gravity, tx = x + vx * age, ty = y + vy * age + fall, tz = z + vz * age;
+				const fall = o.st.g || o.st.u || o.st.q ? 0 : - 10 * age * age * net.gravity, tx = x + vx * age, ty = y + vy * age + fall, tz = z + vz * age;
 				const s = o.shown ??= { x: tx, y: ty, z: tz, ex: 0, ey: 0, ez: 0 };
 				if ( o.fresh ) { // (a new word from it: what it's off by, let go of bit by bit)
 

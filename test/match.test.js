@@ -145,6 +145,15 @@ test( 'eight players: a stage played through, the host tabbing out in the middle
 	} finally { for ( const p of P ) clearInterval( p.s.timer ); }
 
 } );
+test( 'alone, in the middle of it: started over, clock, bananas, falls and points; with others: not', () => {
+
+	const { M, act, go } = make( [ 'a' ] ); act( 'a', { type: 'start', course: 1 } ); assert.ok( ! act( 'a', { type: 'again' } ), 'nothing to start over yet' );
+	go( READY + 5 ); const n = M.state.n; act( 'a', { type: 'banana', n, i: 0 } ); act( 'a', { type: 'fall', n } ); assert.ok( M.state.players.a.s > 0 );
+	assert.ok( act( 'a', { type: 'again' } ) ); const p = M.state.players.a; assert.deepEqual( [ M.state.phase, M.state.idx, M.state.n, p.s, p.b, p.f, Object.keys( M.state.taken ).length ], [ 'ready', 0, n + 1, 0, 0, 0, 0 ] );
+	assert.ok( M.clock() < 0 ); go( 1.1 ); assert.equal( M.state.phase, 'play' ); assert.ok( M.clock() < 0.2, 'soon off again, from 0' );
+	const two = make( [ 'a', 'b' ] ); two.act( 'a', { type: 'start', course: 1 } ); two.go( READY + 1 ); assert.ok( ! two.act( 'a', { type: 'again' } ) );
+
+} );
 test( 'alone: the same stage again from its results, its points only once; or the next at once; one level: the one after it', () => {
 
 	const { M, go, act } = make( [ 'a' ] ), end = () => { go( READY + 0.1 ); act( 'a', { type: 'goal', t: 5 } ); go( 2.2 ); assert.equal( M.state.phase, 'results' ); };

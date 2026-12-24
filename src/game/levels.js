@@ -19,6 +19,9 @@ const ramp = ( S, x, y, z, v, { w = 6, mouth = 11 } = {} ) => { S.path( [ [ x, y
 // where a long flight ends: a deck w by d (its far end at z), the goal on it, and a wall round that end to roll back from
 const landing = ( S, x, y, z, w, d ) => { S.box( x, y, z - d / 2, w, d ); S.goal( x, y, z - 5, 0 ); S.wall( x, y, z - 0.25, w, 0.5, 1.5 ); for ( const s of [ - 1, 1 ] ) S.wall( x + s * ( w / 2 - 0.25 ), y, z - 8.5, 0.5, 16, 1.5 ); };
 
+// (a ghost's round)
+const roam = ( x, y, z, dx, dz, w = 0.5, p = 0 ) => ( T ) => [ x + dx * sin( T * w + p ), y + 0.35 * sin( T * 1.7 + p ), z + dz * cos( T * w * 0.8 + p ) ];
+
 export const COURSES = [
 	{ name: 'Meadow', level: 'Easy', theme: 'meadow', stages: [
 		{ name: 'First Roll', make( S ) {
@@ -1111,6 +1114,240 @@ export const COURSES = [
 			S.bananas( [ x - 4, Y, z + 46 ], [ x + 4, Y, z + 46 ], 4 ); S.banana( x + 2, y1, z1 + 9 ); S.banana( x - 2, y1, z1 + 16 ); S.banana( x + 2, y1, z1 + 23 );
 			S.route( [ x, z + 46, { v: 16, on: ( b ) => b.z > z + 44 } ], [ x, z + 58, { v: 6 } ], ...[ 0, 1 ].map( ( k ) => [ x, Z( k ) - 2.4, { v: 5, r: 0.6, wait: ( T ) => abs( hx( k, T + 0.65 ) - x ) < 0.5 } ] ), [ x - 0.8, z + 78, { v: 5, r: 1 } ], ...[ 0, 1, 2 ].map( ( k ) => [ C( k )[ 0 ], C( k )[ 2 ], { land: C( k )[ 1 ] } ] ), [ x, z1 + 2, { land: y1, r: 1.6 } ],
 				[ x, z1 + 5, { v: 3, r: 0.7 } ], [ x + 2, z1 + 9, { v: 4, r: 0.7 } ], [ x, z1 + 12.6, { v: 4, r: 0.8 } ], [ x - 2, z1 + 16, { v: 4, r: 0.7 } ], [ x + 0.9, z1 + 19.6, { v: 4, r: 0.6 } ], [ x + 2, z1 + 23, { v: 4, r: 0.7 } ], [ x, z1 + 31 ] );
+
+		} }
+	] },
+	{ name: 'Haunted House', level: 'Topsy-turvy', theme: 'haunted', stages: [
+		{ name: 'The Front Door', limit: 80, make( S ) {
+
+			pad( S );
+			// the first haunted floor: it goes up the wall, and takes down along with it; then one that goes right over
+			S.box( 0, 0, 7.5, 6, 8, { holes: [ { x: 1.5, z: 8.6, flat: 'star', r: 1.2 } ] } );
+			S.path( [ [ 0, 0, 11.4, 5, 0 ], [ 0, 0, 16, 5, 0 ], [ 0, 0.6, 24, 5, PI / 2 ], [ 0, 0.6, 30, 5, PI / 2 ], [ 0, 0, 38, 5, 0 ], [ 0, 0, 41, 5, 0 ] ], { kind: KIND.spook } );
+			S.box( 0, 0, 46, 9, 10.2, { holes: [ { x: 0.2, z: 45, flat: 'monkey', r: 1.5 }, { x: 3, z: 48.4, flat: 'heart', r: 1 } ] } );
+			S.path( [ [ 0, 0, 51, 5, 0 ], [ 0, 0, 54, 5, 0 ], [ 0, 1, 64, 5, - PI / 2 ], [ 0, 2, 73, 5, - PI ], [ 0, 2, 78, 5, - PI ], [ 0, 1, 87, 5, - 1.5 * PI ], [ 0, 0, 97, 5, - 2 * PI ], [ 0, 0, 100, 5, - 2 * PI ] ], { kind: KIND.spook } );
+			end( S, 0, 0, 104 );
+			S.fruit( [ - 0.8, 0.6, 25.5 ] ); S.fruit( [ - 0.8, 0.6, 28.5 ] ); S.fruit( [ 0.8, 1, 64 ] ); for ( const z of [ 72.6, 75.5, 78.4 ] ) S.fruit( [ 0, 1.2, z ] ); S.fruit( [ - 0.8, 1, 87 ] ); S.bananas( [ - 1.6, 0, 8 ], [ - 1.6, 0, 10 ], 2 ); S.bunch( - 2.9, 0, 45 );
+			S.ghost( roam( 0, 1.5, 34, 3, 4 ), roam( 0, 1.4, 46, 3.4, 2, 0.7 ), roam( 0, 2, 76, 4, 9, 0.4, 2 ) );
+			S.route( [ - 1.5, 8.6, { v: 5 } ], ...[ [ 0, 0, 16 ], [ 0, 0.6, 24 ], [ 0, 0.6, 30 ], [ 0, 0, 40 ] ].map( ( p ) => [ ...p, { v: 6 } ] ), [ - 2.6, 44.6, { v: 5, r: 0.9 } ], [ - 0.6, 49.6, { v: 5 } ], ...[ [ 0, 0, 55 ], [ 0, 1, 64 ], [ 0, 2, 73 ], [ 0, 2, 78 ], [ 0, 1, 87 ], [ 0, 0, 98 ] ].map( ( p ) => [ ...p, { v: 6 } ] ), [ 0, 112 ] );
+
+		} },
+		{ name: 'Crooked Rooms', limit: 110, make( S ) {
+
+			pad( S );
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 7.9 ] ], { w: 4 } );
+			// floors that turn into walls with whoever's on them: off the pad at their end to the next, when both are on edge; the last goes right over, and drops you
+			const q = ( T ) => shuttle( T, 1.8, 3 ) * PI / 2, up = ( T ) => ( { roll: q( T ) } ), dn = ( T ) => ( { roll: - q( T ) } ), X = - 4.8, far = 20, V = 13, on = ( T, k = 1 ) => q( T ) > 1.56 * k && q( T + 0.9 ) > 1.56 * k;
+			const hop = ( x, z, move, faces, to ) => S.slab( x, 0, z, 4, 4, faces, { pad: V, move, to } );
+			S.slab( 0, 0, 13, 6, 10, 'up', { move: up, holes: [ { x: 2, z: 1.6, flat: 'heart', r: 1.1 } ] } ); hop( 0, far, up, 'up', [ X, 0, 23 ] );
+			S.slab( X, 0, 25.2, 5.6, 13.6, 'up', { move: dn, holes: [ { x: 1.4, z: 2.4, flat: 'star', r: 1.2 } ] } ); hop( X, 34.3, dn, 'up', [ 0, 0, 37.2 ] );
+			S.slab( 0, 0, 39.6, 5.4, 13.8, 'down', { move: dn, holes: [ { x: - 1.7, z: 0.6, flat: 'round', r: 1 }, { x: 1.7, z: 3.8, flat: 'round', r: 1 } ] } ); hop( 0, 48.8, dn, 'down', [ 0, - 4.9, 50.6 ] );
+			S.box( 0, - 4.9, 53, 11, 15, { holes: [ { x: 1.9, z: 55, flat: 'monkey', r: 1.3 } ] } );
+			S.goal( 0, - 4.9, 58.4 );
+			S.fruit( [ X / 2, 0, 22 ] ); S.fruit( [ X / 2, 0.6, 23 ] ); S.fruit( [ X / 2, 0, 36.6 ] ); S.fruit( [ X / 2, 0.6, 37.4 ] ); S.bunch( - 3, - 4.9, 54.4 ); S.fruit( [ 0, - 2.4, 49.4 ] ); S.bananas( [ - 1, 0, 6 ], [ 1, 0, 6 ], 2 );
+			S.ghost( roam( - 2.4, 1, 30, 4, 7, 0.4 ), roam( - 2, 1.5, 14, 4, 4, 0.6, 1 ), roam( 0, - 3, 53, 4, 3, 0.7 ) );
+			// (up on edge, and held there long enough yet)
+			S.route( [ 0, 7, { v: 5, r: 0.8, wait: ( T ) => q( T ) < 0.01 && q( T + 0.8 ) < 0.02 } ], [ 0, 0, 11, { v: 5, r: 0.8 } ], [ 0, 0, 15.6, { v: 4, r: 0.7, wait: ( T ) => on( T ) } ], [ 0, 0, far, { v: 5, on: ( b ) => b.sprung } ], [ X + 0.5, 0, 22.4, { fly: 1 } ],
+				[ X, 1, 25.6, { v: 3, r: 0.7 } ], [ X, 1, 28.6, { v: 3, r: 0.7 } ], [ X, 0, 30.6, { v: 3, r: 0.6, wait: ( T ) => on( T ) } ], [ X, 0, 34.3, { v: 5, on: ( b ) => b.sprung } ], [ - 0.5, 0, 36.6, { fly: 1 } ],
+				[ 0, 0, 41.6, { v: 3, r: 0.6 } ], [ 0, 0, 45, { v: 3, r: 0.6, wait: ( T ) => q( T ) < 0.01 && q( T + 0.9 ) < 0.02 } ], [ 0, 0, 48.8, { v: 5, on: ( b ) => b.sprung } ], [ 0, - 4.4, 49.6, { fly: 1 } ], [ - 2.4, 52, { v: 4 } ], [ - 2.4, 55.6, { v: 4 } ], [ 0, 57 , { v: 4 } ], [ 0, 62 ] );
+
+		} },
+		{ name: 'Wall Hop Hall', limit: 90, make( S ) {
+
+			pad( S );
+			// up the right-hand wall, then from wall to wall over nothing at all
+			const W = 2.4, V = 13, Z = 27.7, D = 3.1, side = ( k ) => ( k % 2 ? - 1 : 1 ), face = ( k ) => ( k % 2 ? 'right' : 'left' );
+			S.path( [ [ 0, 0, 3.4, 5, 0 ], [ 0, 0, 8, 5, 0 ], [ W, 0.5, 17, 5, PI / 2 ], [ W, 0.5, 25.4, 5, PI / 2 ] ], { kind: KIND.spook } );
+			const Y = ( k ) => 0.5 + ( k < 3 ? 0 : min( 4, ( k - 2 ) * 0.8 ) ), hops = ( z, y, k0, n ) => { for ( let k = k0; k < k0 + n; k ++ ) { S.slab( W * side( k ), y( k ), z + ( k - k0 ) * D, 4.4, 4.4, face( k ), { pad: V, to: [ W * side( k + 1 ), y( k + 1 ), z + ( k - k0 + 1 ) * D ] } ); if ( k > k0 ) S.fruit( [ 0, ( y( k ) + y( k - 1 ) ) / 2, z + ( k - k0 - 0.75 ) * D + ( k - k0 > 1 ? 0.3 : - 0.1 ) - ( k > 0 && k < 7 && k === 1 ? 1.4 : 0 ) ] ); } };
+			hops( Z, Y, 0, 7 );
+			// (this time there's wall behind them too: a near miss sticks)
+			for ( const s of [ 1, - 1 ] ) S.slab( ( W + 0.03 ) * s, 1.9, Z + 3 * D + ( s > 0 ? - 0.6 : 0.6 ), 8.4, 7 * D - ( s > 0 ? 0 : 1 ), s > 0 ? 'left' : 'right' );
+			// (a rest on the left-hand wall, with holes in it)
+			const z1 = Z + 7 * D, y1 = 4.5; S.slab( - W, y1, z1 + 4.4, 5.4, 11.4, 'right', { holes: [ { x: 1.1, z: 0.6, flat: 'star', r: 1.3 } ] } );
+			const z2 = z1 + 12.1, Y2 = ( k ) => y1 - ( k - 7 ) * 0.7; hops( z2, Y2, 7, 6 );
+			// (wall behind these as well, but somebody's been at it with a saw)
+			S.slab( W + 0.03, 2.8, z2 + 6.6, 7.6, 19, 'left', { holes: [ { x: 2.3, z: - 0.4, flat: 'monkey', r: 1.1 }, { x: - 2, z: 5.6, flat: 'star', r: 1.2 } ] } ); S.slab( - W - 0.03, 2.4, z2 + 10, 7.4, 15, 'right', { holes: [ { x: - 1.6, z: - 0.8, flat: 'heart', r: 1.2 } ] } );
+			const z3 = z2 + 6 * D, y3 = Y2( 12 ); S.path( [ [ - W, y3, z3 - 1.6, 5, - PI / 2 ], [ - W, y3, z3 + 0, 5, - PI / 2 ], [ - W, y3, z3 + 5, 5, - PI / 2 ], [ 0, y3 - 0.4, z3 + 14, 5, 0 ], [ 0, y3 - 0.4, z3 + 17, 5, 0 ] ].map( ( p ) => [ p[ 0 ] * 1, ...p.slice( 1 ) ] ), { kind: KIND.spook } );
+			end( S, 0, y3 - 0.4, z3 + 20.9 );
+			S.bunch( 2, y3 - 0.4, z3 + 18.6 ); S.fruit( [ - W + 0.8, y1 + 1.5, z1 + 5 ] );
+			S.ghost( roam( 0, 2.5, Z + 8, 1.5, 9, 0.5 ), roam( 0, 5, z1 + 5, 2, 6, 0.6, 2 ), roam( 0, 3, z2 + 9, 1.5, 9, 0.5, 4 ) );
+			const go = ( z, y, k0, n ) => Array.from( { length: n }, ( _, j ) => [ W * side( k0 + j ) * 0.79, y( k0 + j ), z + j * D, j ? { fly: 1 } : { v: 6, on: ( b ) => b.sprung } ] );
+			S.route( [ 0, 0, 8, { v: 5 } ], [ W, 0.5, 17, { v: 5 } ], [ W, 0.5, 23.5, { v: 5 } ], ...go( Z, Y, 0, 7 ), [ - W + 0.5, y1, z1 + 1, { fly: 1, r: 2.2 } ], [ - W, y1 + 1.4, z1 + 3.4, { v: 3, r: 0.6 } ], [ - W, y1 + 1.4, z1 + 6.4, { v: 3, r: 0.6 } ], [ - W, y1, z1 + 9, { v: 4, r: 0.7 } ], ...go( z2, Y2, 7, 6 ) );
+			S.route( [ - W + 0.5, y3, z3 + 0.6, { fly: 1, r: 2.4 } ], [ - W, y3, z3 + 5, { v: 5 } ], [ 0, y3 - 0.4, z3 + 15.5, { v: 5 } ], [ 0, z3 + 28 ] );
+
+		} },
+		{ name: 'The Upside-Down Attic', limit: 100, make( S ) {
+
+			pad( S );
+			// floor, ceiling, floor, ceiling: whichever still has boards
+			const H = 4.8, V = 13;
+			S.box( 0, 0, 8.6, 5, 10.2, { holes: [ { x: - 1.2, z: 8.4, flat: 'round', r: 1 }, { x: 1.2, z: 11.4, flat: 'round', r: 1 } ] } );
+			S.slab( 0, 0, 16, 4.4, 4.4, 'up', { pad: V, to: [ 0, H, 18.6 ] } );
+			S.slab( 0, H, 24.5, 7, 19, 'down', { holes: [ { x: - 2, z: - 2.6, flat: 'star', r: 1.4 }, { x: 2, z: 1.8, flat: 'star', r: 1.4 }, { x: - 2, z: 6, flat: 'star', r: 1.4 } ] } );
+			S.slab( 0, H, 36.4, 4.4, 4.4, 'down', { pad: V, to: [ 0, 0, 38.8 ] } );
+			S.box( 0, 0, 43, 8, 16, { holes: [ { x: - 2, z: 42, flat: 'heart', r: 1.5 }, { x: 2, z: 46, flat: 'heart', r: 1.5 } ] } );
+			S.moving( 0, 0, 49.2, ( T ) => ( { x: 1.6 * sin( T * 1.1 ) } ) ).box( 0, 3.8, 0, 14, 0.7, { h: 4, kind: KIND.wall, side: KIND.wall, holes: [ { x: 0, y: 0, z: 0, up: 'round', r: 1.6 } ] } );
+			S.slab( 0, 0, 53.4, 4.4, 4.4, 'up', { pad: V, to: [ 0, H, 56 ] } );
+			// (along a beam up there, that sways)
+			const sway = ( T ) => 1.3 * sin( T * 0.8 ); S.slab( 0, H, 57, 7, 10, 'down' ); S.slab( 0, H, 68, 3, 12, 'down', { move: ( T ) => ( { x: sway( T ) } ) } ); S.slab( 0, H, 77.5, 7, 7, 'down' ); S.slab( 0, H, 83.3, 4.4, 4.4, 'down', { pad: V, to: [ 0, 0, 86 ] } );
+			S.box( 0, 0, 88, 8, 14 ); S.goal( 0, 0, 92.6 );
+			for ( const z of [ 17.4, 34.8, 54.6, 85.4 ] ) S.fruit( [ 0, 2.6, z ] ); S.fruit( [ 0, H - 0.8, 24.2 ] ); S.fruit( [ 0, H - 0.8, 28.4 ] ); S.bunch( - 3, 0, 46 ); for ( const z of [ 65, 69 ] ) S.fruit( [ 0, H - 0.8, z ] );
+			S.ghost( roam( 0, 2.4, 24, 2.5, 7, 0.5 ), roam( 0, 1.2, 44, 3, 4, 0.7, 1 ), roam( 0, 3, 68, 3, 6, 0.6, 3 ) );
+			S.route( [ 1.3, 8.4, { v: 3, r: 0.6 } ], [ - 1.3, 11.4, { v: 3, r: 0.6 } ], [ 0, 0.5, 16, { v: 5, on: ( b ) => b.sprung } ], [ 0, H - 0.5, 18.4, { fly: 1 } ], ...[ [ - 1.6, 21.9 ], [ 0, 24.2 ], [ 1.6, 26.3 ], [ 0, 28.4 ], [ - 1.6, 30.5 ] ].map( ( [ x, z ] ) => [ x, H, z, { v: 4, r: 0.8 } ] ), [ 0, H, 36.4, { v: 4, on: ( b ) => b.sprung } ], [ 0, 0.5, 38.4, { fly: 1 } ],
+				[ 2, 42, { v: 4, r: 0.8 } ], [ - 2, 46, { v: 4, r: 0.8 } ], [ 0, 47.2, { v: 4, r: 0.6, wait: ( T ) => abs( sin( ( T + 0.6 ) * 1.1 ) ) < 0.28 } ], [ 0, 0.5, 53.4, { v: 5, on: ( b ) => b.sprung } ], [ 0, H - 0.5, 55.6, { fly: 1 } ], [ 0, H, 60, { v: 4 } ], [ 0, 0, 0, { v: 5, at: ( T, b ) => [ b.z > 60.5 && b.z < 74 ? sway( T ) : 0, H, b.z + 3 ], on: ( b ) => b.z > 76 } ], [ 0, H, 83.3, { v: 4, on: ( b ) => b.sprung } ], [ 0, 0.5, 85.4, { fly: 1 } ], [ 0, 98 ] );
+
+		} },
+		{ name: 'The Locked Parlour', limit: 150, make( S ) {
+
+			pad( S );
+			// a door that's shut: what opens it is up the haunted wall (the left one: roll at it)
+			S.box( 0, 0, 13, 13, 19, { holes: [ { x: 1.5, z: 13, flat: 'monkey', r: 2 } ] } ); S.slab( - 6.5, 4, 13, 8, 19, 'right', { holes: [ { x: 0.6, z: - 1, flat: 'round', r: 1.3 } ] } ); S.wall( 6.4, 0, 13, 0.4, 19, 5 );
+			S.button( - 6.5, 6, 17, 1, [ 1, 0, 0 ] );
+			for ( const s of [ - 1, 1 ] ) S.wall( s * 4.3, 0, 22.3, 4.6, 0.6, 5 ); S.wall( 0, 3, 22.3, 4, 0.6, 2 ); S.part( 0, 0, 22.3, { lock: 1 } ).box( 0, 3, 0, 4, 0.4, { h: 3, kind: KIND.rail, side: KIND.rail } );
+			// three doors, all alike. Ghosts only mind the ones that lead nowhere
+			S.box( 0, 0, 30.5, 13, 16 ); for ( const s of [ - 1, 1 ] ) S.wall( s * 6.3, 0, 30.5, 0.4, 16, 5 ); S.wall( 0, 0, 38.3, 13, 0.4, 5 );
+			[ - 4, 0, 4 ].forEach( ( x, k ) => { if ( k === 2 ) S.warp( x, 0, 36.4, 0, 0, 0, 47, 0 ); else S.warp( x, 0, 36.4, 0, 0, 0, 5.6, 0 ); } );
+			S.ghost( ( T ) => [ - 4 + 0.7 * sin( T ), 1.4 + 0.2 * sin( T * 2 ), 33.8 ], ( T ) => [ 0.7 * sin( T * 1.1 + 2 ), 1.4 + 0.2 * sin( T * 1.8 ), 33.8 ], roam( 0, 1.6, 13, 4, 6, 0.5 ), roam( 0, 2.6, 60, 2.4, 6, 0.5 ) );
+			// a bridge that isn't there, till someone's been on the ceiling
+			S.box( 0, 0, 49.5, 9, 9 ); S.slab( - 2.6, 0, 56.2, 3.6, 3.6, 'up', { pad: 13, to: [ - 2.8, 4.8, 58 ] } ); S.box( 1.9, 0, 56, 4.6, 4 );
+			S.slab( 0, 4.8, 61.5, 9, 14, 'down', { holes: [ { x: 0, z: - 2, flat: 'star', r: 1.7 }, { x: - 2.8, z: 2.2, flat: 'round', r: 1.2 }, { x: 2.6, z: 1.6, flat: 'round', r: 1.2 } ] } ); S.button( 0, 4.8, 66.4, 2, [ 0, - 1, 0 ] ); S.slab( 2.6, 4.8, 52.6, 3.6, 3.6, 'down', { pad: 13, to: [ 2.6, 0, 51.4 ] } );
+			S.part( 1.9, 0, 65, { need: 2 } ).box( 0, 0, 0, 3, 14, { kind: KIND.spook } );
+			S.box( 1.9, 0, 76, 8, 8 ); S.goal( 1.9, 0, 77 );
+			S.fruit( [ - 5.7, 5.6, 14.6 ] ); S.bananas( [ - 3, 0, 26 ], [ 3, 0, 26 ], 3 ); S.fruit( [ 0, 4, 63.6 ] ); S.bananas( [ 1.9, 0, 61 ], [ 1.9, 0, 69 ], 3 ); S.bunch( 1.9, 0, 73.6 ); S.fruit( [ - 2.6, 2.4, 56.4 ] );
+			S.route( [ - 3.4, 8.6, { v: 5 } ], [ - 5.4, 14.5, { v: 5, r: 0.9 } ], [ - 7.5, 2.4, 15, { v: 6, on: ( b ) => !! b.frame } ], [ - 6.5, 6, 17, { v: 4, on: ( b ) => b.open & 2 } ], [ - 6.5, - 1, 17.6, { v: 4, on: ( b ) => ! b.frame } ], [ 0, 19.5, { v: 4 } ], [ 0, 25, { v: 5 } ], [ 4, 31, { v: 5 } ], [ 4, 38, { v: 5, on: ( b ) => b.z > 44 } ], [ - 2, 51, { v: 4 } ],
+				[ - 2.6, 0.5, 56.2, { v: 4, on: ( b ) => b.sprung } ], [ - 2.6, 4.3, 57.6, { fly: 1 } ], [ - 2.9, 4.8, 60.6, { v: 3, r: 0.6 } ], [ 0, 4.8, 63, { v: 3, r: 0.6 } ], [ 0, 4.8, 66.4, { v: 3, on: ( b ) => b.open & 4 } ], [ 0, 4.8, 63, { v: 3, r: 0.6 } ], [ 2.9, 4.8, 60.2, { v: 3, r: 0.6 } ], [ 2.8, 4.8, 57, { v: 3, r: 0.7 } ], [ 2.6, 4.8, 52.6, { v: 4, on: ( b ) => b.sprung } ], [ 2.6, 0.5, 51.8, { fly: 1, r: 2.2 } ], [ 1.9, 56, { v: 4 } ], [ 1.9, 72, { v: 5 } ], [ 1.9, 84 ] );
+
+		} },
+		{ name: 'The Grandfather Clock', limit: 110, make( S ) {
+
+			pad( S );
+			// no walking on walls here: the clock's own works, by the arcade's rules
+			const lift = ( T, k ) => 1.2 * sin( T * 0.9 - k * 1.3 );
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 7 ] ], { w: 3.6 } );
+			// books, sliding out of their shelf and in again; a pendulum; a dial with its hands; candles that sink; chandeliers
+			for ( let k = 0; k < 4; k ++ ) { S.moving( 0, k * 0.0, 9.6 + k * 4.6, ( T ) => ( { x: ( k % 2 ? - 1 : 1 ) * 2.6 * shuttle( T - k * 0.6, 1.4, 1.3 ) } ) ).box( 0, 0, 0, 4.4, 4.2, { h: 0.9 } ); S.banana( 0, 0, 9.6 + k * 4.6 ); }
+			S.path( [ [ 0, 0, 25.7 ], [ 0, 0, 44 ] ], { w: 3.4 } );
+			const bob = ( z, w, o ) => { const m = S.moving( 0, 8.4, z, ( T ) => ( { roll: 0.8 * sin( T * w + o ) } ) ); m.box( 0, 0, 0, 0.2, 0.2, { h: 6, kind: KIND.rail, side: KIND.rail } ); m.box( 0, - 5.9, 0, 2.2, 0.6, { h: 2.2, kind: KIND.rail, side: KIND.rail } ); };
+			bob( 30, 1.6, 0 ); bob( 35, 1.6, 1.6 ); bob( 40, 1.6, 3.2 );
+			S.disc( 0, 0, 51.4, 7.4, { holes: [ 0, 1, 2, 3 ].map( ( k ) => ( { x: 4.8 * sin( k * PI / 2 + PI / 4 ), z: 51.4 + 4.8 * cos( k * PI / 2 + PI / 4 ), r: 1 } ) ) } );
+			const hand = S.moving( 0, 0, 51.4, ( T ) => ( { yaw: - T * 0.5 } ) ); hand.box( 0, 0.95, 3.4, 0.7, 5.6, { h: 0.8, kind: KIND.wall, side: KIND.wall } ); S.disc( 0, 1.1, 51.4, 0.8, { h: 1.1, kind: KIND.rail, side: KIND.rail } );
+			for ( let k = 0; k < 3; k ++ ) { S.moving( 0, 0, 61.4 + k * 4.8, ( T ) => ( { y: lift( T, k ) } ) ).disc( 0, 0, 0, 2.35, { h: 5, kind: KIND.stem, side: KIND.stem } ); S.banana( 0, 1.2, 61.4 + k * 4.8 ); }
+			const swing = ( T ) => 0.42 * sin( T * 1.15 ); S.moving( 0, 8.5, 78.6, ( T ) => ( { pitch: swing( T ) } ) ).box( 0, 0, 0, 0.2, 0.2, { h: 8.8, kind: KIND.rail, side: KIND.rail } ); S.moving( 0, 0, 78.6, ( T ) => ( { y: 8.5 - 9 * cos( swing( T ) ), z: - 9 * sin( swing( T ) ) } ) ).disc( 0, 0, 0, 2.6, { kind: KIND.moving } );
+			S.box( 0, - 0.8, 90, 8, 11, { holes: [ { x: - 2, z: 88.6, flat: 'heart', r: 1.3 }, { x: 2, z: 88.6, flat: 'heart', r: 1.3 } ] } ); S.goal( 0, - 0.8, 92.6 );
+			S.bananas( [ 0, 0, 27.6 ], [ 0, 0, 42.4 ], 4 ); S.bunch( 0, 0, 57.2 );
+			S.ghost( roam( 0, 1.5, 17, 4, 6, 0.6 ), roam( 0, 1.5, 51, 5, 5, 0.8 ), roam( 0, 2, 66, 3, 6, 0.6, 2 ), roam( 0, 1, 88, 3, 3, 0.6 ) );
+			const out = ( k, T ) => shuttle( T - k * 0.6, 1.4, 1.3 ), by = ( o ) => ( T ) => { const a = sin( ( T + 0.65 ) * 1.6 + o ), v = cos( ( T + 0.65 ) * 1.6 + o ); return abs( a ) > 0.75 && abs( a * v ) < 0.35; };
+			const step = ( a, c ) => ( T ) => { const d = a( T ) - c( T + 0.6 ); return d > 0.02 && d < 2; };
+			S.route( [ 0, 6, { v: 4, r: 0.6, wait: ( T ) => [ 0, 1, 2, 3 ].every( ( k ) => out( k, T + 0.5 + k * 0.7 ) < 0.2 && out( k, T + 0.9 + k * 0.7 ) < 0.2 ) } ], [ 0, 14.2, { v: 7, r: 1 } ], [ 0, 18.8, { v: 7, r: 1 } ], [ 0, 24, { v: 7, r: 1 } ], ...[ [ 27.4, 0 ], [ 32.5, 1.6 ], [ 37.5, 3.2 ] ].map( ( [ z, o ] ) => [ 0, z, { v: 4, r: 0.5, wait: by( o ) } ] ), [ 0, 43, { v: 5, r: 0.8, wait: ( T ) => { const a = ( ( - ( T + 0.6 ) * 0.5 ) % ( 2 * PI ) + 2 * PI ) % ( 2 * PI ); return a > PI && a < 1.35 * PI; } } ],
+				[ 0, 47, { v: 6, r: 1 } ], [ 2.6, 50.4, { v: 6, r: 0.9 } ], [ 1.4, 55.4, { v: 6, r: 0.9 } ], [ 0, 57.6, { v: 5, r: 0.6, wait: step( () => 0, ( T ) => lift( T, 0 ) ) } ], [ 0, 61.7, { v: 6, r: 0.7, wait: step( ( T ) => lift( T, 0 ), ( T ) => lift( T, 1 ) ) } ], [ 0, 66.5, { v: 6, r: 0.7, wait: step( ( T ) => lift( T, 1 ), ( T ) => lift( T, 2 ) ) } ], [ 0, 71.6, { v: 6, r: 0.6, wait: ( T ) => swing( T + 0.35 ) > 0.36 && lift( T + 0.6, 2 ) > 0.5 } ],
+				[ 0, 0, { v: 5, r: 1.8, at: ( T ) => [ 0.9, 78.6 - 9 * sin( swing( T ) ) + 0.9 ], wait: ( T ) => swing( T ) < - 0.3 } ], [ 0.6, 85.5, { v: 6 } ], [ 0, 88.4, { v: 5 } ], [ 0, 98 ] );
+
+		} },
+		{ name: 'The Turning Corridor', limit: 110, make( S ) {
+
+			pad( S );
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 8.4 ] ], { w: 4 } );
+			// a square hall that turns: all four of its walls are floor, where there's any left. Roll at the next one to climb onto it
+			const A = 3.4, w = 0.3, L = 11, z0 = 14;
+			// (which of the four are there, stretch by stretch)
+			const plan = [ [ 1, 1, 1, 1 ], [ 1, 1, 0, 1 ], [ 1, 0, 1, 1 ], [ 0, 1, 1, 0 ], [ 1, 1, 1, 1 ] ];
+			plan.forEach( ( p, i ) => p.forEach( ( is, k ) => { if ( is ) { const M = S.moving( 0, A, z0 + i * L, ( T ) => ( { roll: w * T + k * PI / 2 } ) ); M.group.turned = true; M.box( 0, - A, 0, A * 2, L, { kind: KIND.spook, holes: i && i < 4 ? [ { x: ( ( i + k ) % 2 ? - 1 : 1 ) * 1.4, z: 0, flat: [ 'star', 'round', 'heart' ][ ( i + k ) % 3 ], r: 1.3 } ] : null } ); } } ) );
+			const ze = z0 + plan.length * L - L / 2; S.box( 0, - 0.5, ze + 7.2, 9, 14 ); S.goal( 0, - 0.5, ze + 9 ); S.wall( 0, - 0.5, ze + 13.9, 9, 0.5, 1.4 );
+			for ( let i = 0; i < 5; i ++ ) S.fruit( [ 0, A, z0 + i * L ] ); S.bananas( [ - 1, 0, 6 ], [ 1, 0, 6 ], 2 ); S.bunch( 2.4, - 0.5, ze + 2 );
+			S.ghost( ( T ) => [ 1.4 * sin( T * 0.7 ), A + 1.2 * cos( T * 0.9 ), z0 + 22 + 18 * sin( T * 0.23 ) ], ( T ) => [ 1.6 * sin( T * 0.5 + 2 ), A + 1.2 * cos( T * 0.8 ), z0 + 22 + 18 * sin( T * 0.2 + 3 ) ] );
+			// (the bot: which wall it's on, which it wants there, round to that by the next one along; and at the end down with whichever is the floor by then)
+			const mod = ( v, n ) => ( ( v % n ) + n ) % n, want = [ 0, 0, 3, 2, 2 ], at = ( T, k, u, z ) => { const f = w * T + k * PI / 2; return [ A * sin( f ) + cos( f ) * u, A - A * cos( f ) + sin( f ) * u, z ]; };
+			S.route( [ 0, 7.6, { v: 4 } ], [ 0, 0, 0, { v: 5, on: ( b ) => b.z > ze - 0.2, at: ( T, b ) => {
+
+				const u = b.frame ? b.frame[ 1 ] : [ 0, 1, 0 ], c = mod( Math.round( ( Math.atan2( - u[ 0 ], u[ 1 ] ) - w * T ) / ( PI / 2 ) ), 4 ), i = max( 0, min( 4, floor( ( b.z - z0 ) / L + 0.5 ) ) ), n = ( b.z - z0 ) / L + 0.5 - i, low = mod( Math.round( - w * T / ( PI / 2 ) ), 4 ), flat = abs( w * T + low * PI / 2 - 2 * PI * Math.round( ( w * T + low * PI / 2 ) / ( 2 * PI ) ) );
+				const to = i > 3 ? low : i === 2 && n > 0.62 ? 2 : i === 1 && n > 0.7 || i === 2 ? 3 : want[ i ], hole = i && i < 4 ? ( ( i + c ) % 2 ? 1 : - 1 ) * 1.8 : 0;
+				if ( c !== to ) { const s = mod( to - c, 4 ) === 1 ? 1 : mod( to - c, 4 ) === 3 ? - 1 : 1; return at( T, c, s * 6, z0 + L * ( i + ( i === 1 ? 0.38 : i === 2 ? 0.36 : 0 ) ) ); }
+				return at( T, c, hole, i > 3 && ( flat > 0.4 ) ? z0 + 4 * L : b.z + 3 );
+
+			} } ], [ 0, ze + 12, { v: 5 } ] );
+
+		} },
+		{ name: 'Candlelight Walk', limit: 110, make( S ) {
+
+			pad( S );
+			// a road nobody can see: candles light along its sides as you come. It winds, goes right over, and there's a ferry
+			const X = - 4, ferry = ( T ) => shuttle( T, 3, 2.2 ), zf = ( T ) => 114.5 + 9.4 * ferry( T );
+			S.unseen( () => S.path( [ [ 0, 0, 3.4 ], [ 0, 0, 8 ], [ 5, 0, 18 ], [ 5, 0, 25 ], [ X, - 1, 38 ], [ X, - 1, 44.2 ] ], { w: 4.4, candles: 2.5 } ) );
+			S.disc( X, - 1, 48, 4.2, { holes: [ { x: X + 1.6, z: 48.4, flat: 'heart', r: 1.1 } ] } );
+			S.unseen( () => S.path( [ [ X, - 1, 51.8, 5, 0 ], [ X, - 1, 55, 5, 0 ], [ X, 0, 65, 5, - PI / 2 ], [ X, 1, 75, 5, - PI ], [ X, 1, 80, 5, - PI ], [ X, 0, 90, 5, - 1.5 * PI ], [ X, - 1, 100, 5, - 2 * PI ], [ X, - 1, 103, 5, - 2 * PI ] ], { kind: KIND.spook, candles: 2.5 } ) );
+			S.box( X, - 1, 107.5, 8, 9.2 );
+			const F = S.moving( 0, 0, 0, ( T ) => ( { z: zf( T ) } ) ); F.unseen( () => F.box( X, - 1, 0, 4.6, 4.6 ) ); for ( const a of [ - 1, 0, 1 ] ) for ( const b of [ - 1, 0, 1 ] ) if ( a || b ) F.candle( X + a * 2.1, - 1, b * 2.1 );
+			S.unseen( () => S.path( [ [ X, - 1, 126.4 ], [ X, - 1, 130 ], [ 2, - 1, 139 ], [ 2, 0, 146 ], [ - 3, 0.6, 155 ], [ - 3, 0.6, 160.2 ] ], { w: 3.6, candles: 2.3 } ) );
+			end( S, - 3, 0.6, 164 );
+			for ( const [ x, z ] of [ [ 0, 7 ], [ 5, 18 ], [ 5, 25 ] ] ) S.banana( x, 0, z ); S.banana( X, - 1, 42 ); for ( const z of [ 74, 78, 82 ] ) S.fruit( [ X, 0.2, z ] ); S.bunch( X + 2.8, - 1, 106 ); S.banana( X, - 1, 129 ); S.banana( 2, - 0.95, 139 ); S.banana( - 3, 0.6, 157 );
+			S.ghost( roam( 2, 1.4, 22, 5, 9, 0.4 ), roam( X, 1.4, 48, 3, 3, 0.7, 1 ), roam( X, 2.6, 78, 4, 14, 0.4, 2 ), roam( X, 0.6, 119, 3, 5, 0.6 ), roam( - 1, 1.6, 146, 4, 9, 0.5, 3 ) );
+			S.route( ...[ [ 0, 8 ], [ 2.4, 13.4 ], [ 5, 18.5 ], [ 5, 25 ], [ 0.6, 31.6 ], [ X, 38.5 ], [ X - 1, 44 ] ].map( ( p ) => [ ...p, { v: 5, r: 0.9 } ] ), [ X - 1.6, 48.4, { v: 4, r: 0.8 } ], [ X, 51.6, { v: 4, r: 0.8 } ], ...[ [ - 1, 55 ], [ 0, 65 ], [ 1, 75 ], [ 1, 80 ], [ 0, 90 ], [ - 1, 102 ] ].map( ( [ y, z ] ) => [ X, y, z, { v: 6 } ] ),
+				[ X + 2.6, 106, { v: 4, r: 0.8 } ], [ X, 110.6, { v: 4, r: 0.6, wait: ( T ) => ferry( T ) === 0 && ferry( T + 1 ) === 0 } ], [ X, 0, { v: 4, r: 0.8, at: ( T ) => [ X, zf( T ) ], wait: ( T ) => ferry( T ) === 1 && ferry( T + 1 ) === 1 } ], [ X, 129.5, { v: 5, r: 0.8 } ], ...[ [ - 1.2, 134 ], [ 2, 139.5 ], [ 2, 146 ], [ - 0.4, 150.5 ], [ - 3, 155.5 ], [ - 3, 161 ] ].map( ( p ) => [ ...p, { v: 5, r: 0.8 } ] ), [ - 3, 172 ] );
+
+		} },
+		{ name: 'The Candle Maze', limit: 150, reach: 7, keep: true, make( S ) {
+
+			pad( S );
+			// the same in the dark, but which way? Cells (o) and the roads between them; two ways through, the rest leads nowhere. Ghosts keep to the dead ends. What's been lit stays lit
+			const plan = [
+				'o-o-o-o-o o-o',
+				'|   |   |   |',
+				'o   o-o o-o o',
+				'|         | |',
+				'o-o-o-o   o-o',
+				'| |   |     |',
+				'o o   o-o o-o',
+				'  |     | |  ',
+				'o-o   o-o o  ',
+				'|     |   |  ',
+				'o   o-o   o-o',
+				'    |       |',
+				'  o-o-o o-o-o',
+				'  |     |    ',
+				'  o-o-o-o    ' ], C = 5.4, W = 4, z0 = 7.8, at = ( c, r ) => [ ( c - 3 ) * C, z0 + r * C ], has = ( i, j ) => ( plan[ j ]?.[ i ] ?? ' ' ) !== ' ';
+			S.unseen( () => {
+
+				S.path( [ [ 0, 0, 3.4 ], [ 0, 0, z0 - W / 2 ] ], { w: W } );
+				for ( let r = 0; r < 8; r ++ ) for ( let c = 0; c < 7; c ++ ) if ( has( c * 2, r * 2 ) ) {
+
+					const [ x, z ] = at( c, r ), e = W / 2 - 0.14; S.box( x, 0, z, W, W );
+					if ( has( c * 2 + 1, r * 2 ) ) S.box( x + C / 2, 0, z, C - W, W ); if ( has( c * 2, r * 2 + 1 ) ) S.box( x, 0, z + C / 2, W, C - W );
+					for ( const a of [ - 1, 1 ] ) for ( const b of [ - 1, 1 ] ) S.candle( x + a * e, 0, z + b * e );
+					for ( const [ a, b ] of [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] ) if ( ! has( c * 2 + a, r * 2 + b ) && ! ( c === 3 && ( r === 0 && b < 0 || r === 7 && b > 0 ) ) ) S.candle( x + a * e, 0, z + b * e );
+
+				}
+				S.path( [ [ 0, 0, z0 + 7 * C + W / 2 ], [ 0, 0, z0 + 7 * C + 5 ] ], { w: W, candles: 1.6 } );
+
+			} );
+			end( S, 0, 0, z0 + 7 * C + 8.9 );
+			const go = ( ...p ) => p.map( ( [ c, r ] ) => at( c, r ) ), ways = go( [ 3, 0 ], [ 4, 0 ], [ 4, 1 ], [ 5, 1 ], [ 5, 2 ], [ 6, 2 ], [ 6, 3 ], [ 5, 3 ], [ 5, 4 ], [ 5, 5 ], [ 6, 5 ], [ 6, 6 ], [ 5, 6 ], [ 4, 6 ], [ 4, 7 ], [ 3, 7 ] );
+			for ( const [ x, z ] of go( [ 5, 1 ], [ 6, 3 ], [ 5, 5 ], [ 4, 6 ], [ 1, 2 ], [ 3, 3 ], [ 2, 5 ], [ 2, 7 ] ) ) S.banana( x, 0, z ); { const [ [ x, z ] ] = go( [ 0, 5 ] ); S.bunch( x, 0, z ); }
+			S.ghost( ...go( [ 3, 1 ], [ 5, 0 ], [ 0, 3 ], [ 0, 5 ], [ 3, 6 ] ).map( ( [ x, z ], k ) => roam( x, 1.5, z, 0.5, 0.5, 0.8, k * 1.7 ) ) );
+			S.route( ...ways.map( ( p ) => [ ...p, { v: 3.4, r: 0.8 } ] ), [ 0, z0 + 7 * C + 18 ] );
+
+		} },
+		{ name: 'The Witching Hour', limit: 150, make( S ) {
+
+			pad( S );
+			// all of it: over the top, up on edge, wall to wall, the ceiling, and the clock at the end
+			S.path( [ [ 0, 0, 3.4, 5, 0 ], [ 0, 0, 7, 5, 0 ], [ 0, 1.2, 16, 5, PI / 2 ], [ 0, 2.4, 25, 5, PI ], [ 0, 2.4, 31, 5, PI ], [ 0, 1.2, 40, 5, 1.5 * PI ], [ 0, 0, 49, 5, 2 * PI ], [ 0, 0, 52, 5, 2 * PI ] ], { kind: KIND.spook } );
+			S.box( 0, 0, 55.9, 10, 8.2, { holes: [ { x: 1, z: 56.4, flat: 'monkey', r: 1.4 } ] } );
+			const q = ( T ) => shuttle( T, 1.8, 3 ) * PI / 2, on = ( T ) => q( T ) > 1.56 && q( T + 0.9 ) > 1.56, up = ( T ) => ( { roll: q( T ) } ), V = 13, X = - 4.8, D = 3.1;
+			S.slab( 0, 0, 65.2, 6, 10, 'up', { move: up, holes: [ { x: 1.7, z: 0.6, flat: 'star', r: 1.2 } ] } ); S.slab( 0, 0, 72.2, 4.4, 4.4, 'left', { pad: V, to: [ X, 0, 75.2 ] } );
+			const z1 = 75.2, x = ( k ) => ( k % 2 ? 0 : X ), y = ( k ) => k * 0.5; for ( let k = 0; k < 5; k ++ ) { S.slab( x( k ), y( k ), z1 + k * D, 4.4, 4.4, k % 2 ? 'left' : 'right', { pad: V, to: [ x( k + 1 ), k > 3 ? 2.4 : y( k + 1 ), z1 + ( k + 1 ) * D ] } ); if ( k ) S.fruit( [ X / 2, y( k ) - 0.2, z1 + ( k - 0.5 ) * D ] ); }
+			S.slab( 0.03, 1, z1 + 1.55, 8, 8.4, 'left' ); S.slab( X - 0.03, 1, z1 + 2 * D, 8, 4 * D + 4.4, 'right' );
+			const z2 = z1 + 5 * D; S.path( [ [ 0, 2.4, z2 - 1.9, 5, PI / 2 ], [ 0, 2.4, z2 + 3, 5, PI / 2 ], [ - 2.4, 4.8, z2 + 12, 5, PI ], [ - 2.4, 4.8, z2 + 16, 5, PI ] ], { kind: KIND.spook } );
+			S.slab( - 2.4, 4.8, z2 + 22, 8, 12, 'down', { holes: [ { x: - 1.9, z: - 1, flat: 'heart', r: 1.5 }, { x: 1.9, z: 2.6, flat: 'heart', r: 1.5 } ] } ); S.slab( - 2.4, 4.8, z2 + 30.4, 4.4, 4.4, 'down', { pad: V, to: [ - 2.4, 0, z2 + 33 ] } );
+			const z3 = z2 + 28; S.box( - 2.4, 0, z3 + 8, 8, 16, { holes: [ { x: - 4.6, z: z3 + 9, flat: 'star', r: 1.4 }, { x: - 0.2, z: z3 + 9, flat: 'star', r: 1.4 } ] } );
+			S.path( [ [ - 2.4, 0, z3 + 16 ], [ - 2.4, 0, z3 + 30 ] ], { w: 3.4 } );
+			for ( const [ z, o ] of [ [ 20, 0 ], [ 26, 1.7 ] ] ) { const m = S.moving( - 2.4, 8.4, z3 + z, ( T ) => ( { roll: 0.8 * sin( T * 1.7 + o ) } ) ); m.box( 0, 0, 0, 0.2, 0.2, { h: 6, kind: KIND.rail, side: KIND.rail } ); m.box( 0, - 5.9, 0, 2.2, 0.6, { h: 2.2, kind: KIND.rail, side: KIND.rail } ); }
+			end( S, - 2.4, 0, z3 + 33.9 );
+			for ( const z of [ 26, 30 ] ) S.fruit( [ 0, 1.6, z ] ); S.bunch( - 2.4, 0, z3 + 11.6 ); S.bananas( [ - 2.4, 0, z3 + 17.6 ], [ - 2.4, 0, z3 + 28.6 ], 3 );
+			S.ghost( roam( 0, 2, 28, 4, 8, 0.4 ), roam( 0, 1.4, 56, 3, 3, 0.7 ), roam( X / 2, 1.5, 84, 1.6, 8, 0.5 ), roam( - 2.4, 2.4, z2 + 22, 3, 6, 0.5, 2 ), roam( - 2.4, 1.4, z3 + 23, 2, 7, 0.5 ) );
+			const by = ( o ) => ( T ) => { const a = sin( ( T + 0.65 ) * 1.7 + o ), v = cos( ( T + 0.65 ) * 1.7 + o ); return abs( a ) > 0.75 && abs( a * v ) < 0.35; };
+			S.route( ...[ [ 0, 0, 7 ], [ 0, 1.2, 16 ], [ 0, 2.4, 25 ], [ 0, 2.4, 31 ], [ 0, 1.2, 40 ], [ 0, 0, 50 ] ].map( ( p ) => [ ...p, { v: 6 } ] ), [ - 2.8, 54.6, { v: 4, r: 0.8 } ], [ - 2.6, 58, { v: 3, r: 0.8, wait: ( T ) => q( T ) < 0.01 && q( T + 1 ) < 0.02 } ], [ - 1, 0, 62, { v: 5, r: 0.8 } ], [ 0, 0, 68.4, { v: 4, r: 0.7, wait: on, at: ( T, b ) => { const a = q( T ), u = b.z < 67.4 ? - 1.2 : 0; return [ cos( a ) * u, sin( a ) * u, 68.4 ]; } } ], [ 0, 0, 72.2, { v: 5, on: ( b ) => b.sprung } ],
+				...[ 0, 1, 2, 3, 4 ].map( ( k ) => [ x( k ) + ( k % 2 ? - 0.5 : 0.5 ), y( k ), z1 + k * D, { fly: 1 } ] ), [ - 0.5, 2.4, z2 + 0.2, { fly: 1, r: 2.4 } ], [ 0, 2.4, z2 + 3, { v: 4 } ], [ - 2.4, 4.8, z2 + 13, { v: 5 } ], [ - 4, 4.8, z2 + 20.6, { v: 4, r: 0.8 } ], [ - 0.8, 4.8, z2 + 24.8, { v: 4, r: 0.8 } ].map( ( v, i ) => ( i === 0 ? - 0.6 : v ) ), [ - 2.4, 4.8, z2 + 30.4, { v: 4, on: ( b ) => b.sprung } ], [ - 2.4, 0.5, z3 + 4, { fly: 1, r: 2.4 } ],
+				[ - 2.4, z3 + 12, { v: 4, r: 0.8 } ], [ - 2.4, z3 + 17.4, { v: 4, r: 0.5, wait: by( 0 ) } ], [ - 2.4, z3 + 23.2, { v: 4, r: 0.5, wait: by( 1.7 ) } ], [ - 2.4, z3 + 29, { v: 5 } ], [ - 2.4, z3 + 42 ] );
 
 		} }
 	] }

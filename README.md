@@ -16,7 +16,9 @@ layouts and sticks, without a window.
 
 WASD or the arrows roll, the mouse looks: click the picture to give it the mouse, Esc to get it back. Or a gamepad's two
 sticks. On a phone or tablet two sticks appear on the screen (left rolls, right looks), with jump and boost by the right thumb
-if the host allows them. Hold T to talk, Enter to type, Esc for the menu. **Host a game** gives a code and an invite link; everyone rolls about in the
+if the host allows them. R starts over (on a phone ↺, at the top): alone the whole
+level, clock and all; with others you're back at the start, and it counts as a fall. A phone goes full screen with the first
+button (the menu has a switch; an iPhone only does from its Home Screen: Share, Add to Home Screen). Hold T to talk, Enter to type, Esc for the menu. **Host a game** gives a code and an invite link; everyone rolls about in the
 playground while the host picks the course (all of it, or just one level; or a random mix of stages from all of them), the time and lives a stage (no limit to start with), whether balls bump
 each other, whether there's voice chat, and the extras: a jump or super jump (Space, a pad's A) and a boost every 4 seconds
 (Shift, a click while the mouse is held, a pad's X or B).
@@ -47,6 +49,10 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
   20 m/s for a 4 m one, so a speed pad (`S.boost`) comes first.
 - **Shapes** (`game/cut.js`): hearts, stars, flowers, monkeys … cut out of floors and walls; the ball falls in, or fits through.
 - **Spirals** (`S.spiral`): a ribbon that turns like a screw and carries the ball along, with lollipops to roll through.
+- **Haunted floors** (`S.slab`, `KIND.spook`): down is into them, whichever way they face, and any other floor puts it right again.
+  The ball carries a frame of its own (`physics.js`), and the camera and the steering turn with it. `S.button`, `S.part`: gates and
+  bridges that open for whoever pressed the button, till they fall. `S.ghost`: only there to be rolled through.
+- **Unseen roads** (`S.unseen`): as solid as any, not drawn. `S.candle`, or a path's `candles`: what lights along them near the ball (`candle-view.js`).
 - **Coaster pieces** (`game/track.js`): drops, banked turns, loops and corkscrews, each going on from where the last ended.
   A course can have its own `gravity` (Outer Space: 0.4).
 - **Track to ride** (`KIND.ride`, on a path or a pipe): above 10 m/s the ball is held to it, up walls and over ceilings. Tipping
@@ -78,6 +84,7 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 | Outer Space | Spaceship Arcade Shooter | serhii_kliets |
 | Carnival | Circus | music_for_videos |
 | Candy Land | Candy Bubbles | 51703654 (a number is all its file name gives) |
+| Haunted House | Haunted Halloween | nastelbom |
 
 ## The models
 

@@ -31,8 +31,12 @@ const tileMaterial = () => {
 	const swirl = fract( atan( uv().y, uv().x ).div( Math.PI * 2 ).mul( 2 ).add( r.mul( 1.5 ) ) ).mul( 4 ), candy = mix( mix( U.bumper, U.tileB, step( 1, swirl ) ), mix( U.wall, U.tileB, step( 3, swirl ) ), step( 2, swirl ) );
 	const slant = abs( fract( positionLocal.y.add( positionLocal.x ).add( positionLocal.z ).mul( 0.42 ) ).sub( 0.5 ) ).mul( 2 ), cane = mix( U.bumper, U.tileB, smoothstep( 0.47, 0.53, slant ) );
 	const cloud = mix( mix( U.tileA, vec3( 1 ), 0.55 ), vec3( 1.08 ), smoothstep( - 0.5, 0.35, normalLocal.y ) );
+	// haunted: old boards with a cold light creeping over them; a trampoline of the same, its rings running out
+	const creep = mx_noise_float( vec3( uv().mul( 0.42 ), U.time.mul( 0.35 ) ) ), vein = smoothstep( 0.1, 0, abs( creep ) ), breathe = sin( U.time.mul( 1.6 ) ).mul( 0.12 ).add( 0.88 );
+	const haunted = mix( mix( U.spook, U.spookB, check ), U.glow, vein.mul( 0.75 ).mul( breathe ) ).mul( 1.12 ), ghostly = mix( U.spookB.mul( 0.8 ), U.glow, smoothstep( 0.4, 0.6, abs( fract( r.mul( 0.8 ).sub( U.time.mul( 0.9 ) ) ).sub( 0.5 ) ).mul( 2 ) ) ).mul( 1.2 );
 	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( rideway.mul( is( 12 ).add( is( 16 ) ) ) ).add( planks.mul( is( 13 ) ) ).add( cells.mul( is( 14 ) ) ).add( rocky.mul( is( 15 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
-		.add( ice.mul( is( 6 ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ) } );
+		.add( ice.mul( is( 6 ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ) } );
+	m.emissiveNode = m.emissiveNode.add( haunted.mul( is( 20 ) ).add( ghostly.mul( is( 21 ) ) ).mul( 0.42 ) ); // (its own light: walls and ceilings are out of the moon's)
 	// (pieces lying in one another: each layer drawn nearer the camera along its own line of sight, so it covers the same
 	// pixels; the shadows see them where they are)
 	m.positionNode = mix( positionLocal, modelWorldMatrixInverse.mul( vec4( cameraPosition, 1 ) ).xyz, attribute( 'layer', 'float' ).mul( NEARER ) );
@@ -95,7 +99,11 @@ export function createStageView( scene ) {
 	whirls.geometry.setAttribute( 'spin', new THREE.InstancedBufferAttribute( new Float32Array( 16 ), 1 ) );
 	hoops.castShadow = true;
 
-	let stage = null, parts = [];
+	// buttons: a plate that lights up once it's been rolled over
+	const plates = new THREE.InstancedMesh( new THREE.CylinderGeometry( 0.95, 1.1, 0.16, 28 ), toon( { rim: 0.4, colorNode: mix( attribute( 'tint', 'vec3' ), vec3( 1 ), smoothstep( 0.62, 0.58, positionLocal.xz.length() ).mul( 0.55 ) ) } ), 9 ); plates.geometry.setAttribute( 'tint', new THREE.InstancedBufferAttribute( new Float32Array( 27 ), 3 ) ); plates.frustumCulled = false; plates.visible = false; plates.receiveShadow = true; scene.add( plates );
+	const setPlates = ( open ) => { stage.buttons.forEach( ( b, i ) => { const on = open >> b.id & 1; q.setFromUnitVectors( v.set( 0, 1, 0 ), s.fromArray( b.up ) ); plates.setMatrixAt( i, m4.compose( v.set( b.x + b.up[ 0 ] * ( on ? 0 : 0.06 ), b.y + b.up[ 1 ] * ( on ? 0 : 0.06 ), b.z + b.up[ 2 ] * ( on ? 0 : 0.06 ) ), q, s.setScalar( 1 ) ) ); new THREE.Color( on ? 0x4dff9e : 0xff3b4e ).toArray( plates.geometry.attributes.tint.array, i * 3 ); } ); plates.instanceMatrix.needsUpdate = plates.geometry.attributes.tint.needsUpdate = true; };
+
+	let stage = null, parts = [], pressed = - 1;
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
 	const api = {
 		goal, tape,
@@ -110,14 +118,15 @@ export function createStageView( scene ) {
 				const geo = new THREE.BufferGeometry();
 				geo.setAttribute( 'position', new THREE.BufferAttribute( g.pos, 3 ) ); geo.setAttribute( 'normal', new THREE.BufferAttribute( g.nrm, 3 ) );
 				geo.setAttribute( 'uv', new THREE.BufferAttribute( g.uv, 2 ) ); geo.setAttribute( 'kind', new THREE.BufferAttribute( g.kind, 1 ) ); geo.setAttribute( 'layer', new THREE.BufferAttribute( g.layer, 1 ) );
+				if ( g.unseen ) { const seen = []; for ( let i = 0; i < g.kind.length; i ++ ) if ( ! g.unseen.some( ( [ a, b ] ) => i >= a && i < b ) ) seen.push( i ); geo.setIndex( seen.length ? seen : [ 0, 0, 0 ] ); }
 				const mesh = new THREE.Mesh( geo, mat );
 				mesh.castShadow = mesh.receiveShadow = true;
 				mesh.matrixAutoUpdate = false; mesh.visible = g.pos.length > 0; // (a part that only carries a mine)
 				scene.add( mesh );
-				return { g, mesh, still: ! g.move, kick: 0 };
+				return { g, mesh, still: ! g.move, kick: 0, there: g.need ? 0 : 1 };
 
 			} );
-			goal.visible = !! st.goal; tape.visible = true;
+			goal.visible = !! st.goal; tape.visible = true; plates.count = st.buttons.length; plates.visible = plates.count > 0; pressed = - 1;
 			if ( st.goal ) { goal.position.set( st.goal.x, st.goal.y, st.goal.z ); goal.rotation.y = st.goal.yaw; }
 			let n = 0;
 			for ( const w of st.warps ) for ( const [ o, c, spin ] of [ [ w, w.color ?? 0x2f7bff, 1 ], [ w.to, 0xff8a1f, - 1 ] ] ) {
@@ -133,15 +142,18 @@ export function createStageView( scene ) {
 		},
 		/** a bumper or a spring just hit (its group's number): it swells for a moment */
 		kick( i ) { if ( parts[ i ] ) parts[ i ].kick = 1; },
-		update( T, now, gone, all = false, dt = 0 ) {
+		update( T, now, gone, all = false, dt = 0, open = 0 ) {
 
 			if ( ! stage ) return;
+			if ( open !== pressed ) { pressed = open; setPlates( open ); }
 			for ( const p of parts ) {
 
 				if ( p.still && ! all && ! p.kick ) continue;
-				const o = poseOf( p.g, T ), m = o.m, k = 1 + 0.18 * p.kick, h = p.g.spring ? 1 - 0.3 * p.kick : 1; // (a spring: squashed)
+				// (a gate sinks away once it's open to me; a bridge grows once it's there)
+				if ( p.g.lock || p.g.need ) { const to = p.g.need ? open >> p.g.need & 1 : open >> p.g.lock & 1 ? 0 : 1; p.there += Math.sign( to - p.there ) * Math.min( Math.abs( to - p.there ), dt * 1.8 ); p.mesh.visible = p.there > 0.01; }
+				const o = poseOf( p.g, T ), m = o.m, k = ( 1 + 0.18 * p.kick ) * ( p.g.need ? Math.max( 0.01, p.there ) : 1 ), h = p.g.spring ? 1 - 0.3 * p.kick : 1; // (a spring: squashed)
 				p.kick = p.kick > 0.02 ? p.kick * Math.exp( - 9 * dt ) : 0;
-				p.mesh.matrix.set( m[ 0 ] * k, m[ 1 ] * h, m[ 2 ] * k, o.x, m[ 3 ] * k, m[ 4 ] * h, m[ 5 ] * k, o.y - ( 1 - h ) * 1.2, m[ 6 ] * k, m[ 7 ] * h, m[ 8 ] * k, o.z, 0, 0, 0, 1 );
+				p.mesh.matrix.set( m[ 0 ] * k, m[ 1 ] * h, m[ 2 ] * k, o.x, m[ 3 ] * k, m[ 4 ] * h, m[ 5 ] * k, o.y - ( 1 - h ) * 1.2 - ( p.g.lock ? 4 * ( 1 - p.there ) : 0 ), m[ 6 ] * k, m[ 7 ] * h, m[ 8 ] * k, o.z, 0, 0, 0, 1 );
 				p.mesh.matrixWorldNeedsUpdate = true;
 
 			}

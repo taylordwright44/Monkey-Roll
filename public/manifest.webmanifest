@@ -1,0 +1,11 @@
+{
+	"name": "Monkey Roll",
+	"short_name": "Monkey Roll",
+	"start_url": "./",
+	"scope": "./",
+	"display": "fullscreen",
+	"display_override": [ "fullscreen", "standalone" ],
+	"background_color": "#8cc7ee",
+	"theme_color": "#8cc7ee",
+	"icons": [ { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" } ]
+}

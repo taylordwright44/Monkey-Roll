@@ -2,7 +2,7 @@
 // what's drawn (render/stage-view.js): triangles in groups, group 0 still, the others each with its own movement.
 //
 //   const stage = buildStage( level )
-//   → { groups: [ { pos, nrm, uv, kind, layer, x, y, z, yaw, move, bouncy, spring, reach } ], warps: [ { x, y, z, yaw, to } ], bananas: [ { x, y, z, worth } ], mines: [ { x, y, z, n, g } ], goal, start,
+//   → { groups: [ { pos, nrm, uv, kind, layer, x, y, z, yaw, move, bouncy, spring, reach } ], warps: [ { x, y, z, yaw, to } ], bananas: [ { x, y, z, worth } ], mines: [ { x, y, z, n, g } ], buttons: [ { x, y, z, up, id } ], ghosts: [ ( T ) => [ x, y, z ] ], goal, start,
 //       route, low, box, limit }
 //
 // Builder (level.make( S )); y is a piece's top; yaw 0 faces +z:
@@ -25,9 +25,14 @@
 //   S.asteroid( x, y, z, r, move )   a rock afloat   S.satellite( x, y, z, { reach, speed, arms, upright, phase } )   its wings sweep the floor, or (upright) go round like a fan's, across the way
 //   S.ferris( x, y, z, { r, speed, n, yaw, phase } )   a big wheel, its middle there, to go through (+z, as it's yawed) between n spokes; all of it solid
 //   S.moving( x, y, z, move, yaw )   → the same builder, for a part of its own that moves: move( T ) → { x, y, z, yaw, pitch, roll }
+//   S.slab( x, y, z, w, d, faces, { pad: v, … } )   a haunted floor (KIND.spook), the middle of its top there; faces 'up' 'down' 'left' (−x) 'right' or an angle rolled (+: its top toward −x);
+//        down is into it for whoever's on it. pad: a trampoline of it instead (w: across; v m/s; to: [ x, y, z ], a point of the floor across from it: it throws there). A path or a box can be haunted too: kind: KIND.spook; a path's bank may go right round (one width all along: straight on follows its edges)
+//   S.button( x, y, z, id, up )   rolled over: opens S.part( x, y, z, { lock: id } ) and makes S.part( x, y, z, { need: id } ) be there, for whoever did, till they fall (ids 1 … 9)
+//   S.unseen( ( S ) => … )   whatever's built in there is as solid as ever, but not drawn   S.candle( x, y, z, up )   lights when a ball's within the level's `reach` (11 m), and goes out behind it (keep: true in the level: stays lit); S.path( …, { candles: m } ): along both its sides, that far apart
+//   S.ghost( ( T ) => [ x, y, z ] )   floats about; to be rolled through
 //   S.banana( x, y, z )   S.bananas( [ x, y, z ], [ x, y, z ], n )   S.bunch( x, y, z )   (worth 10)
 
-import { KIND } from './physics.js';
+import { KIND, poseOf, toWorld } from './physics.js';
 import { cutOut } from './cut.js';
 import { createTrack } from './track.js';
 export { KIND };
@@ -78,6 +83,16 @@ export function pipeLine( pts, { r = 3.2, step = 0.8, arc = 1.25, mouth = 0, out
 
 }
 
+// a haunted road's bank, instead of straight from point to point: no jerk where it starts, stops or changes how fast it twists (a monotone cubic)
+function turnGently( pts, P, step ) {
+
+	const n = [], v = pts.map( ( p ) => p[ 4 ] ?? 0 ); for ( let i = 0; i < pts.length - 1; i ++ ) n.push( Math.hypot( ...sub( pts[ i + 1 ], pts[ i ] ) ) );
+	const s = n.map( ( l, i ) => ( v[ i + 1 ] - v[ i ] ) / l ), m = v.map( ( _, i ) => ( i && i < n.length && s[ i - 1 ] * s[ i ] > 0 ? 2 * s[ i - 1 ] * s[ i ] / ( s[ i - 1 ] + s[ i ] ) : 0 ) );
+	let at = 0;
+	n.forEach( ( l, i ) => { const c = Math.max( 1, Math.ceil( l / step ) ); for ( let k = i ? 1 : 0; k <= c; k ++ ) { const t = k / c, a = t * t, b = a * t; P[ at ++ ][ 4 ] = v[ i ] * ( 2 * b - 3 * a + 1 ) + m[ i ] * l * ( b - 2 * a + t ) + v[ i + 1 ] * ( 3 * a - 2 * b ) + m[ i + 1 ] * l * ( b - a ); } } );
+
+}
+
 function group( x = 0, y = 0, z = 0, yaw = 0, move = null ) {
 
 	const g = { pos: [], nrm: [], uv: [], kind: [], x, y, z, yaw, move, bouncy: false, spring: 0, reach: 0, pieces: [] };
@@ -105,8 +120,8 @@ const beam = ( G, a, b, w, kind ) => {
 
 export function buildStage( level ) {
 
-	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [];
-	const stage = { groups, group, bananas, warps, boosts, mines, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, posts: [] };
+	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [];
+	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, posts: [] };
 
 	const builder = ( g ) => {
 
@@ -168,9 +183,10 @@ export function buildStage( level ) {
 				return S;
 
 			},
-			path( pts, { w = 4, rail = 0, smooth = true, h = THICK, step = 0.6, kind = top } = {} ) {
+			path( pts, { w = 4, rail = 0, smooth = true, h = THICK, step = 0.6, kind = top, candles: every = 0 } = {} ) {
 
 				const P = smoothLine( pts.map( ( p ) => [ p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ] ?? w, p[ 4 ] ?? 0 ] ), step, smooth );
+				if ( kind === KIND.spook ) turnGently( pts, P, step );
 				let far = 0;
 				g.pieces.push( g.kind.length );
 				const F = P.map( ( p, i ) => {
@@ -183,6 +199,7 @@ export function buildStage( level ) {
 					return { L: at( - p[ 3 ] / 2, 0 ), R: at( p[ 3 ] / 2, 0 ), l: at( - p[ 3 ] / 2, - h ), r: at( p[ 3 ] / 2, - h ), up, far, w: p[ 3 ], at };
 
 				} );
+				if ( every ) for ( let k = 0, n = Math.round( far / every ); k <= n; k ++ ) { const X = F.reduce( ( a, b ) => ( Math.abs( b.far - far * k / n ) < Math.abs( a.far - far * k / n ) ? b : a ) ); for ( const s of [ - 1, 1 ] ) S.candle( ...X.at( s * ( X.w / 2 - 0.16 ), 0 ), X.up ); }
 				const strip = ( i, u0, u1, v0, v1, k ) => { // (a rail between two of the frames)
 
 					const A = F[ i ], B = F[ i + 1 ], q = ( X, s, u, v ) => X.at( s * ( X.w / 2 - u ), v );
@@ -200,7 +217,7 @@ export function buildStage( level ) {
 				for ( let i = 0; i < F.length - 1; i ++ ) {
 
 					const A = F[ i ], B = F[ i + 1 ];
-					if ( kind === KIND.ride ) { // (it twists: in strips, each corner leaning as the track does there)
+					if ( kind === KIND.ride || kind === KIND.spook ) { // (it twists: in strips, each corner leaning as the track does there)
 
 						const m = 8, q = ( j, s ) => { const X = F[ j ], u = X.w * ( s / m - 0.5 ), a = F[ Math.max( 0, j - 1 ) ], b = F[ Math.min( F.length - 1, j + 1 ) ]; return { p: X.at( u, 0 ), n: unit( cross( sub( b.at( b.w * ( s / m - 0.5 ), 0 ), a.at( a.w * ( s / m - 0.5 ), 0 ) ), sub( X.R, X.L ) ) ), uv: [ u, X.far ] }; };
 						for ( let s = 0; s < m; s ++ ) { const a = q( i, s ), b = q( i + 1, s ), c = q( i + 1, s + 1 ), d = q( i, s + 1 ); g.tri( a.p, b.p, c.p, kind, [ a.uv, b.uv, c.uv ], [ a.n, b.n, c.n ] ); g.tri( c.p, d.p, a.p, kind, [ c.uv, d.uv, a.uv ], [ c.n, d.n, a.n ] ); }
@@ -445,6 +462,19 @@ export function buildStage( level ) {
 				return S;
 
 			},
+			slab( x, y, z, w, d, faces = 'up', { pad = 0, to = null, h = THICK, move = null, holes = null } = {} ) {
+
+				const roll = { up: 0, down: Math.PI, right: - Math.PI / 2, left: Math.PI / 2 }[ faces ] ?? faces, M = S.moving( x, y, z, ( T ) => { const p = move?.( T ); return { ...p, roll: roll + ( p?.roll ?? 0 ) }; } );
+				M.group.turned = true;
+				if ( pad ) { const m = M.group, r = w / 2; m.spring = pad; m.to = to; M.disc( 0, 0, 0, r, { h: 0.35, kind: KIND.spookpad } ).disc( 0, 0.01, 0, r + 0.3, { hole: r, h: 0.46, kind: KIND.spook, side: KIND.rail } ); } else M.box( 0, 0, 0, w, d, { h, kind: KIND.spook, holes } );
+				return M;
+
+			},
+			part( x, y, z, { lock = 0, need = 0, move = null } ) { const M = S.moving( x, y, z, move ?? ( () => ( {} ) ) ); M.group.lock = lock; M.group.need = need; return M; },
+			button( x, y, z, id, up = [ 0, 1, 0 ] ) { buttons.push( { x, y, z, id, up } ); return S; },
+			unseen( draw ) { const from = g.kind.length; draw( S ); ( g.unseen ??= [] ).push( [ from, g.kind.length ] ); return S; },
+			candle( x, y, z, up = [ 0, 1, 0 ] ) { candles.push( { x, y, z, up, g: g === groups[ 0 ] ? null : g } ); return S; },
+			ghost( ...f ) { ghosts.push( ...f ); return S; },
 			moving( x, y, z, move, yaw = 0 ) {
 
 				const m = group( x, y, z, yaw, move );
@@ -492,7 +522,8 @@ export function buildStage( level ) {
 	for ( const g of groups ) {
 
 		const p = g.move?.( 0 ), ox = g.x + ( p?.x ?? 0 ), oy = g.y + ( p?.y ?? 0 ), oz = g.z + ( p?.z ?? 0 );
-		if ( ! g.deco && ! g.big ) for ( let i = 0; i < g.pos.length; i += 3 ) { box.x0 = Math.min( box.x0, g.pos[ i ] + ox ); box.x1 = Math.max( box.x1, g.pos[ i ] + ox ); box.y0 = Math.min( box.y0, g.pos[ i + 1 ] + oy ); box.y1 = Math.max( box.y1, g.pos[ i + 1 ] + oy ); box.z0 = Math.min( box.z0, g.pos[ i + 2 ] + oz ); box.z1 = Math.max( box.z1, g.pos[ i + 2 ] + oz ); }
+		if ( g.turned ) { const o = poseOf( g, 0 ); for ( let i = 0; i < g.pos.length; i += 3 ) { const [ x, y, z ] = toWorld( o, g.pos[ i ], g.pos[ i + 1 ], g.pos[ i + 2 ] ); box.x0 = Math.min( box.x0, x ); box.x1 = Math.max( box.x1, x ); box.y0 = Math.min( box.y0, y ); box.y1 = Math.max( box.y1, y ); box.z0 = Math.min( box.z0, z ); box.z1 = Math.max( box.z1, z ); } }
+		else if ( ! g.deco && ! g.big ) for ( let i = 0; i < g.pos.length; i += 3 ) { box.x0 = Math.min( box.x0, g.pos[ i ] + ox ); box.x1 = Math.max( box.x1, g.pos[ i ] + ox ); box.y0 = Math.min( box.y0, g.pos[ i + 1 ] + oy ); box.y1 = Math.max( box.y1, g.pos[ i + 1 ] + oy ); box.z0 = Math.min( box.z0, g.pos[ i + 2 ] + oz ); box.z1 = Math.max( box.z1, g.pos[ i + 2 ] + oz ); }
 		// pieces that lie in one another, face on face: each is given a layer of its own, drawn that bit nearer (stage-view.js), so
 		// one always wins and they don't flicker. Moving ones over still ones
 		const starts = [ ...g.pieces, g.kind.length ], L = new Float32Array( g.kind.length ), P = [];

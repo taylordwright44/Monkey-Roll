@@ -36,7 +36,7 @@ export function createUI( { me, on } ) {
 	<button id="talk" hidden></button><p id="hint" hidden>Click to look round with the mouse</p>
 	<div id="asks"></div><div id="toasts"></div>
 	<button id="chat-btn" hidden aria-label="Chat">💬</button><button id="unfold" class="big" hidden>Game settings</button>
-	<button id="menu-btn" hidden aria-label="Menu">☰</button>
+	<button id="reset-btn" hidden data-a="reset" aria-label="Start over">↺</button><button id="menu-btn" hidden aria-label="Menu">☰</button>
 	<section id="menu" hidden><div class="card"><h2>Paused?</h2><p class="note"></p>
 		<button data-a="resume" class="big">Back to the game</button>
 		<div class="code" hidden><small>Game code: friends can join now</small><b></b><button class="alt" data-a="copy">Copy invite link</button></div>
@@ -47,6 +47,8 @@ export function createUI( { me, on } ) {
 		<label class="voice">Microphone <select id="mic"><option value="ptt">Hold T to talk</option><option value="open">Always on</option><option value="off">Off</option></select></label>
 		<label class="voice">Voices <input type="range" id="voices" min="0" max="2" step="0.1"></label>
 		<label>Picture <select id="res"><option value="1">Sharp</option><option value="0.75">Balanced</option><option value="0.5">Fast</option></select></label>
+		<label class="full" hidden>Full screen <select id="full"><option value="1">On</option><option value="0">Off</option></select></label>
+		<p class="note home" hidden>Full screen on an iPhone: Share, then Add to Home Screen, and open it from there.</p>
 		<label>Speed effects <select id="rush"><option value="1">On</option><option value="0">Off</option></select></label>
 		<button data-a="skip" class="alt host">Skip this stage</button><button data-a="lobby" class="alt host">Back to the lobby</button><button data-a="leave" class="alt">Leave</button><button data-a="end" class="alt">End the game for everyone</button></div></section>
 	<section id="over" hidden><div class="card"><h2>That's all</h2><p></p><button class="big" data-a="title">Back to the title</button></div></section>`;
@@ -66,6 +68,7 @@ export function createUI( { me, on } ) {
 	$( '#vol' ).value = saved( 'volume', 0.6 ); $( '#vol' ).addEventListener( 'input', ( e ) => on.volume( + e.target.value ) );
 	$( '#res' ).value = String( saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) ); $( '#res' ).addEventListener( 'change', ( e ) => on.scale( + e.target.value ) );
 
+	$( '#full' ).addEventListener( 'change', ( e ) => on.full( e.target.value === '1' ) );
 	$( '#rush' ).value = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) ? '1' : '0'; $( '#rush' ).addEventListener( 'change', ( e ) => on.rush( e.target.value === '1' ) );
 	$( '#mouse' ).value = saved( 'mouse', 1 ); $( '#mouse' ).addEventListener( 'input', ( e ) => on.mouse( + e.target.value ) );
 	$( '#mic' ).value = saved( 'mic', 'ptt' ); $( '#mic' ).addEventListener( 'change', ( e ) => { on.mic( e.target.value ); e.target.blur(); } );
@@ -86,6 +89,7 @@ export function createUI( { me, on } ) {
 
 		if ( e.target.closest?.( 'input, textarea, select' ) ) return;
 		if ( ! on.online() && ! e.repeat && ! e.ctrlKey && ! e.metaKey && $( '#menu' ).hidden && ! e.target.closest?.( 'button' ) && ( e.key === 'Enter' || e.code === 'KeyR' ) ) $( `#results:not([hidden]) [data-a=${ e.key === 'Enter' ? 'next' : 'again' }]` )?.click(); // (alone: Enter for the next, R for the same again)
+		if ( e.code === 'KeyR' && ! e.repeat && ! e.ctrlKey && ! e.metaKey && ! e.altKey && resets ) on.reset();
 		if ( e.key === 'Enter' && on.online() && ! e.target.closest?.( 'button' ) ) { line.hidden = false; line.focus(); e.preventDefault(); }
 		if ( e.key === 'Escape' && ! e.repeat && ! justFreed && ( $( '#title' ).hidden || ! $( '#menu' ).hidden ) && $( '#over' ).hidden ) ui.menu();
 
@@ -105,7 +109,7 @@ export function createUI( { me, on } ) {
 	// everyone here; with voice on, a way to mute each (their own machine isn't told). Who's talking is marked apart, so a
 	// voice doesn't take a button away from under a click
 	const peopleHtml = ( list, s, kick ) => { const vc = on.voice(), hear = vc && vc.state !== 'none' && vc.state !== 'unavailable'; return list.map( ( p ) => `<li data-id="${ esc( p.id ) }" style="--c:${ p.color }"><i></i><span>${ esc( p.name ) }${ p.me ? ' <em>you</em>' : '' }${ p.host ? ' <em>host</em>' : '' }${ p.away ? ' <em>away</em>' : '' }</span>${ hear && ! p.me ? `<button class="kick" data-a="mute" data-v="${ esc( p.id ) }" aria-pressed="${ vc.muted( p.id ) }" aria-label="${ vc.muted( p.id ) ? 'Unmute' : 'Mute' } ${ esc( p.name ) }">${ vc.muted( p.id ) ? '🔇' : '🔊' }</button>` : '' }${ kick && s.isOwner && ! p.me ? `<button class="kick" data-a="manage" data-v="${ esc( p.id ) }" aria-expanded="${ managed === p.id }" aria-label="Host's options for ${ esc( p.name ) }">•••</button>` : '' }</li>${ kick && s.isOwner && ! p.me && managed === p.id ? `<li class="manage"><button data-a="pass" data-v="${ esc( p.id ) }">Make host</button><button data-a="kick" data-v="${ esc( p.id ) }">Kick</button><button data-a="ban" data-v="${ esc( p.id ) }">Ban</button></li>` : '' }` ).join( '' ) + ( kick && s.isOwner ? s.bans.map( ( b ) => `<li class="banned"><span>${ esc( b.name ) } <em>banned</em></span><button class="kick" data-a="unban" data-v="${ esc( b.tag ) }">Let back in</button></li>` ).join( '' ) : '' ); };
-	let menuHtml = '';
+	let menuHtml = '', resets = false; // (resets: it can be started over just now)
 	const speaking = ( id, my ) => { const vc = on.voice(); return !! vc && ( id === my ? vc.speaking : vc.talking( id ) ); };
 
 	const ui = {
@@ -123,10 +127,10 @@ export function createUI( { me, on } ) {
 		update( G ) {
 
 			const h = G.hud, S = G.M.state, title = h.phase === 'title';
-			if ( titleOn !== title ) { titleOn = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).hidden = false; $( '#menu-btn' ).textContent = title ? '⚙️' : '☰'; $( '#menu-btn' ).ariaLabel = title ? 'Settings' : 'Menu'; $( '#menu h2' ).textContent = title ? 'Settings' : 'Paused?'; $( '#menu [data-a=resume]' ).textContent = title ? 'Done' : 'Back to the game'; $( '#menu .note' ).hidden = $( '#menu [data-a=leave]' ).hidden = title; $( '#chat' ).hidden = title; if ( title ) { log.innerHTML = ''; $( '#asks' ).innerHTML = ''; } }
+			if ( titleOn !== title ) { titleOn = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).hidden = false; $( '#menu-btn' ).textContent = title ? '⚙️' : '☰'; $( '#menu-btn' ).ariaLabel = title ? 'Settings' : 'Menu'; $( '#menu h2' ).textContent = title ? 'Settings' : 'Paused?'; $( '#menu [data-a=resume]' ).textContent = title ? 'Done' : 'Back to the game'; $( '#menu h2 + .note' ).hidden = $( '#menu [data-a=leave]' ).hidden = title; $( '#chat' ).hidden = title; if ( title ) { log.innerHTML = ''; $( '#asks' ).innerHTML = ''; } }
 			const list = people( G ), by = new Map( list.map( ( p ) => [ p.id, p ] ) ), host = isHost( G );
 			root.classList.toggle( 'host', host );
-			$( '#menu .note' ).textContent = G.net ? 'The others play on.' : 'The clock keeps going.';
+			$( '#menu h2 + .note' ).textContent = G.net ? 'The others play on.' : 'The clock keeps going.';
 			for ( const b of root.querySelectorAll( '#menu .host' ) ) b.hidden = title || ! host || S.phase === 'lobby' || ( b.dataset.a === 'skip' && S.phase !== 'play' );
 
 			// ---- the lobby
@@ -134,6 +138,7 @@ export function createUI( { me, on } ) {
 			if ( h.phase !== 'lobby' ) folded = false;
 			lobby.hidden = h.phase !== 'lobby' || ( touch && folded ); $( '#unfold' ).hidden = h.phase !== 'lobby' || ! touch || ! folded;
 			document.body.classList.toggle( 'touch', touch ); $( '#chat-btn' ).hidden = ! touch || ! G.net || title;
+			resets = ! title && ( h.phase === 'play' || h.phase === 'lobby' ) && $( '#menu' ).hidden && $( '#over' ).hidden; $( '#reset-btn' ).hidden = ! touch || ! resets || ! lobby.hidden;
 			G.input.sticks = [ 'lobby', 'ready', 'play' ].includes( h.phase ) && lobby.hidden && $( '#menu' ).hidden && $( '#over' ).hidden;
 			if ( ! lobby.hidden ) {
 
@@ -155,7 +160,7 @@ export function createUI( { me, on } ) {
 				${ s?.isOwner ? `<div class="row"><span>Ask me before letting people in</span><button role="switch" aria-checked="${ ! s.autoAccept }" class="switch ${ s.autoAccept ? '' : 'on' }" data-a="auto"><i></i></button></div>` : '' }
 				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start. Have a roll about!</p>' }
 				${ touch ? '<button class="alt" data-a="fold">Try the playground</button>' : '' }
-				<small class="keys">${ touch ? 'The left stick rolls, the right one looks.' : `WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>`;
+				<small class="keys">${ touch ? 'The left stick rolls, the right one looks.' : `WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back. R to start over.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>`;
 				if ( html !== lobbyHtml ) { const y = lobby.scrollTop; lobbyHtml = html; lobby.innerHTML = html; lobby.scrollTop = y; if ( host && S.only >= 0 && ! listed ) lobby.querySelector( '.levels' )?.scrollIntoView( { block: 'center' } ); listed = S.only >= 0; }
 
 			}
@@ -174,6 +179,7 @@ export function createUI( { me, on } ) {
 			const vc = on.voice(), vs = vc?.state ?? 'none', voiced = !! vc && vs !== 'none' && vs !== 'unavailable';
 			talk.hidden = title || ! voiced || vc.input === 'off';
 			if ( ! talk.hidden ) { const t = vs === 'denied' ? '🎤 Microphone blocked' : vs === 'asking' ? '🎤 Allow the microphone' : vc.input === 'open' ? '🎤 Mic on' : vc.transmitting ? '🎤 Talking' : G.input.touch ? '🎤 Hold to talk' : '🎤 Hold T to talk'; if ( talk.textContent !== t ) talk.textContent = t; talk.classList.toggle( 'live', vc.transmitting ); talk.classList.toggle( 'loud', vc.speaking ); }
+			if ( ! $( '#menu' ).hidden ) { const f = G.full; $( '#menu .full' ).hidden = ! touch || ! f?.can; $( '#menu .home' ).hidden = ! f?.home; if ( f && document.activeElement !== $( '#full' ) ) $( '#full' ).value = f.on ? '1' : '0'; }
 			if ( ! $( '#menu' ).hidden ) { const mc = $( '#menu .code' ), cd = G.net?.session.code ?? ''; mc.hidden = ! cd; if ( mc.querySelector( 'b' ).textContent !== cd ) { mc.querySelector( 'b' ).textContent = cd; mc.querySelector( 'button' ).textContent = 'Copy invite link'; } const m = G.net ? peopleHtml( list, G.net.session, true ) : ''; if ( m !== menuHtml ) { menuHtml = m; $( '#mlist' ).innerHTML = m; } for ( const l of root.querySelectorAll( '#menu .voice' ) ) l.hidden = ! voiced; $( '#menu .mouse' ).hidden = ! G.input.offer && ! G.input.locked && ! touch; $( '#menu .mouse span' ).textContent = touch ? 'Look speed' : 'Mouse speed'; $( '#mic option' ).textContent = touch ? 'Hold to talk' : 'Hold T to talk'; }
 			$( '#hint' ).hidden = title || ! G.input.offer || ! [ 'ready', 'play' ].includes( h.phase ) || ! $( '#menu' ).hidden;
 			for ( const l of root.querySelectorAll( '.players li, .board li' ) ) l.classList.toggle( 'talking', speaking( l.dataset.id, G.myId ) );

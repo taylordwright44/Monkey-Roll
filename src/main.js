@@ -1,6 +1,7 @@
 // Starts the page: the picture, the title, then a game alone, hosted, or joined with a code.
 // URL: ?join=CODE (fills it in); for tests ?solo=1 or ?host=1 (straight in), name=, t=loop (tabs of one browser, no
 // internet), lag= (ms), character=, course=, stage= (starts there), webgl (no WebGPU).
+import { createFullscreen } from './ui/fullscreen.js';
 import { song } from './render/themes.js';
 import { createEngine } from './render/engine.js';
 import { loadModels } from './render/avatar.js';
@@ -38,6 +39,8 @@ try {
 	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); engine.speedFx.enabled = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
 	const music = createMusic(); music.volume = saved( 'music', MUSIC );
 	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );
+
+	const full = G.full = createFullscreen( { canvas: engine.renderer.domElement, isTouch: () => input.touch, saved, save } );
 
 	const state = () => G.M.state;
 	let online = null, voice = null;
@@ -108,6 +111,7 @@ try {
 		count( v ) { G.act( { type: 'opts', opts: { count: + v } } ); },
 		limit( t ) { G.act( { type: 'opts', opts: { limit: + t } } ); },
 		start() { G.act( { type: 'start', course: state().pick } ); document.activeElement?.blur(); input.lock(); },
+		reset() { G.reset(); document.activeElement?.blur(); },
 		again() { G.act( state().phase === 'results' ? { type: 'again' } : { type: 'start', course: state().pick } ); input.wanted = true; input.lock(); },
 		next() { const s = state(); G.act( s.phase === 'results' ? { type: 'next' } : { type: 'start', course: s.pick, only: s.only + 1 } ); input.wanted = true; input.lock(); },
 		skip() { G.act( { type: 'next' } ); ui.menu( false ); },
@@ -120,6 +124,7 @@ try {
 		rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); },
 		music( v ) { music.volume = v; save( 'music', v ); },
 		volume( v ) { setVolume( v ); save( 'volume', v ); },
+		full( v ) { full.wanted = v; },
 		scale( v ) { engine.scale = v; engine.resize(); save( 'scale', v ); }
 	} } );
 

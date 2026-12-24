@@ -26,7 +26,7 @@ try {
 		ok( await t.ev( '__mr.G.input.touch' ), 'taken for a phone' ); await fits( 'title' ); await tap( '#menu-btn' ); await fits( 'settings' ); await tap( '[data-a=resume]' );
 		await tap( '[data-a=host]' ); await t.until( '!! __mr.session?.code', 9000 ); await tap( '.seg [data-a=level][data-v="0"]' ); await tap( '.levels [data-v="1"]' ); await tap( '.levels [data-v="0"]' ); await tap( '[data-a=jump][data-v="2"]' ); await tap( '[data-a=boost]' ); await tap( '[data-a=lives][data-v="3"]' );
 		ok( await t.ev( `( ( o ) => o.jump === 2 && o.boost && o.lives === 3 && __mr.G.M.state.only === 0 )( __mr.G.M.state.opts ) && ! document.querySelector( '.stick:not([hidden])' )` ), 'the lobby\'s switches work by thumb' ); await t.ev( `document.querySelector( '#lobby' ).scrollTop = 0, 1` ); await fits( 'lobby' );
-		await tap( '[data-a=fold]' ); await fits( 'playground' ); ok( await t.ev( `document.querySelectorAll( '.stick:not([hidden])' ).length === 2` ), 'panel put away: two sticks' );
+		await tap( '[data-a=fold]' ); await fits( 'playground' ); ok( await t.ev( '!! document.fullscreenElement' ), 'full screen' ); ok( await t.ev( `document.querySelectorAll( '.stick:not([hidden])' ).length === 2` ), 'panel put away: two sticks' );
 		await tap( '#unfold' ); await tap( '[data-a=start]' ); await t.until( `__mr.G.M.state.phase === 'play'`, 25000 ); await fits( 'stage' );
 		// both thumbs at once; a jump and a boost while rolling
 		const y = h - 84, at = () => t.ev( `( { z: __mr.G.ball.z, v: __mr.G.ball.vz, yaw: __mr.G.cam.yaw, pitch: __mr.G.cam.pitch, y: __mr.G.ball.y, wait: __mr.G.hud.charge } )` ), a = await at();
@@ -35,6 +35,7 @@ try {
 		ok( await t.ev( `! document.querySelector( '.stick.on' )` ), 'let go: both back in their corners' );
 		await tap( '[data-p=boost]' ); ok( ( await at() ).wait < 0.9, 'the boost button boosts' ); await shot( 'boost' ); ok( await t.ev( '__mr.engine.speedFx.rush > 0.2 && __mr.engine.camera.fov > 60' ), 'and the speed effects show' );
 		await t.ev( `Object.assign( __mr.G.ball, { x: 0, y: 0.5, z: 0, vx: 0, vy: 0, vz: 0 } ), 1` ); await sleep( 500 ); await t.ev( `window.top0 = 0, window.iv = setInterval( () => { top0 = Math.max( top0, __mr.G.ball.y ) }, 8 ), 1` ); await tap( '[data-p=jump]' ); await sleep( 700 ); ok( await t.ev( 'top0' ) > 2, 'the jump button jumps' );
+		const n0 = await t.ev( '__mr.G.M.state.n' ); await tap( '#reset-btn' ); await t.until( `__mr.G.M.state.n > ${ n0 } && __mr.G.M.state.phase === 'play'`, 6000 ); ok( await t.ev( '__mr.G.M.clock() < 2' ), 'the reset button starts it over' );
 		await tap( '#menu-btn' ); await fits( 'menu' ); await tap( '[data-a=resume]' ); ok( await t.ev( `document.querySelector( '#menu' ).hidden` ), 'the menu closes' );
 		await t.ev( `__mr.G.act( { type: 'next' } ), 1` ); await t.until( `!! document.querySelector( '#results:not([hidden]) [data-a=again]' )`, 15000 ); await fits( 'results' ); ok( await t.ev( `!! document.querySelector( '#results [data-a=again]' )` ), 'just one level: again, or back' );
 		ok( ! t.log.filter( ( l ) => ! /GPU stall|WebGPU is not available/i.test( l ) ).length, 'no errors ' + [ ...new Set( t.log ) ].slice( 0, 3 ).join( ' | ' ) ); await t.close();

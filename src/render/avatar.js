@@ -81,18 +81,20 @@ export function createAvatar( models, scene, character = 'monkey' ) {
 		set yaw( v ) { yaw = v; },
 		/** once through: ACT.jump, ACT.super, ACT.hit */
 		play( act ) { moves.play( act ); },
-		/** st: { up (null: up), x, y, z, vx, vy, vz, ground, boost, cheer, face (yaw, when still) } */
+		/** st: { frame (null, or its own x, up and z, where down has turned: face is as it has it), up (null: up), x, y, z, vx, vy, vz, ground, boost, cheer, face (yaw, when still) } */
 		update( st, dt ) {
 
 			root.position.set( st.x, st.y, st.z );
-			const v = Math.hypot( st.vx, st.vz, st.up ? st.vy : 0 ), flat = Math.hypot( st.vx, st.vz ), ease = ( r ) => Math.min( 1, dt * r );
-			if ( v > 1e-3 ) shell.quaternion.premultiply( Q.setFromAxisAngle( ( st.up ? axis.fromArray( st.up ).cross( V.set( st.vx, st.vy, st.vz ) ).normalize() : axis.set( st.vz / v, 0, - st.vx / v ) ), v * dt / R ) );
-			const want = flat > 0.7 && ! st.cheer ? Math.atan2( st.vx, st.vz ) : st.face ?? yaw, d = Math.atan2( Math.sin( want - yaw ), Math.cos( want - yaw ) );
+			const F = st.frame, on = F ? [ F[ 0 ], F[ 2 ] ].map( ( a ) => a[ 0 ] * st.vx + a[ 1 ] * st.vy + a[ 2 ] * st.vz ) : [ st.vx, st.vz ], over = F ? F[ 1 ] : st.up;
+			const v = F ? Math.hypot( ...on ) : Math.hypot( st.vx, st.vz, st.up ? st.vy : 0 ), flat = Math.hypot( ...on ), ease = ( r ) => Math.min( 1, dt * r );
+			if ( v > 1e-3 ) shell.quaternion.premultiply( Q.setFromAxisAngle( ( over ? axis.fromArray( over ).cross( V.set( st.vx, st.vy, st.vz ) ).normalize() : axis.set( st.vz / v, 0, - st.vx / v ) ), v * dt / R ) );
+			const want = flat > 0.7 && ! st.cheer ? Math.atan2( ...on ) : st.face ?? yaw, d = Math.atan2( Math.sin( want - yaw ), Math.cos( want - yaw ) );
 			yaw += d * ease( v > 3 ? 14 : 8 );
 			// (into it, the faster the more)
 			lean += ( ( st.cheer ? 0 : st.boost ? 0.2 : Math.min( 0.12, v * 0.012 ) ) - lean ) * ease( 8 );
-			top.lerp( st.up ? V.fromArray( st.up ) : UP, ease( 12 ) ); if ( top.lengthSq() < 0.02 ) top.set( 0.3, 0.1, 0 ); top.normalize();
-			if ( st.up && v > 3 ) V.set( st.vx, st.vy, st.vz ); else V.set( Math.sin( yaw ), 0, Math.cos( yaw ) ); V.addScaledVector( top, - V.dot( top ) ).normalize();
+			top.lerp( over ? V.fromArray( over ) : UP, ease( 12 ) ); if ( top.lengthSq() < 0.02 ) top.set( 0.3, 0.1, 0 ); top.normalize();
+			if ( F ) V.set( F[ 0 ][ 0 ] * Math.sin( yaw ) + F[ 2 ][ 0 ] * Math.cos( yaw ), F[ 0 ][ 1 ] * Math.sin( yaw ) + F[ 2 ][ 1 ] * Math.cos( yaw ), F[ 0 ][ 2 ] * Math.sin( yaw ) + F[ 2 ][ 2 ] * Math.cos( yaw ) );
+			else if ( st.up && v > 3 ) V.set( st.vx, st.vy, st.vz ); else V.set( Math.sin( yaw ), 0, Math.cos( yaw ) ); V.addScaledVector( top, - V.dot( top ) ).normalize();
 			inner.quaternion.setFromRotationMatrix( M4.makeBasis( W.crossVectors( top, V ), top, V ) ).multiply( Q.setFromAxisAngle( SIDE, lean ) );
 			paint.glow += ( ( st.boost ? 1 : 0 ) - paint.glow ) * ease( st.boost ? 20 : 5 );
 			moves.update( { speed: v, ground: st.ground, boost: st.boost, cheer: st.cheer }, dt );
