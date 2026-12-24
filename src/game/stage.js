@@ -11,6 +11,10 @@
 //   S.path( [ [ x, y, z, w?, bank? ], … ], { w, rail, smooth, kind } )   (bank > 0: its +x side up, going +z)
 //   S.pipe( points, { r, arc, mouth, gaps: [ [ f0, f1, t0, t1 ], … ] } )   a half-pipe (arc 2: nearly closed; π: a tunnel; gaps: pipeLine)         S.bumper( x, y, z, r )
 //   S.trampoline( x, y, z, r, v )   S.mushroom( x, y, z, r, { v, h } )   they throw the ball up at v m/s ( v² / 42 m high )
+//   S.cloud( x, y, z, r, v )   throws the ball up too, off its puffs   S.lollipop( x, y, z, { r, speed, phase } )   on its stick, turning: past its side
+//   S.spiral( x, y, z, { R, w, P, turns, speed, hand, pops: [ [ turn, across, turned ], … ] } )   a ribbon wound about the way ahead, turning like a screw: what's at its
+//        bottom (y) is taken along at P · speed / 2π m/s; pops: lollipops that stand on it and come round with it, with a hole to go through (turned: 0 square across the ribbon … π / 2 facing back along the way)
+//   S.donut( x, y, z, { R, r, speed } )   a ring to fly through (+z), its middle there
 //   S.warp( x, y, z, yaw, X, Y, Z, YAW )   a ring to roll into, and the one it comes out of
 //   S.loop( x, y, z, yaw, { r, w, shift, bananas } )   a loop: in at x, y, z, out `shift` m to its +x side of there; it takes ~20 m/s (r 4)
 //   S.boost( x, y, z, { yaw, w, d, v, pitch } )   a pad that sends the ball off at v m/s, the way it points
@@ -88,6 +92,16 @@ function group( x = 0, y = 0, z = 0, yaw = 0, move = null ) {
 	return g;
 
 }
+
+// a beam from a to b, w thick
+const beam = ( G, a, b, w, kind ) => {
+
+	const f = unit( sub( b, a ) ), s = unit( cross( f, Math.abs( f[ 2 ] ) > 0.9 ? [ 0, 1, 0 ] : [ 0, 0, 1 ] ) ), u = cross( s, f ), at = ( p, i, j ) => along( along( p, s, i * w / 2 ), u, j * w / 2 ), E = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ];
+	G.pieces.push( G.kind.length );
+	for ( let k = 0; k < 4; k ++ ) { const [ p, q ] = [ E[ k ], E[ ( k + 1 ) % 4 ] ]; G.quad( at( a, ...q ), at( a, ...p ), at( b, ...p ), at( b, ...q ), kind ); }
+	G.quad( ...E.map( ( e ) => at( a, ...e ) ).reverse(), kind ); G.quad( ...E.map( ( e ) => at( b, ...e ) ), kind );
+
+};
 
 export function buildStage( level ) {
 
@@ -272,6 +286,78 @@ export function buildStage( level ) {
 				return S;
 
 			},
+			cloud( x, y, z, r = 2.6, v = 13 ) {
+
+				const m = sprung( x, y, z, v ), A = 9, B = 16;
+				for ( const [ a, b, c, q ] of [ [ 0, 0, 0, 0.72 ], [ 0.62, - 0.1, 0.18, 0.5 ], [ - 0.6, - 0.08, - 0.2, 0.52 ], [ 0.16, - 0.12, - 0.62, 0.46 ], [ - 0.2, - 0.12, 0.62, 0.47 ], [ 0.52, - 0.16, - 0.5, 0.36 ], [ - 0.6, - 0.16, 0.45, 0.36 ] ] ) {
+
+					const R = q * r, H = 0.62, p = ( i, j ) => { const s = i / A * Math.PI, t = j / B * Math.PI * 2, d = [ Math.sin( s ) * Math.sin( t ), Math.cos( s ), Math.sin( s ) * Math.cos( t ) ]; return { p: [ a * r + d[ 0 ] * R, b * r - 0.72 * r * H + d[ 1 ] * R * H, c * r + d[ 2 ] * R ], n: unit( [ d[ 0 ] * H, d[ 1 ], d[ 2 ] * H ] ) }; };
+					m.pieces.push( m.kind.length );
+					for ( let i = 0; i < A; i ++ ) for ( let j = 0; j < B; j ++ ) { const e = p( i, j ), f = p( i + 1, j ), g = p( i + 1, j + 1 ), h = p( i, j + 1 ); if ( i < A - 1 ) m.tri( e.p, f.p, g.p, KIND.cloud, null, [ e.n, f.n, g.n ] ); if ( i ) m.tri( e.p, g.p, h.p, KIND.cloud, null, [ e.n, g.n, h.n ] ); }
+
+				}
+				return S;
+
+			},
+			lollipop( x, y, z, { r = 1.5, speed = 1.2, phase = 0, move = null } = {} ) {
+
+				const m = S.moving( x, y, z, ( T ) => ( { ...move?.( T ), yaw: phase + speed * T } ) ).disc( 0, 0.5, 0, 0.16, { h: 0.5, n: 10, kind: KIND.stem, side: KIND.stem } ).group, n = 28, d = 0.24, c = r + 0.42;
+				const at = ( k, q, z ) => [ Math.sin( k / n * Math.PI * 2 ) * q, c + Math.cos( k / n * Math.PI * 2 ) * q, z ], w = ( p ) => [ p[ 0 ] / r, ( p[ 1 ] - c ) / r ];
+				m.pieces.push( m.kind.length );
+				for ( let k = 0; k < n; k ++ ) {
+
+					for ( const s of [ - 1, 1 ] ) { const t = [ [ 0, c, s * d ], at( k, r - 0.12, s * d ), at( k + 1, r - 0.12, s * d ) ]; if ( s > 0 ) t.reverse(); m.tri( ...t, KIND.candy, t.map( w ) ); const e = [ at( k, r - 0.12, s * d ), at( k, r, s * d * 0.5 ), at( k + 1, r, s * d * 0.5 ), at( k + 1, r - 0.12, s * d ) ]; if ( s > 0 ) e.reverse(); m.quad( ...e, KIND.candy, e.map( w ) ); }
+					const e = [ at( k, r, - d * 0.5 ), at( k, r, d * 0.5 ), at( k + 1, r, d * 0.5 ), at( k + 1, r, - d * 0.5 ) ]; m.quad( ...e, KIND.candy, e.map( w ) );
+
+				}
+				return S;
+
+			},
+			spiral( x, y, z, { R = 7, w = 6.5, P = 11, turns = 4, speed = 0.75, hand = 1, pops = [] } = {} ) {
+
+				const { sin, cos, PI } = Math, m = S.moving( x, y + R, z, ( T ) => ( { roll: - hand * speed * T } ) ).group, N = Math.round( turns * 44 ), A = 4, H = 0.4; m.big = true;
+				// (s: how far round it; a: how far across; up: in from it)
+				const at = ( s, a, up ) => { const t = hand * s, q = R - up; return [ sin( t ) * q, - cos( t ) * q, P * s / ( 2 * PI ) + a ]; }, inn = ( s ) => { const t = hand * s; return [ - sin( t ), cos( t ), 0 ]; };
+				m.pieces.push( m.kind.length );
+				const quad = ( a, b, c, d, kind, uv = null, n = null ) => ( hand > 0 ? m.quad( a, b, c, d, kind, uv, n ) : m.quad( d, c, b, a, kind, uv && [ ...uv ].reverse(), n && [ ...n ].reverse() ) );
+				for ( let i = 0; i < N; i ++ ) {
+
+					const s = i / N * turns * 2 * PI, e = ( i + 1 ) / N * turns * 2 * PI, L = - w / 2, r = w / 2, n = inn( s ), k = inn( e );
+					for ( let j = 0; j < A; j ++ ) { const a = L + w * j / A, b = L + w * ( j + 1 ) / A; quad( at( s, a, 0 ), at( s, b, 0 ), at( e, b, 0 ), at( e, a, 0 ), KIND.floor, [ [ a, s * R ], [ b, s * R ], [ b, e * R ], [ a, e * R ] ], [ n, n, k, k ] ); }
+					quad( at( s, L, - H ), at( e, L, - H ), at( e, r, - H ), at( s, r, - H ), KIND.side );
+					quad( at( s, L, 0 ), at( e, L, 0 ), at( e, L, - H ), at( s, L, - H ), KIND.rail ); quad( at( s, r, - H ), at( e, r, - H ), at( e, r, 0 ), at( s, r, 0 ), KIND.rail );
+
+				}
+				const E = turns * 2 * PI; quad( at( 0, - w / 2, - H ), at( 0, w / 2, - H ), at( 0, w / 2, 0 ), at( 0, - w / 2, 0 ), KIND.rail ); quad( at( E, - w / 2, 0 ), at( E, w / 2, 0 ), at( E, w / 2, - H ), at( E, - w / 2, - H ), KIND.rail );
+				for ( const [ turn, a = 0, turned = 0.87, r = 2.6, h = 1.6 ] of pops ) {
+
+					// (a disc on edge with a doorway in it, made flat on, then stood across the ribbon)
+					const s = turn * 2 * PI, n = 40, c = r - 0.12, d = 0.32, t = group(), p = ( k, q, zz ) => [ sin( k / n * 2 * PI ) * q, c + cos( k / n * 2 * PI ) * q, zz ], uv = ( v ) => [ v[ 0 ] / r, ( v[ 1 ] - c ) / r ];
+					for ( let k = 0; k < n; k ++ ) {
+
+						for ( const q of [ - 1, 1 ] ) { const f = [ [ 0, c, q * d ], p( k + 1, r, q * d ), p( k, r, q * d ) ]; if ( q < 0 ) f.reverse(); t.tri( ...f, KIND.candy, f.map( uv ) ); }
+						const f = [ p( k, r, - d ), p( k, r, d ), p( k + 1, r, d ), p( k + 1, r, - d ) ]; t.quad( ...f, KIND.candy, f.map( uv ) );
+
+					}
+					const C = cutOut( t, [ { x: 0, y: 0, z: 0, up: 'round', r: h } ], KIND.rail ), g0 = inn( s ), n0 = [ g0[ 1 ] * hand * cos( turned ), - g0[ 0 ] * hand * cos( turned ), sin( turned ) ], x0 = cross( g0, n0 ), o = at( s, a, 0 );
+					const stood = ( v ) => [ 0, 1, 2 ].map( ( i ) => x0[ i ] * v[ 0 ] + g0[ i ] * v[ 1 ] + n0[ i ] * v[ 2 ] ), P3 = ( l, i ) => [ l[ i * 3 ], l[ i * 3 + 1 ], l[ i * 3 + 2 ] ];
+					m.pieces.push( m.kind.length );
+					for ( let i = 0; i < C.kind.length; i ++ ) { m.pos.push( ...along( stood( P3( C.pos, i ) ), o, 1 ) ); m.nrm.push( ...stood( P3( C.nrm, i ) ) ); m.uv.push( C.uv[ i * 2 ], C.uv[ i * 2 + 1 ] ); m.kind.push( C.kind[ i ] ); }
+					// (its stick: over the middle to the other side, where there's a gap between two turns)
+					beam( m, along( o, g0, 2 * r - 0.3 ), along( o, g0, 2 * R ), 0.36, KIND.stem );
+
+				}
+				return S;
+
+			},
+			donut( x, y, z, { R = 4.5, r = 1.2, speed = 0.3 } = {} ) {
+
+				const m = S.moving( x, y, z, ( T ) => ( { roll: T * speed } ) ).group, A = 36, B = 12, p = ( i, j ) => { const a = i / A * Math.PI * 2, b = j / B * Math.PI * 2, n = [ Math.sin( a ) * Math.cos( b ), Math.cos( a ) * Math.cos( b ), Math.sin( b ) ], q = r * ( j > 6 && j < 12 ? 1.06 + 0.05 * Math.sin( a * 7 ) : 1 ); return { p: [ Math.sin( a ) * R + n[ 0 ] * q, Math.cos( a ) * R + n[ 1 ] * q, n[ 2 ] * q ], n }; };
+				m.big = true; m.pieces.push( m.kind.length );
+				for ( let i = 0; i < A; i ++ ) for ( let j = 0; j < B; j ++ ) { const q = [ p( i, j ), p( i + 1, j ), p( i + 1, j + 1 ), p( i, j + 1 ) ].reverse(); m.quad( ...q.map( ( v ) => v.p ), j > 5 ? ( ( i * 5 + j * 3 ) % 7 === 0 ? KIND.stem : KIND.wall ) : KIND.side, null, q.map( ( v ) => v.n ) ); } // (icing on the side that's met first, with sprinkles)
+				return S;
+
+			},
 			warp( x, y, z, yaw, X, Y, Z, YAW = 0 ) { warps.push( { x, y, z, yaw, to: { x: X, y: Y, z: Z, yaw: YAW } } ); return S; },
 			boost( x, y, z, { yaw = 0, w = 3.4, d = 2.6, v = 22, pitch = 0 } = {} ) {
 
@@ -337,15 +423,6 @@ export function buildStage( level ) {
 			ferris( x, y, z, { r = 21, speed = 0.2, n = 10, yaw = 0, phase = 0 } = {} ) {
 
 				const { sin, cos, PI } = Math, part = ( move ) => { S.moving( x, y, z, move, yaw ); const m = groups.at( - 1 ); m.big = true; return m; };
-				// a beam from a to b, w thick
-				const beam = ( G, a, b, w, kind ) => {
-
-					const f = unit( sub( b, a ) ), s = unit( cross( f, Math.abs( f[ 2 ] ) > 0.9 ? [ 0, 1, 0 ] : [ 0, 0, 1 ] ) ), u = cross( s, f ), at = ( p, i, j ) => along( along( p, s, i * w / 2 ), u, j * w / 2 ), E = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ];
-					G.pieces.push( G.kind.length );
-					for ( let k = 0; k < 4; k ++ ) { const [ p, q ] = [ E[ k ], E[ ( k + 1 ) % 4 ] ]; G.quad( at( a, ...q ), at( a, ...p ), at( b, ...p ), at( b, ...q ), kind ); }
-					G.quad( ...E.map( ( e ) => at( a, ...e ) ).reverse(), kind ); G.quad( ...E.map( ( e ) => at( b, ...e ) ), kind );
-
-				};
 				const W = part( ( T ) => ( { roll: phase + speed * T } ) ), on = ( t, q, z ) => [ - sin( t ) * q, cos( t ) * q, z ];
 				for ( const z of [ - 1.6, 1.6 ] ) {
 

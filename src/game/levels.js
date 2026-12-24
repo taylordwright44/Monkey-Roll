@@ -932,6 +932,187 @@ export const COURSES = [
 			S.route( [ 0, 0, { track: t, v: 30 } ] ); run( S, t, false );
 
 		} }
+	] },
+	{ name: 'Candy Land', level: 'Everything', theme: 'candy', stages: [
+		{ name: 'Sugar Rush', limit: 80, make( S ) {
+
+			pad( S, 0, 12, 0 );
+			S.path( [ [ 0, 12, 3.5, 6 ], [ 0, 11.6, 8, 5 ], [ 0, 6, 24, 4.4 ], [ 0, 6, 36, 3.6 ] ], { rail: 2 } );
+			S.boost( 0, 6, 29, { v: 24 } ); S.loop( 0, 6, 36, 0, { r: 5, shift: 4.8, bananas: 6 } );
+			S.path( [ [ 4.8, 6, 36 ], [ 4.8, 6, 46 ], [ 4.8, 6.5, 50 ], [ 4.8, 8, 54 ] ], { w: 5.4, rail: 2 } );
+			S.boost( 4.8, 6, 44, { v: 19, w: 4.8 } );
+			// down onto a biscuit somebody's been at, two lollipops, and off over the clouds
+			S.box( 4.8, 5.5, 82, 14, 40, { holes: [ { x: 0.4, z: 85, flat: 'heart', r: 1.7 }, { x: 9.2, z: 85, flat: 'star', r: 1.8 }, { x: 4.8, z: 91, flat: 'flower', r: 1.3 } ] } );
+			S.lollipop( 1.4, 5.5, 96.5, { speed: 1.4 } ); S.lollipop( 8.2, 5.5, 96.5, { speed: - 1.4 } );
+			for ( let k = 0; k < 3; k ++ ) { S.cloud( 4.8, 5.3, 106 + k * 7.8, 3.5 ); S.banana( 4.8, 7.7, 106 + k * 7.8 ); }
+			S.disc( 4.8, 5.5, 131.4, 5.6 ); end( S, 4.8, 5.5, 140.8 );
+			S.bananas( [ 0, 11, 11 ], [ 0, 6.4, 23 ], 4 ); S.bananas( [ 1, 5.5, 79 ], [ 8.6, 5.5, 79 ], 4 ); S.bunch( 4.8, 5.5, 96.5 ); S.ring( 4.8, 5.5, 131.4, 3.4, 5 );
+			S.route( [ 0, 32, past( 30, 13 ) ], [ 2.4, 46, { v: 24, on: ( b ) => b.z > 39 && b.x > 3 } ], [ 4.8, 76, past( 70, 17 ) ], [ 4.8, 83, { v: 6, r: 1 } ], [ 4.8, 87, { v: 4, r: 0.8 } ], [ 1.6, 90, { v: 4, r: 0.8 } ], [ 4.8, 94, { v: 4, r: 0.6 } ], [ 4.8, 99.5, { v: 5, r: 0.8 } ], ...[ 0, 1, 2 ].map( ( k ) => [ 4.8, 106 + k * 7.8, { land: 5.3 } ] ), [ 4.8, 130.4, { land: 5.5, r: 2 } ], [ 4.8, 138 ], [ 4.8, 147 ] );
+
+		} },
+		{ name: 'Lollipop Lane', limit: 110, make( S ) {
+
+			pad( S, 0, 20, 0 );
+			// a long winding road with nothing at its edges, and lollipops turning on it: past on the side they aren't
+			const P = [ [ 0, 20, 3.5, 7 ], [ 0, 20, 12, 8.6 ], [ 9, 19, 24, 8.6 ], [ 5, 18, 38, 8.4 ], [ - 8, 16.6, 49, 8.4 ], [ - 11, 15, 63, 8.2 ], [ 2, 13.6, 75, 8.2 ], [ 12, 12, 86, 8 ], [ 8, 10.6, 100, 8 ], [ - 4, 9.2, 110, 7.8 ], [ - 7, 8, 123, 7.6 ], [ 0, 8, 134, 6 ], [ 0, 8, 141, 6 ] ];
+			S.path( P );
+			const L = smoothLine( P ), at = ( f, a ) => { const i = Math.min( L.length - 2, Math.round( f * ( L.length - 1 ) ) ), p = L[ i ], q = L[ i + 1 ], d = Math.hypot( q[ 0 ] - p[ 0 ], q[ 2 ] - p[ 2 ] ); return [ p[ 0 ] + ( q[ 2 ] - p[ 2 ] ) / d * a, p[ 1 ], p[ 2 ] - ( q[ 0 ] - p[ 0 ] ) / d * a ]; };
+			const N = 11, F = ( k ) => 0.09 + k * 0.081, side = ( k ) => ( k % 2 ? - 1 : 1 );
+			for ( let k = 0; k < N; k ++ ) {
+
+				// (every third goes across and back)
+				const p = at( F( k ), 0 ), q = at( F( k ), 1 ), u = [ q[ 0 ] - p[ 0 ], q[ 2 ] - p[ 2 ] ], go = k % 3 === 2;
+				S.lollipop( ...at( F( k ), go ? 0 : 1.5 * side( k ) ), { r: go ? 1.25 : 1.45, speed: ( 1.3 + 0.08 * k ) * side( k ), phase: k, move: go ? ( T ) => ( { x: u[ 0 ] * 2 * sin( T * 0.9 + k ), z: u[ 1 ] * 2 * sin( T * 0.9 + k ) } ) : null } );
+				if ( ! go ) S.banana( ...at( F( k ), - 2 * side( k ) ) );
+
+			}
+			for ( const k of [ 3, 6, 9 ] ) S.mine( ...at( F( k ) + 0.04, side( k ) * 2.4 ) );
+			S.boost( 0, 8, 138.4, { v: 19 } ); S.path( [ [ 0, 8, 141, 6 ], [ 0, 8.5, 144, 6 ], [ 0, 9.6, 147.4, 6 ] ], { rail: 2 } ); landing( S, 0, 7, 190, 13, 34 );
+			S.bunch( 0, 9.5, 153 ); S.bananas( [ - 3, 7, 172 ], [ 3, 7, 172 ], 4 );
+			S.route( [ 0, 7, { v: 5 } ], ...Array.from( { length: N }, ( _, k ) => { const go = k % 3 === 2, a = ( T ) => ( go ? ( sin( ( T + 0.6 ) * 0.9 + k ) > 0 ? - 2.1 : 2.1 ) : - 2.1 * side( k ) ), b = at( F( k ) - 0.03, go ? 0 : - 2 * side( k ) ), c = at( F( k ) + 0.022, 0 );
+				return go ? [ [ b[ 0 ], b[ 2 ], { v: 5, r: 0.7, wait: ( T ) => abs( sin( ( T + 0.7 ) * 0.9 + k ) ) > 0.85 } ], [ 0, 0, { v: 6, r: 0.9, at: ( T ) => { const q = at( F( k ), a( T ) ); return [ q[ 0 ], q[ 2 ] ]; } } ], [ c[ 0 ], c[ 2 ], { v: 5, r: 1.2 } ] ] : [ [ b[ 0 ], b[ 2 ], { v: 5, r: 0.9 } ], [ ...at( F( k ), a( 0 ) ).filter( ( _, i ) => i !== 1 ), { v: 5, r: 0.9 } ] ]; } ).flat(),
+				[ 0, 135, { v: 5 } ], [ 0, 143, past( 142, 14 ) ], [ 0, 176, past( 172, 16 ) ], [ 0, 194, { v: 9 } ] );
+
+		} },
+		{ name: 'Cloud Nine', limit: 110, make( S ) {
+
+			pad( S );
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 7 ] ], { w: 4.5 } );
+			// up the clouds, through the ring, over the ones that drift, and a ramp to finish
+			const at = ( k ) => [ k % 2 ? 1.2 : - 1.2, 0.6 + k * 1.9, 11.6 + k * 7 ], X = ( k, T ) => 24 + 2 * sin( T * 0.7 + k * 1.1 );
+			for ( let k = 0; k < 5; k ++ ) { const [ x, y, z ] = at( k ); S.cloud( x, k ? y : - 0.2, z, 3.7, 15 ); if ( k ) S.banana( x, y + 2.4, z ); }
+			S.disc( 0, 9.6, 48, 6.4, { holes: [ { x: 0, z: 48.4, flat: 'monkey', r: 1.9 } ] } ); S.warp( 0, 9.6, 53, 0, 24, 6, 14, 0 );
+			S.disc( 24, 6, 17, 4.6 ); S.path( [ [ 24, 6, 21.4 ], [ 24, 6, 26.5 ] ], { w: 4.6 } );
+			for ( let k = 0; k < 4; k ++ ) { S.moving( 24, 5.8, 31 + k * 7.8, ( T ) => ( { x: X( k, T ) - 24 } ) ).cloud( 0, 0, 0, 3.7 ); S.banana( 24, 8.2, 31 + k * 7.8 ); }
+			S.disc( 24, 6, 64, 5.8 ); S.lollipop( 24, 6, 64, { r: 1.7, speed: 1.5 } );
+			ramp( S, 24, 6, 69.2, 18, { w: 5, mouth: 6 } );
+			landing( S, 24, 4, 134, 14, 38 );
+			S.ring( 0, 9.6, 48, 4.8, 6 ); S.bunch( 24, 7.9, 95 ); S.bananas( [ 21, 4, 116 ], [ 27, 4, 116 ], 4 );
+			S.route( [ - 1, 6, { v: 5 } ], ...[ 0, 1, 2, 3, 4 ].map( ( k ) => [ at( k )[ 0 ], at( k )[ 2 ], { land: k ? at( k )[ 1 ] : - 0.2 } ] ), [ - 3.4, 45.4, { land: 9.6, r: 2 } ], [ - 4.2, 48.6, { v: 3, r: 0.8 } ], [ - 1.6, 52, { v: 3, r: 0.8 } ], [ 0, 55, { v: 5, on: ( b ) => b.x > 12 } ],
+				[ 24, 25.6, { v: 3, r: 0.8, wait: ( T ) => abs( X( 0, T + 1 ) - 24 ) < 1 } ], ...[ 0, 1, 2, 3 ].map( ( k ) => [ 0, 0, { land: 5.8, at: ( T, b, t = 0 ) => [ X( k, T + t ), 31 + k * 7.8 ] } ] ), [ 21.4, 61.4, { land: 6, r: 2.2 } ], [ 20.8, 64, { v: 3, r: 0.8 } ], [ 22.8, 68.6, { v: 3, r: 0.9 } ], [ 24, 72, { v: 6 } ], [ 24, 88, past( 89, 18 ) ], [ 24, 120, past( 112, 17 ) ], [ 24, 137, { v: 9 } ] );
+
+		} },
+		{ name: 'Hole in the Wall', limit: 120, make( S ) {
+
+			pad( S, 0, 1.4, 0 );
+			S.path( [ [ 0, 1.4, 3.5, 5 ], [ 0, 0.5, 9, 4 ] ], { rail: 2 } );
+			// walls come up at the far end and slowly at you, each with another hole somewhere else in it; not through it: pushed back, to the edge
+			// or into what's been cut out of the floor; then it goes down, and there's the next
+			const HX = 14, PITS = [ [ - 4.4, 25, 'heart' ], [ 4.4, 36, 'star' ], [ - 4.4, 47, 'flower' ], [ 4.4, 58, 'heart' ] ];
+			S.box( 0, 0, 45, HX, 71.6, { holes: PITS.map( ( [ x, z, flat ] ) => ( { x, z, flat, r: 1.7 } ) ) } );
+			const K = [ [ 'round', 1.4 ], [ 'heart', 2 ], [ 'monkey', 1.8 ], [ 'star', 2.1 ], [ 'square', 1.25 ], [ 'flower', 1.7 ], [ 'triangle', 1.4 ], [ 'monkey', 1.8 ] ], N = K.length;
+			const FAR = 75, NEAR = 13, V = 2.3, UP = 1.6, DOWN = 1.4, EVERY = 6.6, ALL = N * EVERY, H = 4.1, rnd = ( a ) => { const s = sin( a * 127.1 + 3.7 ) * 43758.5453; return s - floor( s ); };
+			// (where the k-th is: how far along, how far down, how far across; the hole's own place is part of the wall's)
+			const own = ( k ) => ( k % 2 ? 1 : - 1 ) * ( 0.5 + 1.8 * rnd( k + 1 ) ), wall = ( k, T ) => {
+
+				const u = T + 27 - k * EVERY, c = floor( u / ALL ), t = u - c * ALL, on = ( FAR - NEAR ) / V, x = 3.6 * rnd( c * N + k + 40 ) - 1.8;
+				if ( t < UP ) return { x, y: ( smooth( t / UP ) - 1 ) * ( H + 1 ), z: FAR, up: false };
+				if ( t < UP + on ) return { x, y: 0, z: FAR - V * ( t - UP ), up: true };
+				if ( t < UP + on + DOWN ) return { x, y: - smooth( ( t - UP - on ) / DOWN ) * ( H + 1 ), z: NEAR, up: false };
+				return { x, y: - 40, z: 44, up: false };
+
+			};
+			for ( let k = 0; k < N; k ++ ) { const w = S.moving( 0, 0, 0, ( T ) => { const { x, y, z } = wall( k, T ); return { x, y, z }; } ); w.group.big = true; w.box( 0, H - 0.3, 0, 21, 0.8, { h: H, kind: KIND.cane, side: KIND.cane, holes: [ { x: own( k ), y: 0, z: 0, up: K[ k ][ 0 ], r: K[ k ][ 1 ] } ] } ); }
+			S.path( [ [ 0, 0, 80.6, 6 ], [ 0, 0, 86, 4 ] ] ); end( S, 0, 0, 89.8 );
+			S.bananas( [ - 3, 0, 18 ], [ 3, 0, 18 ], 4 ); S.bananas( [ - 4.5, 0, 31 ], [ 4.5, 0, 31 ], 4 ); S.bananas( [ - 3, 0, 48 ], [ 3, 0, 48 ], 4 ); S.bananas( [ - 4, 0, 65 ], [ 4, 0, 65 ], 4 ); S.bunch( 0, 0, 72 );
+			const aim = ( T, b ) => {
+
+				let near = null; for ( let k = 0; k < N; k ++ ) { const w = wall( k, T ); if ( w.up && w.z > b.z - 0.95 && ( ! near || w.z < near.z ) ) near = { z: w.z, x: w.x + own( k ) }; }
+				let x = near ? near.x : 0, z = b.z + 5; const d = near ? near.z - b.z : 99;
+				if ( abs( x - b.x ) > 0.4 ) z = d < 4 ? b.z - 2.6 : d < 7 ? b.z : b.z + 2.6;
+				for ( const [ px, pz ] of PITS ) if ( abs( pz - b.z ) < 3.8 && abs( x - px ) < 2.7 ) { x = px - Math.sign( px ) * 2.7; if ( abs( b.x - px ) < 2.3 ) z = b.z + ( abs( pz - b.z ) > 1.9 ? Math.sign( b.z - pz ) * 0.6 : 0 ); }
+				return [ max( - 6.4, min( 6.4, x ) ), max( 10.9, z ) ]; // (where they go down again: safe there)
+
+			};
+			S.route( [ 0, 7, { v: 5 } ], [ 0, 12, { v: 5 } ], [ 0, 0, { v: 6, wait: () => false, at: ( T, b ) => aim( T, b ), on: ( b ) => b.z > 76.5 } ], [ 0, 80, { v: 5 } ], [ 0, 85 ], [ 0, 95 ] );
+
+		} },
+		{ name: 'Cookie Cutter', limit: 110, make( S ) {
+
+			pad( S );
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 6.9 ] ], { w: 4 } );
+			// two biscuits turning, with shapes cut out of them; icing to slide on; and shapes to get through that won't keep still
+			const cookie = ( z, w, n, flat ) => S.moving( 0, 0, z, ( T ) => ( { yaw: T * w } ) ).disc( 0, 0, 0, 7, { kind: KIND.side, holes: Array.from( { length: n }, ( _, k ) => ( { x: 4.1 * sin( k * 2 * PI / n ), z: 4.1 * cos( k * 2 * PI / n ), flat, r: 1.5, yaw: k * 2 * PI / n } ) ) } );
+			cookie( 14, 0.5, 3, 'heart' ); S.box( 0, 0, 21.6, 3.4, 1 ); cookie( 29.2, - 0.55, 3, 'star' );
+			const hole = ( T, w, z ) => [ 0, 1, 2 ].some( ( k ) => Math.hypot( 4.1 * sin( T * w + k * 2 * PI / 3 ), 4.1 * cos( T * w + k * 2 * PI / 3 ) - z ) < 2.5 );
+			S.box( 0, 0, 47, 14, 21.4, { kind: KIND.ice, holes: [ { x: - 3.4, z: 43, flat: 'flower', r: 1.9 }, { x: 3.4, z: 50, flat: 'round', r: 1.8 } ] } );
+			for ( const [ x, z ] of [ [ 3.4, 42 ], [ - 3.6, 50.4 ], [ 0, 55 ] ] ) S.bumper( x, 0, z, 1 );
+			S.box( 0, 0, 68.4, 11, 21 );
+			const D = [ [ 'monkey', 1.8, - 1.2, 0.9 ], [ 'heart', 2, 1.2, 1.05 ], [ 'star', 2.1, 0, 1.2 ] ], hx = ( k, T ) => D[ k ][ 2 ] + 2.1 * sin( T * D[ k ][ 3 ] + k * 1.7 ), Z = ( k ) => 63 + k * 6;
+			D.forEach( ( [ up, r, x, w ], k ) => S.moving( 0, 0, Z( k ), ( T ) => ( { x: 2.1 * sin( T * w + k * 1.7 ) } ) ).box( 0, 3.8, 0, 16, 0.8, { h: 4.1, kind: KIND.cane, side: KIND.cane, holes: [ { x, y: 0, z: 0, up, r } ] } ) );
+			end( S, 0, 0, 82.8 );
+			S.ring( 0, 0, 14, 5.9, 6 ); S.ring( 0, 0, 29.2, 1.8, 3 ); S.bananas( [ - 5, 0, 46.4 ], [ 5, 0, 46.4 ], 5 ); for ( let k = 0; k < 2; k ++ ) S.banana( 0, 0, 66 + k * 6 ); S.bunch( 0, 0, 29.2 );
+			S.route( [ 0, 6.2, { v: 3, r: 0.6, wait: ( T ) => ! hole( T + 1.05, 0.5, - 4.1 ) } ], [ 0, 14, { v: 7, r: 0.9, wait: ( T ) => ! hole( T + 0.7, 0.5, 4.1 ) } ], [ 0, 21.5, { v: 6, r: 0.5, wait: ( T ) => ! hole( T + 1, - 0.55, - 4.1 ) } ], [ 0, 29.2, { v: 7, r: 0.9, wait: ( T ) => ! hole( T + 0.7, - 0.55, 4.1 ) } ], [ 0, 37.6, { v: 6, r: 1 } ],
+				[ 0.2, 43, { v: 4, r: 0.9 } ], [ - 0.4, 49, { v: 4, r: 0.9 } ], [ 2.6, 55, { v: 3, r: 1 } ], ...D.map( ( d, k ) => [ d[ 2 ], Z( k ) - 2.2, { v: 5, r: 0.5, wait: ( T ) => abs( hx( k, T + 0.6 ) - d[ 2 ] ) < 0.45 } ] ), [ 0, 78, { v: 7 } ], [ 0, 88 ] );
+
+		} },
+		{ name: 'Rocky Road', limit: 120, make( S ) {
+
+			const bob = ( T, k ) => 1.5 * sin( T * 1.05 - k * 1.5 ), lift = ( T ) => 5 * shuttle( T + 1, 2.6, 1.6 );
+			pad( S, 0, 2, 0 );
+			S.path( [ [ 0, 2, 3.5 ], [ 0, 2, 9 ] ], { w: 4.5 } );
+			// marshmallows that bob, a lift with a mine on, lollipops that swing, a bounce, a cloud, and one more lollipop
+			for ( let k = 0; k < 3; k ++ ) { S.moving( 0, 2, 12 + k * 5.2, ( T ) => ( { y: bob( T, k ) } ) ).disc( 0, 0, 0, 2.5, { h: 1.1, kind: KIND.stem, side: KIND.cloud } ); S.banana( 0, 3.4, 12 + k * 5.2 ); }
+			S.box( 0, 0.6, 28, 7, 6 );
+			const L = S.moving( 0, 0.6, 34, ( T ) => ( { y: lift( T ) } ) ); L.box( 0, 0, 0, 6, 5.6 ); L.mine( 2.3, 0, 1.8 );
+			S.box( 0, 5.6, 40.4, 8, 7 ); S.mine( - 2.6, 5.6, 41 );
+			S.path( [ [ 0, 5.6, 43.8 ], [ 0, 5.6, 65 ] ], { w: 3.6 } );
+			const swing = ( z, w, o ) => { const m = S.moving( 0, 12.6, z, ( T ) => ( { roll: 0.75 * sin( T * w + o ) } ) ); m.box( 0, 0, 0, 0.22, 0.22, { h: 4.4, kind: KIND.stem, side: KIND.stem } ); m.box( 0, - 4.3, 0, 2.3, 0.7, { h: 2.3, kind: KIND.cane, side: KIND.cane } ); };
+			swing( 49.4, 1.7, 0 ); swing( 55.4, 1.9, 1 ); swing( 61.4, 2.1, 2 );
+			const past = ( w, o ) => ( T ) => { const a = sin( ( T + 0.6 ) * w + o ), v = cos( ( T + 0.6 ) * w + o ); return abs( a ) > 0.75 && a * v < 0.35 && a * v > - 0.35; };
+			S.trampoline( 0, 5.3, 68.4, 2.7, 15 ); S.cloud( 0, 7.2, 76, 3.7, 15 );
+			S.box( 0, 9.2, 86, 9, 10 ); S.lollipop( 0, 9.2, 86.4, { r: 1.7, speed: 1.6 } ); S.path( [ [ 0, 9.2, 91 ], [ 0, 9.2, 96 ] ], { w: 2.4 } ); end( S, 0, 9.2, 99.8 );
+			for ( const z of [ 46.4, 52.4, 58.4, 64 ] ) S.banana( 0, 5.6, z ); S.banana( 0, 8, 68.4 ); S.banana( 0, 9.8, 76 ); S.bunch( - 3.2, 9.2, 89 );
+			const step = ( k ) => ( T ) => { const d = ( k < 0 ? 0 : bob( T, k ) ) - ( k > 1 ? - 1.4 : bob( T + 0.6, k + 1 ) ); return d > 0.05 && d < 2.6 && ( k > 1 || k < 0 || bob( T + 0.4, k ) > bob( T + 0.4, k + 1 ) ); };
+			S.route( [ 0, 7.8, { v: 5, r: 0.7, wait: step( - 1 ) } ], ...[ 0, 1, 2 ].map( ( k ) => [ 0, 12.5 + k * 5.2, { v: 6, r: 0.8, wait: step( k ) } ] ), [ - 1, 29.4, { v: 5, r: 0.8, wait: ( T ) => lift( T ) < 0.01 && lift( T + 1 ) < 0.02 } ], [ - 1, 34, { v: 6, r: 0.7, wait: ( T ) => lift( T ) > 4.99 && lift( T + 0.7 ) > 4.9 } ], [ 0.6, 39.6, { v: 4 } ],
+				...[ [ 46.8, 1.7, 0 ], [ 52.8, 1.9, 1 ], [ 58.8, 2.1, 2 ] ].map( ( [ z, w, o ] ) => [ 0, z, { v: 5, r: 0.5, wait: past( w, o ) } ] ), [ 0, 63.6, { v: 6 } ], [ 0, 68.4, { land: 5.3 } ], [ 0, 76, { land: 7.2 } ], [ 0, 83.2, { land: 9.2, r: 1.8 } ], [ 3.2, 84.6, { v: 3, r: 0.7 } ], [ 3.2, 88, { v: 3, r: 0.7 } ], [ 0, 90.6, { v: 3, r: 0.6 } ], [ 0, 95, { v: 4 } ], [ 0, 105 ] );
+
+		} },
+		{ name: 'Taffy Twist', limit: 110, make( S ) {
+
+			// two screws of taffy: hop on as an end comes round, keep to the bottom and go along with it, through the holes in the lollipops, or beside the ones that face you; the second turns the other way, faster
+			pad( S, 0, 0.1, 0 );
+			const R = 7, w = 7, P = 12, W = [ { z: 11, speed: 0.95, hand: 1, turns: 4, pops: [ [ 0.7, 0 ], [ 1.4, 0.9 ], [ 2.1, 0, PI / 2 ], [ 2.75, - 0.9 ], [ 3.4, 0 ] ] }, { z: 75, speed: 1.15, hand: - 1, turns: 4, pops: [ [ 0.65, 0.9 ], [ 1.25, 0, PI / 2 ], [ 1.8, - 0.9 ], [ 2.35, 0.9 ], [ 2.9, 0, PI / 2 ], [ 3.45, 0 ] ] } ];
+			S.path( [ [ 0, 0.1, 3.5 ], [ 0, 0.1, W[ 0 ].z - w / 2 - 0.1 ] ], { w: 5 } );
+			const D = - 0.46; // (the decks: just under where a ribbon ends, so running out of it is a small drop)
+			// (a tongue out over where each one starts, to wait on and roll off)
+			for ( const o of W ) { S.box( 0, 0.3, o.z - 2.6, 3.4, 3.4, { h: 0.1 } ); S.path( [ [ 0, o === W[ 0 ] ? 0.1 : D, o.z - 7.6 ], [ 0, 0.3, o.z - 4.3 ] ], { w: 3.4 } ); }
+			for ( const o of W ) S.spiral( 0, 0, o.z, { R, w, P, ...o } );
+			// (where one lets you off)
+			const off = ( o ) => o.z + o.turns * P + w / 2 - 0.5;
+			S.box( 0, D, ( off( W[ 0 ] ) - 5 + W[ 1 ].z - w / 2 - 0.1 ) / 2, 8, W[ 1 ].z - w / 2 - 0.1 - off( W[ 0 ] ) + 5 );
+			S.box( 0, D, off( W[ 1 ] ) + 3.5, 9, 17 ); S.goal( 0, D, off( W[ 1 ] ) + 9, 0 );
+			for ( const o of W ) for ( let k = 0; k < 6; k ++ ) S.banana( 0, 0, o.z + 3 + k * 7.6 ); S.bunch( 2.6, D, 66 );
+			// (for the bot: along with the turn it's on, in the middle of the next hole)
+			const at = ( o ) => ( T, b ) => { const u = ( ( o.speed * T / ( 2 * PI ) ) % 1 + 1 ) % 1, k = Math.round( ( b.z - o.z ) / P - u ), t = u + max( 0, min( o.turns - 1, k ) ), n = o.pops.find( ( p ) => p[ 0 ] > t - 0.02 ); return [ 0, o.z + P * t + ( n && n[ 0 ] - t < 0.45 ? n[ 1 ] + ( n[ 2 ] ? 2 : 0 ) : 0 ) + ( t > o.turns - 0.3 ? 8 : 0 ) ]; };
+			const ready = ( o ) => ( T ) => { const u = ( ( o.speed * T / ( 2 * PI ) ) % 1 + 1 ) % 1; return u > 0.99 || u < 0.08; };
+			S.route( ...W.flatMap( ( o, i ) => [ [ 0, o.z - 2, { v: 3, r: 0.5, wait: ready( o ) } ], [ 0, 0, { v: 6, wait: () => false, at: at( o ), on: ( b ) => b.z > off( o ) + 0.4 } ] ] ), [ 0, off( W[ 1 ] ) + 13 ] );
+
+		} },
+		{ name: 'Sugar Crash', limit: 150, make( S ) {
+
+			pad( S, 0, 44, 0 );
+			// a coaster of a start, off it through a doughnut
+			const t = S.track( 0, 44, 3.4, { w: 5.2 } );
+			t.go( 7 ).go( 42, { rise: - 24, fruit: 4 } ).go( 8 ).go( 44, { loop: 1, shift: 7, fruit: 3 } ).go( 24, { boost: true } ).go( 64, { turn: PI / 2, bank: 1.35, fruit: 3 } ).go( 26, { by: 0.6 } ).go( 24, { by: 0.6, fruit: 2, open: [ - 1, 0, 0.25, 0.75 ], mines: [ [ 0, - 0.6 ], [ 1, - 0.6 ] ] } )
+				.go( 28, { boost: true, by: 0 } ).go( 64, { turn: - PI / 2, bank: 1.35, fruit: 2 } ).go( 50, { roll: 1, heart: 1.5, fruit: 3 } ).go( 26, { boost: true } ).go( 24, { pitch: 0.45 } );
+			S.route( [ 0, 0, { track: t, v: 30 } ] );
+			const { x, y, z } = t.end(), Y = y - 6;
+			S.donut( x, y + 2.9, z + 12, { R: 4.6, r: 1.25, speed: 0.3 } ); S.bunch( x, y + 2, z + 12 );
+			// a long deck: cut out, two walls that slide, then clouds up to a last road of lollipops
+			S.box( x, Y, z + 41, 16, 78, { holes: [ { x: x - 4, z: z + 54, flat: 'heart', r: 1.9 }, { x: x + 4, z: z + 54, flat: 'heart', r: 1.9 } ] } ); S.wall( x, Y, z + 1.8, 16, 0.5, 1.2 );
+			const D = [ [ 'monkey', 1.8, 1 ], [ 'star', 2.1, 1.15 ] ], hx = ( k, T ) => x + 2.4 * sin( T * D[ k ][ 2 ] + k * 2 ), Z = ( k ) => z + 63 + k * 7;
+			D.forEach( ( [ up, r, w ], k ) => S.moving( x, Y, Z( k ), ( T ) => ( { x: 2.4 * sin( T * w + k * 2 ) } ) ).box( 0, 3.8, 0, 21, 0.8, { h: 4.1, kind: KIND.cane, side: KIND.cane, holes: [ { x: 0, y: 0, z: 0, up, r } ] } ) );
+			const C = ( k ) => [ x + ( k % 2 ? 0.9 : - 0.9 ), Y - 0.2 + k * 1.9, z + 84.4 + k * 7 ];
+			for ( let k = 0; k < 3; k ++ ) { S.cloud( ...C( k ), 3.8, 15 ); const [ a, b, c ] = C( k ); S.banana( a, b + 2.4, c ); }
+			const y1 = Y + 5.4, z1 = z + 106.6;
+			S.box( x, y1, z1 + 15, 7.6, 34 ); const lp = [ [ - 1.6, 9 ], [ 1.6, 16 ], [ - 1.6, 23 ] ]; lp.forEach( ( [ a, d ], k ) => S.lollipop( x + a, y1, z1 + d, { speed: ( k % 2 ? - 1 : 1 ) * 1.5, phase: k } ) ); S.mine( x + 2.9, y1, z1 + 12.6 ); S.mine( x - 1.9, y1, z1 + 19.4 );
+			S.goal( x, y1, z1 + 29, 0 ); S.wall( x, y1, z1 + 31.8, 7.6, 0.5, 1.4 );
+			S.bananas( [ x - 4, Y, z + 46 ], [ x + 4, Y, z + 46 ], 4 ); S.banana( x + 2, y1, z1 + 9 ); S.banana( x - 2, y1, z1 + 16 ); S.banana( x + 2, y1, z1 + 23 );
+			S.route( [ x, z + 46, { v: 16, on: ( b ) => b.z > z + 44 } ], [ x, z + 58, { v: 6 } ], ...[ 0, 1 ].map( ( k ) => [ x, Z( k ) - 2.4, { v: 5, r: 0.6, wait: ( T ) => abs( hx( k, T + 0.65 ) - x ) < 0.5 } ] ), [ x - 0.8, z + 78, { v: 5, r: 1 } ], ...[ 0, 1, 2 ].map( ( k ) => [ C( k )[ 0 ], C( k )[ 2 ], { land: C( k )[ 1 ] } ] ), [ x, z1 + 2, { land: y1, r: 1.6 } ],
+				[ x, z1 + 5, { v: 3, r: 0.7 } ], [ x + 2, z1 + 9, { v: 4, r: 0.7 } ], [ x, z1 + 12.6, { v: 4, r: 0.8 } ], [ x - 2, z1 + 16, { v: 4, r: 0.7 } ], [ x + 0.9, z1 + 19.6, { v: 4, r: 0.6 } ], [ x + 2, z1 + 23, { v: 4, r: 0.7 } ], [ x, z1 + 31 ] );
+
+		} }
 	] }
 ];
 

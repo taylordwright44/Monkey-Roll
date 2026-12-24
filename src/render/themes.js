@@ -1,4 +1,4 @@
-// The places: light, sky, the land's colours and shapes, the stage's tiles.
+// The places: light, sky, the land's colours and shapes, the stage's tiles. (song: one it borrows, till it has its own)
 export const TILES = { ice: 0x9fdcff, iceB: 0xd9f3ff, pad: 0x3556e8, padB: 0x6fd0ff, cap: 0xa13be0, spot: 0xfff2fb, stem: 0xf3e3cf, solar: 0x1d3fb8, solarB: 0x8fc4ff, rock: 0x8d8496, rockB: 0x5c5468, boost: 0xe8362f, boostB: 0xffe14a }; // (unless a place has its own)
 export const THEMES = {
 	meadow: {
@@ -47,5 +47,13 @@ export const THEMES = {
 		ground: 0x5e9a48, rock: 0x8a7a86, cap: 0x7fb65a, capAt: 120, grass: 0x6aa84e, blades: 0.8, land: 'fair', seed: 91,
 		trees: [ 'tent', 'round', 'balloons', 'round', 'stall', 'round' ], near: [ 'stall', 'balloons', 'tent' ], thick: 0.15, leaves: [ 0x5f9e48, 0x7fb550, 0x4c8a4a ], pines: [ 0x2c6a3c ], bright: [ 0xe8362f, 0x2f7fe8, 0xffb52e, 0x8f4dff, 0x21b8a6, 0xff5fa2 ],
 		tiles: { tileA: 0xe5383b, tileB: 0xfff3dd, moveA: 0x2f6fe0, moveB: 0xffd23f, side: 0x8c2f39, rail: 0xffc53d, wall: 0x2f6fe0, bumper: 0xff4d8d, stem: 0xf7efe4 }
+	},
+	candy: { // (pink icing, sweets for trees)
+		sun: [ 0.42, 0.7, - 0.38 ], sunCol: 0xfff0e2, strength: 2.7, zenith: 0x9a86f0, horizon: 0xffd3e8, golden: 0.06, cover: 0.5, haze: 420, fill: [ 0xffd9ef, 0xd08ab0, 1.5 ], apart: true,
+		ground: 0xff9fc6, rock: 0xa8674a, cap: 0xfff4f8, capAt: 42, grass: 0xffb6d5, blades: 0.45, land: 'hills', seed: 29,
+		trees: [ 'lolly', 'cane', 'gumdrops', 'floss', 'cupcake', 'lolly', 'floss' ], near: [ 'gumdrops', 'cane', 'lolly' ], thick: 0.12, leaves: [ 0xff5f9e, 0x5fd6c4, 0xffc845, 0xa97bff, 0x5fb4ff ], pines: [ 0xffffff ],
+		tiles: { tileA: 0xff86ba, tileB: 0xfff3f8, moveA: 0x46c9b8, moveB: 0xdffff6, side: 0x8a5238, sideB: 0xa8694a, rail: 0xffd98a, wall: 0x9b7bff, bumper: 0xff3d7f, ice: 0xffc4e2, iceB: 0xfff0fa, cap: 0xff5f9e, stem: 0xfff6ec, pad: 0xff5fa2, padB: 0xfff0a8 }
 	}
 };
+/** the song that goes with a place */
+export const song = ( theme ) => THEMES[ theme ]?.song ?? theme ?? 'title';

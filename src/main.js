@@ -1,6 +1,7 @@
 // Starts the page: the picture, the title, then a game alone, hosted, or joined with a code.
 // URL: ?join=CODE (fills it in); for tests ?solo=1 or ?host=1 (straight in), name=, t=loop (tabs of one browser, no
 // internet), lag= (ms), character=, course=, stage= (starts there), webgl (no WebGPU).
+import { song } from './render/themes.js';
 import { createEngine } from './render/engine.js';
 import { loadModels } from './render/avatar.js';
 import { createGame, COLORS } from './game/game.js';
@@ -132,7 +133,7 @@ try {
 		const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 );
 		last = now;
 		U.time.value = now / 1000;
-		G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : G.hud.stage?.theme ?? 'title' );
+		G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.hud.stage?.theme ) );
 		ui.update( G );
 		engine.render();
 

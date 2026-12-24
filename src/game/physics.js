@@ -13,7 +13,7 @@ const BOUNCE = 0.42, SOFT = 1.6; // how much of a knock comes back; m/s: slower 
 const BUMPER = 13; // m/s: how fast a bumper sends the ball off
 const ICE = 0.5, ICE_ROLL = 0.03; // on ice: how much of the tipping is felt; how fast rolling dies away
 /** what a triangle is: how it's drawn, and for ice, trampolines (pad) and mushroom caps, how it feels */
-export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different)
+export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different)
 export const JUMP = [ 0, 7.5, 12.5 ], BOOST = 9, BOOST_TOP = 20; // m/s: up, for a jump (1.3 m) and a super jump (3.7 m); on, for a boost; no faster than this with one
 // track to ride (KIND.ride): fast enough, the ball holds to it, up a wall or over a ceiling. m/s: from how fast, and no faster than;
 // m/s²: how hard it's held, and how hard it steers across; 1/s: how fast going sideways dies away, and going on
@@ -153,10 +153,11 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 			vs ??= speedAt( g, b.x - nx * R, b.y - ny * R, b.z - nz * R, T + dt );
 			let rx = b.vx - vs[ 0 ], ry = b.vy - vs[ 1 ], rz = b.vz - vs[ 2 ];
 			let vn = rx * nx + ry * ny + rz * nz;
-			if ( ( kd === KIND.pad || kd === KIND.cap ) && ny > 0.15 && vn < 0.5 ) { // (always thrown as high, whatever it fell from)
+			if ( ( kd === KIND.pad || kd === KIND.cap || kd === KIND.cloud ) && ny > 0.15 && vn < 0.5 ) { // (always thrown as high, whatever it fell from)
 
 				rx *= 0.8; rz *= 0.8; // (up, more than out from a cap's edge; and a bit of the way it was going lost: so it can be steered)
-				const l = Math.hypot( nx, ny + 3, nz ), ux = nx / l, uy = ( ny + 3 ) / l, uz = nz / l, j = g.spring - ( rx * ux + ry * uy + rz * uz );
+				const e = kd === KIND.cloud ? 9 : 3, l = Math.hypot( nx, ny + e, nz ), ux = nx / l, uy = ( ny + e ) / l, // (a cloud's lumps: hardly aside)
+					uz = nz / l, j = g.spring - ( rx * ux + ry * uy + rz * uz );
 				rx += ux * j; ry += uy * j; rz += uz * j; b.sprung = 1; b.by = i; on = i;
 				b.vx = rx + vs[ 0 ]; b.vy = ry + vs[ 1 ]; b.vz = rz + vs[ 2 ];
 				continue;

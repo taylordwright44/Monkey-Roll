@@ -33,6 +33,12 @@ const KINDS = {
 	puffs: () => [ [ 0, 0, 1 ], [ 1.2, 0.4, 0.65 ], [ - 0.8, 1, 0.5 ] ].flatMap( ( [ x, z, k ] ) => [ part( new THREE.CylinderGeometry( 0.2 * k, 0.3 * k, 1.5 * k, 8 ).translate( x, 0.6 * k, z ), 0xf6e6d6, 0 ), part( new THREE.SphereGeometry( 1.05 * k, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2 ).translate( x, 1.25 * k, z ), 0xffffff, 1 ), part( new THREE.ConeGeometry( 1.05 * k, 0.2 * k, 12, 1 ).rotateX( Math.PI ).translate( x, 1.16 * k, z ), 0xe9c9dc, 0 ) ] ),
 	// (a sunflower, tall as a hut)
 	bloom: () => [ part( new THREE.CylinderGeometry( 0.09, 0.13, 3, 6 ).translate( 0, 1.4, 0 ), 0x2f9a35, 0 ), ...[ 0, 1, 2, 3, 4, 5, 6, 7, 8 ].map( ( i ) => part( new THREE.SphereGeometry( 0.42, 7, 5 ).scale( 0.62, 1.25, 0.3 ).translate( 0, 0.92, 0 ).rotateZ( i * 0.698 ).translate( 0, 3.1, 0 ), 0xffcf24, 0 ) ), part( new THREE.SphereGeometry( 0.58, 10, 7 ).scale( 1, 1, 0.45 ).translate( 0, 3.1, 0 ), 0x7a4a1e, 0 ), ...[ - 1, 1 ].map( ( k ) => part( new THREE.SphereGeometry( 0.6, 7, 5 ).scale( 1, 0.22, 0.5 ).rotateZ( k * 0.5 ).translate( k * 0.6, 0.9, 0 ), 0xffffff, 1 ) ) ],
+	// (a land of sweets)
+	lolly: () => [ part( new THREE.CylinderGeometry( 0.16, 0.16, 5, 8 ).translate( 0, 2.4, 0 ), 0xfffaf2, 0 ), part( new THREE.CylinderGeometry( 1.9, 1.9, 0.6, 26 ).rotateX( Math.PI / 2 ).translate( 0, 6, 0 ), 0xffffff, 1 ), ...[ 1.45, 0.75 ].flatMap( ( r ) => [ - 1, 1 ].map( ( s ) => part( new THREE.TorusGeometry( r, 0.17, 6, 26 ).scale( 1, 1, 0.6 ).translate( 0, 6, s * 0.3 ), 0xfff6fb, 0 ) ) ) ],
+	cane: () => { const pts = [ [ 0, 0 ], [ 0, 2.4 ], [ 0, 4.4 ], [ 0.35, 5.5 ], [ 1.2, 6 ], [ 2.05, 5.5 ], [ 2.3, 4.6 ] ].map( ( [ x, y ] ) => new THREE.Vector3( x, y, 0 ) ), g = new THREE.TubeGeometry( new THREE.CatmullRomCurve3( pts ), 30, 0.36, 8 ).toNonIndexed(), own = new Float32Array( g.attributes.position.count ), c = new Float32Array( own.length * 3 ); for ( let i = 0; i < own.length; i += 3 ) { const t = Math.floor( i / 6 ), red = ( Math.floor( t / 8 ) + Math.floor( t % 8 / 3 ) ) % 4 < 2; for ( let k = i; k < i + 3; k ++ ) { own[ k ] = 0; c.set( red ? [ 0.9, 0.03, 0.12 ] : [ 1, 0.97, 0.95 ], k * 3 ); } } g.deleteAttribute( 'uv' ); g.setAttribute( 'color', new THREE.BufferAttribute( c, 3 ) ); g.setAttribute( 'own', new THREE.BufferAttribute( own, 1 ) ); return [ g ]; },
+	gumdrops: () => [ [ 0, 0, 1.3 ], [ 1.8, 0.7, 0.9 ], [ - 1.2, 1.4, 0.75 ] ].map( ( [ x, z, r ], i ) => part( new THREE.SphereGeometry( r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2 ).scale( 1, 1.35, 1 ).translate( x, 0, z ), [ 0xffffff, 0xffe27a, 0x8fe9d6 ][ i ], i ? 0 : 1 ) ),
+	floss: () => [ part( new THREE.ConeGeometry( 0.5, 3.4, 10 ).rotateX( Math.PI ).translate( 0, 1.7, 0 ), 0xfff1d6, 0 ), part( lump( 2, 31 ).translate( 0, 4.6, 0 ), 0xffffff, 1 ), part( lump( 1.4, 14 ).translate( 0.9, 5.9, 0.3 ), 0xffffff, 1 ), part( lump( 1.3, 8 ).translate( - 1.1, 5.2, - 0.4 ), 0xffffff, 1 ) ],
+	cupcake: () => [ striped( new THREE.CylinderGeometry( 2.1, 1.5, 1.9, 20, 1, true ).translate( 0, 0.95, 0 ), 20 ), ...[ [ 2.35, 2.2 ], [ 1.75, 3.1 ], [ 1.05, 3.9 ] ].map( ( [ r, y ] ) => part( new THREE.SphereGeometry( r, 16, 8 ).scale( 1, 0.42, 1 ).translate( 0, y, 0 ), 0xfff2f7, 0 ) ), part( new THREE.SphereGeometry( 0.5, 10, 8 ).translate( 0, 4.7, 0 ), 0xe8103c, 0 ) ],
 	rock: () => [ part( lump( 2.4, 12, 1 ).scale( 1, 1.5, 0.9 ).translate( 0, 1.6, 0 ), 0xffffff, 1 ), part( lump( 1.5, 7, 1 ).translate( 2.2, 0.6, 0.8 ), 0xffffff, 1 ) ]
 };
 
@@ -196,7 +202,7 @@ export function createLand( scene ) {
 
 			for ( const w of wheels.children ) w.position.y = heightAt( w.position.x, w.position.z ) + WR * 1.32;
 			// (at a fair everything has its own ground, tents most: nothing grows through a tent)
-			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3 }, put = [];
+			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3, lolly: 2.1, cane: 2.4, gumdrops: 2.5, floss: 2.4, cupcake: 2.6 }, put = [];
 			const count = Object.fromEntries( Object.keys( trees ).map( ( k ) => [ k, 0 ] ) );
 			for ( let i = 0; i < ( none ? 0 : 2600 ); i ++ ) {
 
@@ -206,7 +212,7 @@ export function createLand( scene ) {
 				if ( Math.abs( heightAt( x + 1.5, z ) - y ) > 1.4 || Math.abs( heightAt( x, z + 1.5 ) - y ) > 1.4 || ( T.land !== 'mesas' && T.land !== 'peaks' && y > 80 ) ) continue;
 				if ( kind === 'shroom' && by === T.near && Math.abs( x ) < 20 ) continue; // (not up through the stage)
 				if ( T.land === 'fair' && wide.some( ( [ a, b ] ) => Math.hypot( x - a, z - b ) < 15 ) ) continue;
-				if ( T.land === 'fair' ) { const w = WIDE[ kind ] * big; if ( put.some( ( o ) => Math.hypot( x - o[ 0 ], z - o[ 1 ] ) < w + o[ 2 ] ) ) continue; put.push( [ x, z, w ] ); }
+				if ( T.land === 'fair' || T.apart ) { const w = WIDE[ kind ] * big; if ( put.some( ( o ) => Math.hypot( x - o[ 0 ], z - o[ 1 ] ) < w + o[ 2 ] ) ) continue; put.push( [ x, z, w ] ); }
 				const m = trees[ kind ], c = count[ kind ] ++, tints = [ 'tent', 'stall', 'balloons' ].includes( kind ) ? T.bright : kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
 				m.setMatrixAt( c, m4.compose( v.set( x, y - 0.2, z ), q.setFromAxisAngle( up, r() * 6.283 ), s3.setScalar( big ) ) );
 				cc.set( tints[ Math.floor( r() * tints.length ) ] ).toArray( m.geometry.attributes.tint.array, c * 3 );

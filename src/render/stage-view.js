@@ -27,8 +27,12 @@ const tileMaterial = () => {
 	const plank = uv().y.div( 1.1 ), seam = smoothstep( 0.8, 0.86, abs( fract( plank ).sub( 0.5 ) ).mul( 2 ) ), planks = mix( mix( U.moveA, U.moveB, step( 0.72, fract( plank.sub( 0.5 ).floor().div( 4 ).add( 0.01 ) ) ) ), U.side.mul( 0.55 ), seam.mul( 0.8 ) ).mul( 1.1 );
 	const cell = abs( fract( positionLocal.xyz.mul( 1.6 ) ).sub( 0.5 ) ).mul( 2 ), cells = mix( U.solar, U.solarB, max( smoothstep( 0.84, 0.9, cell.x ), smoothstep( 0.84, 0.9, cell.y ) ) ).mul( 1.3 );
 	const rocky = mix( U.rock, U.rockB, smoothstep( 0.12, 0.2, mx_noise_float( positionLocal.mul( 1.5 ) ) ) );
+	// sweets: a swirl of two colours and white, slanting stripes; a cloud, pink beneath
+	const swirl = fract( atan( uv().y, uv().x ).div( Math.PI * 2 ).mul( 2 ).add( r.mul( 1.5 ) ) ).mul( 4 ), candy = mix( mix( U.bumper, U.tileB, step( 1, swirl ) ), mix( U.wall, U.tileB, step( 3, swirl ) ), step( 2, swirl ) );
+	const slant = abs( fract( positionLocal.y.add( positionLocal.x ).add( positionLocal.z ).mul( 0.42 ) ).sub( 0.5 ) ).mul( 2 ), cane = mix( U.bumper, U.tileB, smoothstep( 0.47, 0.53, slant ) );
+	const cloud = mix( mix( U.tileA, vec3( 1 ), 0.55 ), vec3( 1.08 ), smoothstep( - 0.5, 0.35, normalLocal.y ) );
 	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( rideway.mul( is( 12 ).add( is( 16 ) ) ) ).add( planks.mul( is( 13 ) ) ).add( cells.mul( is( 14 ) ) ).add( rocky.mul( is( 15 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
-		.add( ice.mul( is( 6 ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ) } );
+		.add( ice.mul( is( 6 ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ) } );
 	// (pieces lying in one another: each layer drawn nearer the camera along its own line of sight, so it covers the same
 	// pixels; the shadows see them where they are)
 	m.positionNode = mix( positionLocal, modelWorldMatrixInverse.mul( vec4( cameraPosition, 1 ) ).xyz, attribute( 'layer', 'float' ).mul( NEARER ) );

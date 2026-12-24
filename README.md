@@ -45,6 +45,8 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
   with a `route` for the bot, and `npm test` says whether it can be finished.
 - **Loops** (`S.loop`) are track the ball really rolls round: it keeps its speed and is steered along the way, and needs about
   20 m/s for a 4 m one, so a speed pad (`S.boost`) comes first.
+- **Shapes** (`game/cut.js`): hearts, stars, flowers, monkeys … cut out of floors and walls; the ball falls in, or fits through.
+- **Spirals** (`S.spiral`): a ribbon that turns like a screw and carries the ball along, with lollipops to roll through.
 - **Coaster pieces** (`game/track.js`): drops, banked turns, loops and corkscrews, each going on from where the last ended.
   A course can have its own `gravity` (Outer Space: 0.4).
 - **Track to ride** (`KIND.ride`, on a path or a pipe): above 10 m/s the ball is held to it, up walls and over ceilings. Tipping
@@ -75,6 +77,7 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 | Breezy Hills | Aurec House | not given |
 | Outer Space | Spaceship Arcade Shooter | serhii_kliets |
 | Carnival | Circus | music_for_videos |
+| Candy Land | Candy Bubbles | 51703654 (a number is all its file name gives) |
 
 ## The models
 

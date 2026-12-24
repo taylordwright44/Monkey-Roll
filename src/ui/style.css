@@ -61,7 +61,7 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 .courses button { display: grid; justify-items: start; text-align: left; box-shadow: none; background: #dfeccd; padding: 8px 12px; }
 .courses .canyon { background: #f6d3ae; } .courses .peaks { background: #dcd6ff; } .courses .jungle { background: #bfe3a4; } .courses .shrooms { background: #efc6f2; }
 .courses .breezy { background: linear-gradient(100deg, #b5e88a 60%, #f0c98e); } .courses .mix { grid-column: 1 / -1; background: linear-gradient(100deg, #dfeccd, #f6d3ae 35%, #dcd6ff 68%, #efc6f2); }
-.courses .space { background: linear-gradient(100deg, #c9c4ff 55%, #ffc4ec); } .courses .carnival { background: repeating-linear-gradient(100deg, #ffe3c2 0 16px, #ffd0c9 16px 32px); }
+.courses .space { background: linear-gradient(100deg, #c9c4ff 55%, #ffc4ec); } .courses .carnival { background: repeating-linear-gradient(100deg, #ffe3c2 0 16px, #ffd0c9 16px 32px); } .courses .candy { background: linear-gradient(100deg, #ffc9e0 55%, #d9ccff); }
 .courses .on { box-shadow: inset 0 0 0 3px var(--ink); }
 .courses button:not(.on) { border-color: transparent; }
 .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
