@@ -32,6 +32,20 @@ test( 'a course: ready, play, results, the next stage, the end', () => {
 	assert.ok( ! act( 'b', { type: 'lobby' } ) ); assert.ok( act( 'a', { type: 'lobby' } ) ); assert.equal( M.state.phase, 'lobby' );
 
 } );
+test( 'just one level of a course: that one, then the end; again the same; another course or the whole of it', () => {
+
+	const { M, go, act } = make( [ 'a', 'b' ] ), end = () => { go( READY + 0.1 ); for ( const p of [ 'a', 'b' ] ) act( p, { type: 'goal', t: 5 } ); go( 4 ); };
+	assert.ok( ! act( 'b', { type: 'course', course: 1, only: 1 } ), 'only the host picks' );
+	act( 'a', { type: 'course', course: 1, only: 1 } ); act( 'a', { type: 'start', course: 1 } );
+	assert.deepEqual( [ M.state.list, M.state.course, M.state.idx ], [ [ [ 1, 1 ] ], 1, 1 ] );
+	end(); assert.equal( M.state.phase, 'final' ); assert.ok( M.state.players.a.pts > 0 );
+	act( 'a', { type: 'start', course: 1 } ); assert.deepEqual( M.state.list, [ [ 1, 1 ] ], 'again' ); assert.equal( M.state.players.a.s, 0 );
+	act( 'a', { type: 'lobby' } ); act( 'a', { type: 'course', course: 2 } ); assert.deepEqual( [ M.state.pick, M.state.only ], [ 2, 0 ], 'another course: still one level, its first' );
+	act( 'a', { type: 'course', course: 2, only: 9 } ); assert.equal( M.state.only, - 1, 'no such level: all of it' );
+	act( 'a', { type: 'course', course: 2, only: 1 } ); act( 'a', { type: 'course', course: MIX } ); assert.equal( M.state.only, - 1 );
+	act( 'a', { type: 'course', course: 2, only: - 1 } ); act( 'a', { type: 'start', course: 2 } ); assert.equal( M.state.list.length, 2 );
+
+} );
 test( 'someone tabbed out, or gone, is not waited for; someone new can play at once', () => {
 
 	const { M, here, go, act } = make( [ 'a', 'b' ] );

@@ -13,11 +13,15 @@ const BOUNCE = 0.42, SOFT = 1.6; // how much of a knock comes back; m/s: slower 
 const BUMPER = 13; // m/s: how fast a bumper sends the ball off
 const ICE = 0.5, ICE_ROLL = 0.03; // on ice: how much of the tipping is felt; how fast rolling dies away
 /** what a triangle is: how it's drawn, and for ice, trampolines (pad) and mushroom caps, how it feels */
-export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11 };
+export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different)
 export const JUMP = [ 0, 7.5, 12.5 ], BOOST = 9, BOOST_TOP = 20; // m/s: up, for a jump (1.3 m) and a super jump (3.7 m); on, for a boost; no faster than this with one
+// track to ride (KIND.ride): fast enough, the ball holds to it, up a wall or over a ceiling. m/s: from how fast, and no faster than;
+// m/s²: how hard it's held, and how hard it steers across; 1/s: how fast going sideways dies away, and going on
+export const RIDE_FROM = 10, RIDE_TOP = 26;
+const HOLD = 45, STEER = 22, SETTLE = 2.2, RIDE_ROLL = 0.05, KEEP = 0.1; // (KEEP, s: held on past the last touch)
 const CELL = 2.5;
 
-export const newBall = ( x = 0, y = 0, z = 0 ) => ( { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, air: 0, on: - 1, hit: 0, bumped: 0, sprung: 0, by: - 1, ice: false, loop: false, boosted: null, warped: null } );
+export const newBall = ( x = 0, y = 0, z = 0 ) => ( { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, air: 0, on: - 1, hit: 0, bumped: 0, sprung: 0, by: - 1, ice: false, loop: false, boosted: null, warped: null, ride: 0, up: [ 0, 1, 0 ], way: [ 0, 0, 1 ], head: [ 0, 1 ], flip: 1 } ); // (ride: s still held to a track; up, way: from it, and along it; head: the way ( x, z ) that's "forward" to whoever steers: the same over the top of a loop, where the ball comes back: flip −1)
 
 // ---- where a moving part is: { x, y, z, yaw, pitch, roll } at T; to and from its own space (turned: yaw, then pitch, then roll)
 export function poseOf( g, T ) {
@@ -36,7 +40,7 @@ export function createCollider( stage ) {
 
 	const C = stage.groups.map( ( g ) => {
 
-		const P = g.pos, n = P.length / 9, cells = new Map(), bouncy = g.bouncy;
+		const P = g.pos, n = g.deco ? 0 : P.length / 9, cells = new Map(), bouncy = g.bouncy;
 		let r = 0;
 		for ( let t = 0; t < n; t ++ ) {
 
@@ -56,6 +60,7 @@ export function createCollider( stage ) {
 		return { g, P, K: g.kind, cells, r, bouncy, near: ( x, z ) => cells.get( Math.floor( x / CELL ) * 10007 + Math.floor( z / CELL ) ) };
 
 	} );
+	C.g = G * ( stage.gravity ?? 1 ); // (tipping steers as hard where there's less)
 	C.warps = stage.warps ?? []; C.boosts = stage.boosts ?? [];
 	return C;
 
@@ -96,7 +101,14 @@ export function speedAt( g, x, y, z, T ) {
 export function stepBall( C, b, lean, T, dt = DT ) {
 
 	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) * ( b.ice ? ICE : 1 ) : 0;
-	b.vx += G * s * lean.x * dt; b.vz += G * s * lean.z * dt; b.vy -= G * Math.cos( a ) * dt;
+	b.ride = Math.max( 0, b.ride - dt );
+	if ( b.ride ) { // (its own up and down: tipping steers across the track, wherever that is, and gravity only pulls along it)
+
+		const n = b.up, f = b.way, [ fx, fz ] = b.head, c = [ n[ 1 ] * f[ 2 ] - n[ 2 ] * f[ 1 ], n[ 2 ] * f[ 0 ] - n[ 0 ] * f[ 2 ], n[ 0 ] * f[ 1 ] - n[ 1 ] * f[ 0 ] ];
+		const on = ( lean.x * fx + lean.z * fz ) * TILT * G - f[ 1 ] * C.g, over = ( lean.x * fz - lean.z * fx ) * STEER - c[ 1 ] * C.g * 0.12;
+		b.vx += ( f[ 0 ] * on + c[ 0 ] * over - n[ 0 ] * HOLD ) * dt; b.vy += ( f[ 1 ] * on + c[ 1 ] * over - n[ 1 ] * HOLD ) * dt; b.vz += ( f[ 2 ] * on + c[ 2 ] * over - n[ 2 ] * HOLD ) * dt;
+
+	} else { b.vx += G * s * lean.x * dt; b.vz += G * s * lean.z * dt; b.vy -= C.g * Math.cos( a ) * dt; }
 	// (standing on a moving part: taken along by it)
 	if ( b.on >= 0 && C[ b.on ].g.move ) {
 
@@ -132,7 +144,7 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 			b.x += nx * out; b.y += ny * out; b.z += nz * out;
 			vs ??= speedAt( g, b.x - nx * R, b.y - ny * R, b.z - nz * R, T + dt );
 			let rx = b.vx - vs[ 0 ], ry = b.vy - vs[ 1 ], rz = b.vz - vs[ 2 ];
-			const vn = rx * nx + ry * ny + rz * nz;
+			let vn = rx * nx + ry * ny + rz * nz;
 			const kd = c.K[ tri * 3 ];
 			if ( ( kd === KIND.pad || kd === KIND.cap ) && ny > 0.15 && vn < 0.5 ) { // (always thrown as high, whatever it fell from)
 
@@ -162,6 +174,31 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 				}
 				b.loop = true;
 
+			} else if ( ( kd === KIND.ride || kd === KIND.coaster || kd === KIND.glide ) && Math.hypot( rx, ry, rz ) > RIDE_FROM && ( b.ride || vn > - 9 ) ) {
+
+				const P = c.P, t = tri * 9;
+				if ( ! g.move ) { // (the track's own lean there, smooth from one triangle to the next)
+
+					nearest( P, t, b.x, b.y, b.z );
+					const N = g.nrm, e = ( j, k ) => { const [ ux, uy, uz, vx, vy, vz ] = [ P[ j ] - Q[ 0 ], P[ j + 1 ] - Q[ 1 ], P[ j + 2 ] - Q[ 2 ], P[ k ] - Q[ 0 ], P[ k + 1 ] - Q[ 1 ], P[ k + 2 ] - Q[ 2 ] ]; return Math.hypot( uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx ); };
+					const wa = e( t + 3, t + 6 ), wb = e( t + 6, t ), wc = e( t, t + 3 ), x = N[ t ] * wa + N[ t + 3 ] * wb + N[ t + 6 ] * wc, y = N[ t + 1 ] * wa + N[ t + 4 ] * wb + N[ t + 7 ] * wc, z = N[ t + 2 ] * wa + N[ t + 5 ] * wb + N[ t + 8 ] * wc, l = Math.hypot( x, y, z );
+					if ( l > 1e-9 && ( x * nx + y * ny + z * nz ) / l > 0.7 ) { nx = x / l; ny = y / l; nz = z / l; vn = rx * nx + ry * ny + rz * nz; }
+
+				}
+				const w = [ P[ t + 3 ] - P[ t ], P[ t + 4 ] - P[ t + 1 ], P[ t + 5 ] - P[ t + 2 ] ], q = w[ 0 ] * nx + w[ 1 ] * ny + w[ 2 ] * nz;
+				w[ 0 ] -= nx * q; w[ 1 ] -= ny * q; w[ 2 ] -= nz * q;
+				const l = ( Math.hypot( ...w ) || 1 ) * ( rx * w[ 0 ] + ry * w[ 1 ] + rz * w[ 2 ] < 0 ? - 1 : 1 ), f = [ w[ 0 ] / l, w[ 1 ] / l, w[ 2 ] / l ];
+				if ( kd !== KIND.ride && b.ride ) { const o = b.way, go = rx * o[ 0 ] + ry * o[ 1 ] + rz * o[ 2 ]; if ( o[ 0 ] * f[ 0 ] + o[ 1 ] * f[ 1 ] + o[ 2 ] * f[ 2 ] > 0.8 ) { rx += ( f[ 0 ] - o[ 0 ] ) * go; ry += ( f[ 1 ] - o[ 1 ] ) * go; rz += ( f[ 2 ] - o[ 2 ] ) * go; vn = rx * nx + ry * ny + rz * nz; } }
+				const h = Math.hypot( f[ 0 ], f[ 2 ] );
+				if ( ! b.ride ) b.flip = 1;
+				if ( h > 0.12 ) { if ( b.ride && ( f[ 0 ] * b.head[ 0 ] + f[ 2 ] * b.head[ 1 ] ) * b.flip < 0 ) b.flip = - b.flip; const k = b.ride ? Math.min( 1, 14 * h * h * dt ) : 1, x = b.head[ 0 ] + ( f[ 0 ] / h * b.flip - b.head[ 0 ] ) * k, z = b.head[ 1 ] + ( f[ 2 ] / h * b.flip - b.head[ 1 ] ) * k, l = Math.hypot( x, z ) || 1; b.head = [ x / l, z / l ]; } // (gently, and hardly at all where it's steep: there the way's own sideways drift would count for all of it)
+				if ( vn < 0 ) { const sp = Math.hypot( rx, ry, rz ); rx -= nx * vn; ry -= ny * vn; rz -= nz * vn; if ( vn > - 3 ) { const m = sp / ( Math.hypot( rx, ry, rz ) || 1 ); rx *= m; ry *= m; rz *= m; } } // (turned with it, not slowed)
+				const go = rx * f[ 0 ] + ry * f[ 1 ] + rz * f[ 2 ], g1 = Math.min( RIDE_TOP, go * ( 1 - RIDE_ROLL * dt ) ), side = 1 - SETTLE * dt;
+				rx = f[ 0 ] * g1 + ( rx - f[ 0 ] * go ) * side; ry = f[ 1 ] * g1 + ( ry - f[ 1 ] * go ) * side; rz = f[ 2 ] * g1 + ( rz - f[ 2 ] * go ) * side;
+				b.ride = KEEP; b.up = [ nx, ny, nz ]; b.way = f; b.ground = true; on = i; b.ice = false;
+				b.vx = rx + vs[ 0 ]; b.vy = ry + vs[ 1 ]; b.vz = rz + vs[ 2 ];
+				continue;
+
 			} else if ( vn < 0 ) {
 
 				const j = - vn * ( vn < - SOFT ? 1 + BOUNCE : 1 );
@@ -176,7 +213,14 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 
 	}
 	b.on = on;
-	if ( b.ground ) for ( const p of C.boosts ) { // (over a speed pad: off the way it points, at its speed or faster)
+	if ( b.ground ) for ( const p of C.boosts ) if ( p.f ) { // (on a track, whichever way up that is)
+
+		const d = [ b.x - p.x, b.y - p.y, b.z - p.z ], q = ( v ) => d[ 0 ] * v[ 0 ] + d[ 1 ] * v[ 1 ] + d[ 2 ] * v[ 2 ];
+		if ( Math.abs( q( p.r ) ) > p.w / 2 || Math.abs( q( p.f ) ) > p.d / 2 || Math.abs( q( p.u ) - R ) > 0.5 ) continue;
+		const v = Math.max( p.v, b.vx * p.f[ 0 ] + b.vy * p.f[ 1 ] + b.vz * p.f[ 2 ] ); b.vx = p.f[ 0 ] * v; b.vy = p.f[ 1 ] * v; b.vz = p.f[ 2 ] * v; b.boosted = p;
+		break;
+
+	} else { // (over a speed pad: off the way it points, at its speed or faster)
 
 		const s = Math.sin( p.yaw ), c = Math.cos( p.yaw ), x = b.x - p.x, z = b.z - p.z, k = Math.cos( p.pitch ), q = Math.sin( p.pitch );
 		if ( Math.abs( x * c - z * s ) > p.w / 2 || Math.abs( x * s + z * c ) > p.d / 2 * k || Math.abs( b.y - R - p.y + ( x * s + z * c ) * q / k ) > 0.5 ) continue;
@@ -203,13 +247,16 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 export function jumpBall( b, how ) {
 
 	if ( ! JUMP[ how ] || ! ( b.ground || b.air < 0.1 ) ) return false;
-	b.vy = Math.max( 0, b.vy ) + JUMP[ how ]; b.ground = false; b.air = 1; b.on = - 1;
+	if ( b.ride ) { b.vx += b.up[ 0 ] * JUMP[ how ]; b.vy += b.up[ 1 ] * JUMP[ how ]; b.vz += b.up[ 2 ] * JUMP[ how ]; b.ride = 0; } // (off the wall)
+	else b.vy = Math.max( 0, b.vy ) + JUMP[ how ];
+	b.ground = false; b.air = 1; b.on = - 1;
 	return true;
 
 }
 /** faster, the way ( x, z ) points */
 export function boostBall( b, x, z ) {
 
+	if ( b.ride ) { const v = Math.hypot( b.vx, b.vy, b.vz ), k = Math.max( 0, Math.min( BOOST, RIDE_TOP - v ) ); b.vx += b.way[ 0 ] * k; b.vy += b.way[ 1 ] * k; b.vz += b.way[ 2 ] * k; return; } // (on along the track)
 	const l = Math.hypot( x, z ) || 1, top = Math.max( BOOST_TOP, Math.hypot( b.vx, b.vz ) );
 	b.vx += x / l * BOOST; b.vz += z / l * BOOST;
 	const v = Math.hypot( b.vx, b.vz ); if ( v > top ) { b.vx *= top / v; b.vz *= top / v; }
@@ -229,7 +276,7 @@ export function clearWay( C, T, a, b, r = 0.2 ) {
 			const p = o ? toLocal( o, x, y, z ) : [ x, y, z ];
 			for ( const t of c.near( p[ 0 ], p[ 2 ] ) ?? [] ) {
 
-				if ( c.K[ t * 3 ] === KIND.rail || c.K[ t * 3 ] === KIND.loop ) continue;
+				if ( c.K[ t * 3 ] === KIND.rail || c.K[ t * 3 ] === KIND.loop || c.K[ t * 3 ] === KIND.ride || c.K[ t * 3 ] === KIND.coaster || c.K[ t * 3 ] === KIND.glide ) continue;
 				nearest( c.P, t * 9, p[ 0 ], p[ 1 ], p[ 2 ] );
 				if ( Math.hypot( p[ 0 ] - Q[ 0 ], p[ 1 ] - Q[ 1 ], p[ 2 ] - Q[ 2 ] ) < r ) return ( i - 1 ) / n;
 

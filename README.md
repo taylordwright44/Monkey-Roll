@@ -17,7 +17,7 @@ layouts and sticks, without a window.
 WASD or the arrows roll, the mouse looks: click the picture to give it the mouse, Esc to get it back. Or a gamepad's two
 sticks. On a phone or tablet two sticks appear on the screen (left rolls, right looks), with jump and boost by the right thumb
 if the host allows them. Hold T to talk, Enter to type, Esc for the menu. **Host a game** gives a code and an invite link; everyone rolls about in the
-playground while the host picks the course (or a random mix of stages from all of them), the time and lives a stage (no limit to start with), whether balls bump
+playground while the host picks the course (all of it, or just one level; or a random mix of stages from all of them), the time and lives a stage (no limit to start with), whether balls bump
 each other, whether there's voice chat, and the extras: a jump or super jump (Space, a pad's A) and a boost every 4 seconds
 (Shift, a click while the mouse is held, a pad's X or B).
 
@@ -45,6 +45,10 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
   with a `route` for the bot, and `npm test` says whether it can be finished.
 - **Loops** (`S.loop`) are track the ball really rolls round: it keeps its speed and is steered along the way, and needs about
   20 m/s for a 4 m one, so a speed pad (`S.boost`) comes first.
+- **Coaster pieces** (`game/track.js`): drops, banked turns, loops and corkscrews, each going on from where the last ended.
+  A course can have its own `gravity` (Outer Space: 0.4).
+- **Track to ride** (`KIND.ride`, on a path or a pipe): above 10 m/s the ball is held to it, up walls and over ceilings. Tipping
+  steers across the track, the camera leans over with it, and too slow means falling off.
 - **Speed effects** (`render/speedfx.js`, from cel-coop): on a boost or very fast, a wider view, blurred edges, speed lines and
   afterimages. They can be turned off in the menu, and are to start with where the system asks for less motion.
 - **Mines** (`game/mines.js`, `S.mine` in a stage): whoever touches one tells the others, and each machine throws its own ball.
@@ -69,6 +73,8 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 | Jungle | Drum and Bass Jungle | echoes_of_lumen |
 | Mushroom Hollow | Lofi Midnight Club | alex-morgan |
 | Breezy Hills | Aurec House | not given |
+| Outer Space | Lofi Midnight Club (Mushroom Hollow's) | alex-morgan |
+| Carnival | Monkey Game (the title's) | danyvin |
 
 ## The models
 

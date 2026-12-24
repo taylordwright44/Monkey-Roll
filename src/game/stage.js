@@ -7,19 +7,24 @@
 //
 // Builder (level.make( S )); y is a piece's top; yaw 0 faces +z:
 //   S.start( x, y, z, yaw )   S.goal( x, y, z, yaw )   S.route( [ x, z, { v, wait, r } ], … )   (a way through: for the tests' bot)
-//   S.box( x, y, z, w, d, { h, yaw, pitch, kind, holes } )   S.disc( x, y, z, r, { hole, h, kind, holes } )   (holes: cut.js; kind: KIND.ice …)   S.wall( x, y, z, w, d, h )
+//   S.box( x, y, z, w, d, { h, yaw, pitch, kind, holes } )   S.disc( x, y, z, r, { hole, h, kind, holes } )   (holes: cut.js; kind: KIND.ice …; KIND.ride, on a path or a pipe: held to, fast, whichever way up)   S.wall( x, y, z, w, d, h )
 //   S.path( [ [ x, y, z, w?, bank? ], … ], { w, rail, smooth, kind } )   (bank > 0: its +x side up, going +z)
-//   S.pipe( points, { r, arc } )   a half-pipe (arc 2: nearly closed)         S.bumper( x, y, z, r )
+//   S.pipe( points, { r, arc, mouth, gaps: [ [ f0, f1, t0, t1 ], … ] } )   a half-pipe (arc 2: nearly closed; π: a tunnel; gaps: pipeLine)         S.bumper( x, y, z, r )
 //   S.trampoline( x, y, z, r, v )   S.mushroom( x, y, z, r, { v, h } )   they throw the ball up at v m/s ( v² / 42 m high )
 //   S.warp( x, y, z, yaw, X, Y, Z, YAW )   a ring to roll into, and the one it comes out of
 //   S.loop( x, y, z, yaw, { r, w, shift, bananas } )   a loop: in at x, y, z, out `shift` m to its +x side of there; it takes ~20 m/s (r 4)
 //   S.boost( x, y, z, { yaw, w, d, v, pitch } )   a pad that sends the ball off at v m/s, the way it points
 //   S.mine( x, y, z )   a landmine, set down on the floor there; of a moving part: goes with it (mines.js)
+//   S.pipe( …, { outside: true } )   the same line, but its top, of a tube to ride on the outside of
+//   S.track( x, y, z, { yaw, w, kind, posts } ).go( len, { rise, turn, bank, loop, shift, roll, heart, by, fruit, bunch, open, rocks, boost } ).go( … ).end()
+//        a track to ride, like a roller coaster's, piece after piece from there (track.js); → { x, y, z, yaw } where it ends
+//   S.asteroid( x, y, z, r, move )   a rock afloat   S.satellite( x, y, z, { reach, speed, arms, upright, phase } )   its wings sweep the floor, or (upright) go round like a fan's, across the way
 //   S.moving( x, y, z, move, yaw )   → the same builder, for a part of its own that moves: move( T ) → { x, y, z, yaw, pitch, roll }
 //   S.banana( x, y, z )   S.bananas( [ x, y, z ], [ x, y, z ], n )   S.bunch( x, y, z )   (worth 10)
 
 import { KIND } from './physics.js';
 import { cutOut } from './cut.js';
+import { createTrack } from './track.js';
 export { KIND };
 const RAIL = { h: 0.42, w: 0.24 }, THICK = 0.5;
 
@@ -48,6 +53,26 @@ export function smoothLine( pts, step = 0.6, smooth = true ) {
 
 }
 
+// a pipe's rings: t round it, 0 at the bottom, + to the right, π at the top. A point's 4th value: how far round it goes there (arc);
+// mouth: how wide it is where it's flat (it curls up from a road, and out into one)
+export function pipeLine( pts, { r = 3.2, step = 0.8, arc = 1.25, mouth = 0, outside = false } = {} ) {
+
+	const P = smoothLine( pts.map( ( p ) => [ p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ] ?? arc ] ), step ), n = Math.round( 11 * Math.max( ...P.map( ( p ) => p[ 3 ] ) ) );
+	let far = 0;
+	const F = P.map( ( p, i ) => {
+
+		const a = P[ Math.max( 0, i - 1 ) ], b = P[ Math.min( P.length - 1, i + 1 ) ], f = unit( sub( b.slice( 0, 3 ), a.slice( 0, 3 ) ) ), right = unit( [ f[ 2 ], 0, - f[ 0 ] ] ), up = unit( cross( f, right ) );
+		if ( i ) far += Math.hypot( ...sub( p.slice( 0, 3 ), P[ i - 1 ].slice( 0, 3 ) ) );
+		const A = p[ 3 ], q0 = mouth ? ( mouth / 2 + ( Math.PI * r - mouth / 2 ) * A / Math.PI ) / A : r;
+		if ( outside ) { const at = ( t, lift = 0 ) => along( along( p, right, Math.sin( t ) * ( r + lift ) ), up, Math.cos( t ) * ( r + lift ) - r ); return { arc: A, at, far, ring: Array.from( { length: n + 1 }, ( _, k ) => { const t = ( k / n * 2 - 1 ) * A; return { i: at( t ), o: at( t, - 0.35 ), n: along( along( [ 0, 0, 0 ], right, Math.sin( t ) ), up, Math.cos( t ) ), uv: [ t * r, far ] }; } ) }; }
+		const at = ( t, lift = 0 ) => { const s = Math.sin( t ), c = Math.cos( t ), q = q0 - lift; return along( along( p, right, s * q ), up, q0 - c * q ); };
+		return { arc: A, at, far, ring: Array.from( { length: n + 1 }, ( _, k ) => { const t = ( k / n * 2 - 1 ) * A; return { i: at( t ), o: at( t, - 0.35 ), n: along( along( [ 0, 0, 0 ], right, - Math.sin( t ) ), up, Math.cos( t ) ), uv: [ t * q0, far ] }; } ) };
+
+	} );
+	return { F, n };
+
+}
+
 function group( x = 0, y = 0, z = 0, yaw = 0, move = null ) {
 
 	const g = { pos: [], nrm: [], uv: [], kind: [], x, y, z, yaw, move, bouncy: false, spring: 0, reach: 0, pieces: [] };
@@ -66,7 +91,7 @@ function group( x = 0, y = 0, z = 0, yaw = 0, move = null ) {
 export function buildStage( level ) {
 
 	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [];
-	const stage = { groups, bananas, warps, boosts, mines, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name };
+	const stage = { groups, group, bananas, warps, boosts, mines, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, posts: [] };
 
 	const builder = ( g ) => {
 
@@ -81,6 +106,7 @@ export function buildStage( level ) {
 		const sprung = ( x, y, z, v ) => { const b = group( g.x + x, g.y + y, g.z + z, 0, g.move ); b.spring = v; b.reach = g.reach; groups.push( b ); return b; };
 		const S = {
 
+			group: g,
 			start( x, y, z, yaw = 0 ) { stage.start = { x, y, z, yaw }; },
 			goal( x, y, z, yaw = 0 ) {
 
@@ -159,7 +185,17 @@ export function buildStage( level ) {
 				for ( let i = 0; i < F.length - 1; i ++ ) {
 
 					const A = F[ i ], B = F[ i + 1 ];
-					g.quad( A.L, B.L, B.R, A.R, kind, [ [ - A.w / 2, A.far ], [ - B.w / 2, B.far ], [ B.w / 2, B.far ], [ A.w / 2, A.far ] ], [ A.up, B.up, B.up, A.up ] );
+					if ( kind === KIND.ride ) { // (it twists: in strips, each corner leaning as the track does there)
+
+						const m = 8, q = ( j, s ) => { const X = F[ j ], u = X.w * ( s / m - 0.5 ), a = F[ Math.max( 0, j - 1 ) ], b = F[ Math.min( F.length - 1, j + 1 ) ]; return { p: X.at( u, 0 ), n: unit( cross( sub( b.at( b.w * ( s / m - 0.5 ), 0 ), a.at( a.w * ( s / m - 0.5 ), 0 ) ), sub( X.R, X.L ) ) ), uv: [ u, X.far ] }; };
+						for ( let s = 0; s < m; s ++ ) { const a = q( i, s ), b = q( i + 1, s ), c = q( i + 1, s + 1 ), d = q( i, s + 1 ); g.tri( a.p, b.p, c.p, kind, [ a.uv, b.uv, c.uv ], [ a.n, b.n, c.n ] ); g.tri( c.p, d.p, a.p, kind, [ c.uv, d.uv, a.uv ], [ c.n, d.n, a.n ] ); }
+
+					} else {
+
+					const uL = [ - A.w / 2, A.far ], uM = [ B.w / 2, B.far ];
+					g.tri( A.L, B.L, B.R, kind, [ uL, [ - B.w / 2, B.far ], uM ], [ A.up, B.up, B.up ] ); g.tri( B.R, A.R, A.L, kind, [ uM, [ A.w / 2, A.far ], uL ], [ B.up, A.up, A.up ] );
+
+					}
 					g.quad( A.l, A.r, B.r, B.l, KIND.side );
 					g.quad( A.L, A.l, B.l, B.L, KIND.side ); g.quad( B.R, B.r, A.r, A.R, KIND.side );
 					if ( rail ) strip( i, 0, RAIL.w, 0, RAIL.h, KIND.rail );
@@ -170,27 +206,30 @@ export function buildStage( level ) {
 				return S;
 
 			},
-			pipe( pts, { r = 3.2, step = 0.8, arc = 1.25, kind = KIND.floor } = {} ) {
+			pipe( pts, { r = 3.2, step = 0.8, arc = 1.25, kind = KIND.floor, mouth = 0, gaps = [], outside = false } = {} ) {
 
-				const P = smoothLine( pts, step ), n = Math.round( 11 * arc );
+				if ( outside ) arc = Math.PI;
+				const { F, n } = pipeLine( pts, { r, step, arc, mouth, outside } ), N = F.length - 1;
 				g.pieces.push( g.kind.length );
-				let far = 0;
-				const F = P.map( ( p, i ) => {
+				const there = ( i, k ) => {
 
-					const a = P[ Math.max( 0, i - 1 ) ], b = P[ Math.min( P.length - 1, i + 1 ) ], f = unit( sub( b, a ) ), right = unit( [ f[ 2 ], 0, - f[ 0 ] ] ), up = unit( cross( f, right ) );
-					if ( i ) far += Math.hypot( ...sub( p, P[ i - 1 ] ) );
-					return Array.from( { length: n + 1 }, ( _, k ) => { const t = ( k / n * 2 - 1 ) * arc, s = Math.sin( t ), c = Math.cos( t ), at = ( q ) => along( along( p, right, s * q ), up, r - c * q ); return { i: at( r ), o: at( r + 0.35 ), n: along( along( [ 0, 0, 0 ], right, - s ), up, c ), uv: [ t * r, far ] }; } );
+					if ( i < 0 || i >= N ) return false;
+					if ( k < 0 || k >= n ) { if ( Math.min( F[ i ].arc, F[ i + 1 ].arc ) < Math.PI - 0.01 ) return false; k = ( k + n ) % n; }
+					const f = ( i + 0.5 ) / N, t = ( ( k + 0.5 ) / n * 2 - 1 ) * F[ i ].arc;
+					return ! gaps.some( ( [ f0, f1, t0, t1 ] ) => f > f0 && f < f1 && t > t0 && t < t1 );
 
-				} );
-				for ( let i = 0; i < F.length - 1; i ++ ) for ( let k = 0; k < n; k ++ ) {
+				};
+				for ( let i = 0; i < N; i ++ ) for ( let k = 0; k < n; k ++ ) {
 
-					const a = F[ i ][ k ], b = F[ i + 1 ][ k ], c = F[ i + 1 ][ k + 1 ], d = F[ i ][ k + 1 ];
-					g.quad( a.i, b.i, c.i, d.i, kind, [ a.uv, b.uv, c.uv, d.uv ], [ a.n, b.n, c.n, d.n ] );
+					if ( ! there( i, k ) ) continue;
+					const a = F[ i ].ring[ k ], b = F[ i + 1 ].ring[ k ], c = F[ i + 1 ].ring[ k + 1 ], d = F[ i ].ring[ k + 1 ];
+					// (each triangle's first edge along the way: the physics follows it on a track to ride)
+					g.tri( a.i, b.i, c.i, kind, [ a.uv, b.uv, c.uv ], [ a.n, b.n, c.n ] ); g.tri( c.i, d.i, a.i, kind, [ c.uv, d.uv, a.uv ], [ c.n, d.n, a.n ] );
 					g.quad( a.o, d.o, c.o, b.o, KIND.side );
-					if ( k === 0 ) g.quad( a.i, a.o, b.o, b.i, KIND.rail );
-					if ( k === n - 1 ) g.quad( c.i, c.o, d.o, d.i, KIND.rail );
-					if ( i === 0 ) g.quad( d.i, d.o, a.o, a.i, KIND.rail );
-					if ( i === F.length - 2 ) g.quad( b.i, b.o, c.o, c.i, KIND.rail );
+					if ( ! there( i, k - 1 ) ) g.quad( a.i, a.o, b.o, b.i, KIND.rail );
+					if ( ! there( i, k + 1 ) ) g.quad( c.i, c.o, d.o, d.i, KIND.rail );
+					if ( ! there( i - 1, k ) ) g.quad( d.i, d.o, a.o, a.i, KIND.rail );
+					if ( ! there( i + 1, k ) ) g.quad( b.i, b.o, c.o, c.i, KIND.rail );
 
 				}
 				return S;
@@ -270,6 +309,30 @@ export function buildStage( level ) {
 				return S;
 
 			},
+			track( x, y, z, o = {} ) { return createTrack( S, g, stage, x, y, z, o ); },
+			asteroid( x, y, z, r = 1.2, move = () => ( {} ) ) {
+
+				const m = S.moving( x, y, z, move ).group, k = x * 1.7 + z * 0.9, A = 8, B = 13;
+				const p = ( i, j ) => { const a = i / A * Math.PI, t = ( j % B ) / B * Math.PI * 2, d = [ Math.sin( a ) * Math.sin( t ), Math.cos( a ), Math.sin( a ) * Math.cos( t ) ], q = r * ( 1 + 0.13 * Math.sin( d[ 0 ] * 3.1 + k ) + 0.11 * Math.sin( d[ 1 ] * 4.3 + k * 2 ) + 0.1 * Math.sin( d[ 2 ] * 3.7 - k ) ); return d.map( ( v ) => v * q ); };
+				m.pieces.push( 0 );
+				for ( let i = 0; i < A; i ++ ) for ( let j = 0; j < B; j ++ ) { const a = p( i, j ), b = p( i + 1, j ), c = p( i + 1, j + 1 ), d = p( i, j + 1 ); if ( i < A - 1 ) m.tri( a, b, c, KIND.rock ); if ( i ) m.tri( a, c, d, KIND.rock ); }
+				return S;
+
+			},
+			satellite( x, y, z, { reach = 6, speed = 1, arms = 2, upright = false, phase = 0 } = {} ) {
+
+				const B = S.moving( x, y, z, ( T ) => ( { [ upright ? 'roll' : 'yaw' ]: phase + speed * T } ) ), o = ( kind ) => ( { kind, side: kind } );
+				if ( upright ) B.box( 0, 0.7, 0, 1.4, 1.5, { h: 1.4, ...o( KIND.wall ) } ); else B.disc( 0, 1.9, 0, 0.85, { h: 1.9, n: 8, ...o( KIND.wall ) } ).disc( 0, 2.5, 0, 1.3, { h: 0.2, n: 18, ...o( KIND.rail ) } ).disc( 0, 2.4, 0, 0.16, { h: 0.6, n: 6, ...o( KIND.rail ) } );
+				const l = reach - 1, mid = 1 + l / 2, tall = upright ? 1.3 : 0.75, up = upright ? tall / 2 : 0.95;
+				for ( const k of [ - 1, 1 ] ) {
+
+					B.box( k * mid, up, 0, l, 0.3, { h: tall, ...o( KIND.solar ) } ); B.box( k * 0.85, up - tall / 2 + 0.12, 0, 0.7, 0.24, { h: 0.24, ...o( KIND.rail ) } );
+					if ( arms === 4 && upright ) B.box( 0, k > 0 ? 1 + l : - 1, 0, tall, 0.3, { h: l, ...o( KIND.solar ) } ); else if ( arms === 4 ) B.box( 0, up, k * mid, 0.3, l, { h: tall, ...o( KIND.solar ) } );
+
+				}
+				return S;
+
+			},
 			moving( x, y, z, move, yaw = 0 ) {
 
 				const m = group( x, y, z, yaw, move );
@@ -282,6 +345,7 @@ export function buildStage( level ) {
 			banana( x, y, z ) { bananas.push( { x, y: y + 0.75, z, worth: 1 } ); return S; },
 			bananas( a, b, n ) { for ( let i = 0; i < n; i ++ ) { const f = n > 1 ? i / ( n - 1 ) : 0; S.banana( ...a.map( ( v, k ) => v + ( b[ k ] - v ) * f ) ); } return S; },
 			ring( x, y, z, r, n ) { for ( let i = 0; i < n; i ++ ) S.banana( x + Math.sin( i / n * 6.283 ) * r, y, z + Math.cos( i / n * 6.283 ) * r ); return S; },
+			fruit( [ x, y, z ], worth = 1 ) { bananas.push( { x, y, z, worth } ); return S; }, // (just there)
 			bunch( x, y, z ) { bananas.push( { x, y: y + 0.85, z, worth: 10 } ); return S; }
 
 		};
@@ -306,11 +370,17 @@ export function buildStage( level ) {
 
 	}
 
+	if ( stage.posts.length ) { // (a coaster's legs, down to the ground: only to look at)
+
+		let low = Infinity; for ( let i = 1; i < groups[ 0 ].pos.length; i += 3 ) low = Math.min( low, groups[ 0 ].pos[ i ] );
+		for ( const post of stage.posts ) post( low - 15 );
+
+	}
 	const box = { x0: Infinity, y0: Infinity, z0: Infinity, x1: - Infinity, y1: - Infinity, z1: - Infinity };
 	for ( const g of groups ) {
 
 		const p = g.move?.( 0 ), ox = g.x + ( p?.x ?? 0 ), oy = g.y + ( p?.y ?? 0 ), oz = g.z + ( p?.z ?? 0 );
-		for ( let i = 0; i < g.pos.length; i += 3 ) { box.x0 = Math.min( box.x0, g.pos[ i ] + ox ); box.x1 = Math.max( box.x1, g.pos[ i ] + ox ); box.y0 = Math.min( box.y0, g.pos[ i + 1 ] + oy ); box.y1 = Math.max( box.y1, g.pos[ i + 1 ] + oy ); box.z0 = Math.min( box.z0, g.pos[ i + 2 ] + oz ); box.z1 = Math.max( box.z1, g.pos[ i + 2 ] + oz ); }
+		if ( ! g.deco ) for ( let i = 0; i < g.pos.length; i += 3 ) { box.x0 = Math.min( box.x0, g.pos[ i ] + ox ); box.x1 = Math.max( box.x1, g.pos[ i ] + ox ); box.y0 = Math.min( box.y0, g.pos[ i + 1 ] + oy ); box.y1 = Math.max( box.y1, g.pos[ i + 1 ] + oy ); box.z0 = Math.min( box.z0, g.pos[ i + 2 ] + oz ); box.z1 = Math.max( box.z1, g.pos[ i + 2 ] + oz ); }
 		// pieces that lie in one another, face on face: each is given a layer of its own, drawn that bit nearer (stage-view.js), so
 		// one always wins and they don't flicker. Moving ones over still ones
 		const starts = [ ...g.pieces, g.kind.length ], L = new Float32Array( g.kind.length ), P = [];
@@ -328,6 +398,7 @@ export function buildStage( level ) {
 		delete g.tri; delete g.quad; delete g.pieces;
 
 	}
+	delete stage.posts; delete stage.group;
 	stage.box = box;
 	stage.low = box.y0 - 5; // (below this: fallen off)
 	return stage;

@@ -5,15 +5,15 @@
 //   const M = createMatch( { roster: () => [ { id, active } ], stage: ( course, i ) => ( { limit, bananas } ) } )
 //   M.update( dt )     every frame          M.state            { phase, t, course, idx, n, … }
 //   M.act( from, a, { ownerId } )           something a player asks for or did:
-//        { type: 'opts', opts } { type: 'course', course } { type: 'start', course } (−1: a random mix) { type: 'next' } { type: 'lobby' }      (the host's)
+//        { type: 'opts', opts } { type: 'course', course, only } { type: 'start', course } (course −1: a random mix; only: just that level of it, −1: all) { type: 'next' } { type: 'lobby' }      (the host's)
 //        { type: 'goal', n, t } { type: 'banana', n, i } { type: 'fall', n }                      (anyone's own; n: which stage)
 //   M.clock()          the stage's clock, s: what the moving parts follow; below 0 while counting down
 //
-// Phases: lobby → ready (3.5 s) → play → results (7 s) → ready … → final → lobby
+// Phases: lobby → ready (3.5 s) → play → results (7 s) → ready … → final → lobby   (just one level: hardly any results, final has them)
 
 export const READY = 3.5, RESULTS = 7, HURRY = 30; // s (HURRY: what's left for the others once someone's in, at most)
 export const PLACE = [ 100, 80, 65, 50, 40, 30, 20, 10 ];
-const FINAL = 60;
+const FINAL = 60, BRIEF = 1.6; // (BRIEF: the results of just one level, before the end says it all)
 
 export const MIX = - 1, COUNTS = [ 5, 10, 20, 0 ]; // a random mix, from every course; how many of them (0: all there are)
 export const LIVES = [ 0, 1, 2, 3, 5 ]; // falls a stage before you're out of it (0: no limit)
@@ -21,7 +21,7 @@ const LIMITS = [ 0, 30, 60, 90, 120 ];
 
 export function createMatch( { roster, stage, stages = ( c ) => 6, courses = 1, random = Math.random } ) {
 
-	let S = { tick: 0, phase: 'lobby', t: 0, pick: 0, list: [], at: 0, course: 0, idx: 0, n: 0, end: 0, over: false, opts: { collide: true, limit: 0, jump: 0, boost: false, count: 10, lives: 0 }, players: {}, taken: {} };
+	let S = { tick: 0, phase: 'lobby', t: 0, pick: 0, only: - 1, list: [], at: 0, course: 0, idx: 0, n: 0, end: 0, over: false, opts: { collide: true, limit: 0, jump: 0, boost: false, count: 10, lives: 0 }, players: {}, taken: {} };
 	const M = { running: false, changed: false, onEvent: () => {} };
 	const fresh = () => ( { s: 0, b: 0, f: 0, done: null, out: false, pts: 0 } );
 	let acc = 0;
@@ -38,6 +38,7 @@ export function createMatch( { roster, stage, stages = ( c ) => 6, courses = 1, 
 	// the stages to come, [ course, number ]: a course in its order, or any from anywhere, none twice (last time's come last)
 	const deal = () => {
 
+		if ( S.pick !== MIX && S.only >= 0 ) return [ [ S.pick, S.only ] ];
 		if ( S.pick !== MIX ) return Array.from( { length: stages( S.pick ) }, ( _, i ) => [ S.pick, i ] );
 		const all = [], had = new Set( S.list.map( String ) );
 		for ( let c = 0; c < courses; c ++ ) for ( let i = 0; i < stages( c ); i ++ ) all.push( [ c, i ] );
@@ -75,7 +76,7 @@ export function createMatch( { roster, stage, stages = ( c ) => 6, courses = 1, 
 			if ( ! S.over && here.length && ! left.length && Object.values( S.players ).some( ( p ) => p.done !== null || p.out ) ) { S.over = true; S.end = Math.min( S.end, S.t + 2 ); M.changed = true; }
 			if ( S.t >= S.end ) go( 'results' );
 
-		} else if ( S.phase === 'results' && S.t >= RESULTS ) { if ( S.at + 1 < S.list.length ) begin( S.at + 1 ); else go( 'final' ); }
+		} else if ( S.phase === 'results' && S.t >= ( S.list.length > 1 ? RESULTS : BRIEF ) ) { if ( S.at + 1 < S.list.length ) begin( S.at + 1 ); else go( 'final' ); }
 		else if ( S.phase === 'final' && S.t >= FINAL ) go( 'lobby' );
 
 	};
@@ -99,8 +100,8 @@ export function createMatch( { roster, stage, stages = ( c ) => 6, courses = 1, 
 			switch ( a.type ) {
 
 				case 'opts': if ( ! host || S.phase !== 'lobby' ) return false; { const o = { ...S.opts, ...a.opts }; S.opts = { collide: o.collide !== false, limit: LIMITS.includes( o.limit ) ? o.limit : 0, jump: [ 1, 2 ].includes( o.jump ) ? o.jump : 0, boost: o.boost === true, count: COUNTS.includes( o.count ) ? o.count : 10, lives: LIVES.includes( o.lives ) ? o.lives : 0 }; } break;
-				case 'course': if ( ! host || S.phase !== 'lobby' || ! known( a.course ) ) return false; S.pick = a.course; break;
-				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; if ( known( a.course ) ) S.pick = a.course; for ( const p of Object.values( S.players ) ) p.s = 0; S.list = deal(); begin( Math.max( 0, Math.min( S.list.length - 1, a.idx | 0 ) ) ); break;
+				case 'course': if ( ! host || S.phase !== 'lobby' || ! known( a.course ) ) return false; { const n = stages( a.course ), k = a.only ?? ( S.only < 0 ? - 1 : a.course === S.pick ? S.only : 0 ); S.pick = a.course; S.only = a.course !== MIX && Number.isInteger( k ) && k >= 0 && k < n ? k : - 1; } break;
+				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; if ( known( a.course ) && a.course !== S.pick ) { S.pick = a.course; S.only = - 1; } for ( const p of Object.values( S.players ) ) p.s = 0; S.list = deal(); begin( Math.max( 0, Math.min( S.list.length - 1, a.idx | 0 ) ) ); break;
 				case 'next': if ( ! host ) return false; if ( S.phase === 'play' ) go( 'results' ); else if ( S.phase === 'results' ) S.t = RESULTS; else return false; break;
 				case 'lobby': if ( ! host || S.phase === 'lobby' ) return false; go( 'lobby' ); S.n ++; S.taken = {}; break;
 				case 'goal':
@@ -133,7 +134,7 @@ export function createMatch( { roster, stage, stages = ( c ) => 6, courses = 1, 
 
 			if ( ! snap || ( M.running && ! force ) ) return;
 			const was = S, late = was.t - snap.t;
-			S = JSON.parse( JSON.stringify( snap ) );
+			S = JSON.parse( JSON.stringify( snap ) ); S.only ??= - 1;
 			if ( was.phase === S.phase && was.n === S.n && late > 0 && late < 0.4 ) S.t = was.t - late * 0.03;
 
 		}

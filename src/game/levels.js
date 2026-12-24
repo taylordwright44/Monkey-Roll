@@ -1,6 +1,6 @@
 // The courses and their stages (stage.js builds them). Every one can be finished: test/levels.test.js rolls a bot through
 // each, along its route.
-import { buildStage, smoothLine, KIND } from './stage.js';
+import { buildStage, smoothLine, pipeLine, KIND } from './stage.js';
 
 const { sin, cos, PI, abs, max, min, floor } = Math;
 const smooth = ( t ) => { t = max( 0, min( 1, t ) ); return t * t * ( 3 - 2 * t ); };
@@ -10,6 +10,9 @@ const pad = ( S, x = 0, y = 0, z = 0 ) => { S.start( x, y, z + 0.7 ); S.box( x, 
 // (for the bot: at speed v until it's past z; round a loop at z and out to the side)
 const past = ( z, v ) => ( { v, on: ( b ) => b.z > z } ), round = ( z, x, v = 21 ) => ( { v, on: ( b ) => b.z > z + 3 && b.x > x } );
 const end = ( S, x, y, z, yaw = 0, w = 7 ) => { S.box( x, y, z, w, 8, { yaw } ); S.goal( x, y, z, yaw ); };
+
+// a track's end: a straight, and the goal (route: and the bot's way over it all)
+const run = ( S, t, route = true ) => { if ( route ) S.route( [ 0, 0, { track: t, v: 30 } ] ); const { x, y, z, yaw } = t.end(), s = sin( yaw ), c = cos( yaw ), at = ( d ) => [ x + s * d, y, z + c * d ]; S.path( [ at( 0 ), at( 9 ), [ ...at( 18 ), 4.2 ] ], { w: t.w, rail: 2 } ); end( S, ...at( 22 ), yaw, 8 ); for ( const d of [ 4, 8, 12 ] ) S.banana( ...at( d ) ); S.route( [ x + s * 14, z + c * 14, { v: 12, r: 3 } ], [ x + s * 28, z + c * 28, { v: 10 } ] ); };
 
 export const COURSES = [
 	{ name: 'Meadow', level: 'Easy', theme: 'meadow', stages: [
@@ -639,6 +642,175 @@ export const COURSES = [
 			S.route( [ 0, 42, past( 41, 13 ) ], [ 2.4, 56, { v: 24, on: ( b ) => b.z > 49 && b.x > 3 } ], [ 4.8, 78, past( 74, 19 ) ], [ 4.8, 95.4, { v: 7, r: 0.7, wait: ( T ) => lift( T ) < 0.01 && lift( T + 1 ) < 0.02 } ], [ 4.8, 99.9, { v: 6, r: 0.8, wait: ( T ) => lift( T ) > 4.99 && lift( T + 0.7 ) > 4.9 } ],
 				[ 4.8, 124, past( 122, 9 ) ], [ 7, 138, { v: 20, on: ( b ) => b.z > 131 && b.x > 7.6 } ], [ 9.4, 144, past( 141, 18 ) ], [ 7, 158, { v: 20, on: ( b ) => b.z > 149 && b.x < 6.6 } ], [ 4.8, 186, past( 182, 21 ) ], [ 4.8, 204, { v: 11 } ] );
 
+		} },
+		{ name: 'Upside Downhill', limit: 75, make( S ) {
+
+			const ride = { kind: KIND.ride, w: 5, rail: 2 }, t = PI / 2 * 0.96;
+			pad( S, 0, 44, 0 );
+			// (straight down; along a wall, along the other; into a cave with less and less floor; out, right round, and home)
+			const hill = [ [ 0, 44, 3.4 ], [ 0, 43.4, 8 ], [ 0, 38, 16 ], [ 0, 25, 34 ], [ 0, 20, 45 ], [ 0, 19, 54, 5, 0 ], [ 0, 18.6, 68, 5, t ], [ 0, 18, 88, 5, t ], [ 0, 17.6, 101, 5, 0 ], [ 0, 17.2, 114, 5, - t ], [ 0, 16.6, 134, 5, - t ], [ 0, 16, 148, 5, 0 ], [ 0, 15.6, 154, 5, 0 ] ];
+			S.path( hill, ride );
+			const cave = [ [ 0, 15.6, 154, 0.08 ], [ 0, 15, 160, 0.5 ], [ 0, 14, 172, PI ], [ 0, 12, 196, PI ], [ 9, 9.5, 226, PI ], [ 9, 7, 256, PI ], [ 2, 4.6, 284, PI ], [ 0, 3.4, 302, PI ], [ 0, 3, 314, 0.5 ], [ 0, 3, 320, 0.08 ] ], tube = { r: 3.8, mouth: 5 };
+			const F = pipeLine( cave, tube ).F, at = ( f, a, up = 0.75 ) => F[ min( F.length - 1, floor( f * F.length ) ) ].at( a, up );
+			S.pipe( cave, { ...tube, kind: KIND.ride, gaps: [ [ 0.27, 0.35, - 0.9, 0.9 ], [ 0.5, 0.61, - 0.7, 2.2 ], [ 0.74, 0.83, - 1.9, 1.9 ] ] } );
+			const screw = [ [ 0, 3, 320, 5, 0 ], [ 0, 2.8, 326, 5, 0 ], [ 0, 2, 368, 5, 2 * PI ], [ 0, 1.8, 376, 5, 2 * PI ] ];
+			S.path( screw, ride );
+			S.path( [ [ 0, 1.8, 376 ], [ 0, 1.8, 390 ], [ 0, 1.8, 408, 4 ] ], { w: 5, rail: 2 } ); S.box( 0, 1.8, 416, 9, 16 ); S.goal( 0, 1.8, 414, 0 );
+			const round = [ [ 0.12, 0 ], [ 0.18, - 0.8 ], [ 0.24, - 1.6 ], [ 0.3, - 1.6 ], [ 0.36, - 1.6 ], [ 0.43, - 1.7 ], [ 0.5, - 1.7 ], [ 0.56, - 1.7 ], [ 0.62, - 1.9 ], [ 0.68, - 2.6 ], [ 0.74, - 3 ], [ 0.8, - 3 ], [ 0.86, - 1.8 ], [ 0.92, - 0.6 ] ];
+			for ( const [ f, a ] of round ) if ( f !== 0.8 ) S.fruit( at( f, f === 0.74 ? - 2.5 : a ) );
+			S.fruit( at( 0.8, - 3, 0.85 ), 10 );
+			S.bananas( [ 0, 36, 18.5 ], [ 0, 26.2, 32.4 ], 4 ); S.fruit( [ - 0.75, 18.3, 78 ] ); S.fruit( [ 0.75, 16.9, 124 ] ); S.bananas( [ 0, 1.8, 382 ], [ 0, 1.8, 404 ], 5 );
+			const mid = [ ...smoothLine( hill ), ...smoothLine( screw ) ], z = ( f ) => at( f, 0 )[ 2 ];
+			S.route( [ 0, 156, { v: 30, mid, on: ( b ) => b.z > 158 } ], ...round.map( ( [ , a ], i ) => [ 0, 400, { v: 30, round: a, on: ( b ) => b.z > z( round[ min( i + 1, round.length - 1 ) ][ 0 ] - 0.05 ) } ] ), [ 0, 330, { v: 30, round: 0, on: ( b ) => b.z > 321 } ], [ 0, 380, { v: 30, mid, on: ( b ) => b.z > 374 } ], [ 0, 392, { v: 12, on: ( b ) => b.z > 385 } ], [ 0, 402, { v: 9, on: ( b ) => b.z > 398 } ], [ 0, 422, { v: 9 } ] );
+
+		} }
+	] },
+	{ name: 'Outer Space', level: 'Floaty', theme: 'space', gravity: 0.4, stages: [
+		{ name: 'Small Step', make( S ) {
+
+			pad( S, 0, 6, 0 );
+			S.path( [ [ 0, 6, 3.5 ], [ 0, 6, 15 ] ], { w: 6 } );
+			S.box( 0, 4, 25, 9, 11 ); S.box( 0, 2, 41, 9, 11 ); // (two small steps, down)
+			S.asteroid( - 7.5, 5.5, 20, 1.6, ( T ) => ( { yaw: T * 0.3, y: sin( T * 0.5 ) } ) ); S.asteroid( 8, 3.5, 34, 2.1, ( T ) => ( { yaw: - T * 0.25, y: sin( T * 0.4 + 2 ) } ) );
+			const t = S.track( 0, 2, 46.5, { kind: KIND.glide } );
+			t.go( 10, { boost: true } ).go( 46, { turn: PI / 2, bank: 1.4, fruit: 5 } ).go( 8 ).go( 46, { turn: - PI / 2, bank: 1.4, fruit: 5, bunch: true } ).go( 8 );
+			S.bananas( [ 0, 6, 8 ], [ 0, 6, 14 ], 3 ); S.bananas( [ - 2, 4, 25 ], [ 2, 4, 25 ], 3 ); S.ring( 0, 2, 41, 2.6, 5 );
+			S.route( [ 0, 18, { v: 7, on: ( b ) => b.z > 16 } ], [ 0, 26 ], [ 0, 34, { v: 7, on: ( b ) => b.z > 32 } ], [ 0, 42 ], [ 0, 46, { v: 8, on: ( b ) => b.z > 45 } ] );
+			run( S, t );
+
+		} },
+		{ name: 'Satellite Spin', limit: 90, make( S ) {
+
+			pad( S, 0, 8, 0 );
+			S.path( [ [ 0, 8, 3.5 ], [ 0, 8, 9 ] ], { w: 5 } );
+			// one lying flat: its wings sweep a round floor. In behind one wing, round with it, out the other side
+			const flat = { x: 0, z: 17, w: 0.75 };
+			S.disc( flat.x, 8, flat.z, 8.5 ); S.satellite( flat.x, 8, flat.z, { reach: 8, speed: flat.w } );
+			S.path( [ [ 0, 8, 25 ], [ 0, 8, 52 ] ], { w: 6.4 } );
+			// two upright, across the way like fans
+			S.satellite( 0, 8, 33, { reach: 4.4, speed: 1.3, upright: true } ); S.satellite( 0, 8, 43, { reach: 4.4, speed: - 1.3, upright: true, phase: 0.6 } );
+			S.ring( 0, 8, 17, 6, 8 ); S.bananas( [ 2.1, 8, 36 ], [ 2.1, 8, 40 ], 3 ); S.bunch( - 2, 8, 48.5 );
+			const t = S.track( 0, 8, 51.8, { kind: KIND.glide, w: 5 } );
+			t.go( 12, { boost: true, fruit: 2 } ).go( 40, { roll: 1, heart: 1.2, fruit: 4 } ).go( 8 ).go( 50, { turn: - 1.2, bank: 1.45, rise: - 3, fruit: 5 } ).go( 8 );
+			// (for the bot: halfway between the wings, on a circle)
+			const turn = ( T ) => { const a = ( ( flat.w * T + PI / 2 ) % ( 2 * PI ) + 2 * PI ) % ( 2 * PI ); return a; }, at = ( T, k ) => { const a = flat.w * T + PI / 2 + k * PI; return [ flat.x + cos( a ) * 5.5, flat.z - sin( a ) * 5.5 ]; };
+			const near = ( T, k ) => Math.hypot( at( T, k )[ 0 ], at( T, k )[ 1 ] - 11.5 );
+			const swing = ( s, w, ph ) => ( T ) => ( ( ( ( s * ( ph + w * T ) ) % PI ) + PI ) % PI );
+			const fan = ( z, x, s, w, ph ) => [ [ x, z - 2.6, { v: 5, r: 0.5, wait: ( T ) => { const q = swing( s, w, ph )( T ); return q > 0.75 && q < 1.35; } } ], [ x, z + 2.5, { v: 8 } ] ];
+			let k = 0;
+			S.route( [ 0, 7.4, { v: 5, r: 0.6, wait: ( T ) => { k = near( T, 0 ) < near( T, 1 ) ? 0 : 1; return near( T, k ) < 2.2 && at( T, k )[ 0 ] < 0; } } ],
+				[ 0, 0, { v: 3, at: ( T ) => at( T, k ), on: ( b ) => b.z > 20.5 } ], [ 0, 27, { v: 7, on: ( b ) => b.z > 25.5 } ],
+				...fan( 33, 2, 1, 1.3, 0 ), ...fan( 43, 2, 1, - 1.3, 0.6 ), [ 0, 53, { v: 8, on: ( b ) => b.z > 50.5 } ] );
+			run( S, t );
+
+		} },
+		{ name: 'Asteroid Belt', limit: 90, make( S ) {
+
+			pad( S, 0, 10, 0 );
+			S.path( [ [ 0, 10, 3.5 ], [ 0, 10, 8 ] ], { w: 5 } );
+			// rocks drift over a wide floor, to and fro
+			S.box( 0, 10, 22, 15, 28 );
+			const drift = ( z, s, w, ph ) => S.asteroid( 0, 11.1, z, 1.5, ( T ) => ( { x: 6.4 * s * sin( T * w + ph ), yaw: T * 0.8 } ) );
+			drift( 14, 1, 0.8, 0 ); drift( 21, - 1, 0.7, 1 ); drift( 28, 1, 0.9, 2 );
+			for ( const [ x, y, z, r ] of [ [ - 13, 12, 12, 2.6 ], [ 13, 8, 26, 3.2 ], [ - 14, 7, 34, 2.2 ] ] ) S.asteroid( x, y, z, r, ( T ) => ( { yaw: T * 0.2 + z, y: sin( T * 0.3 + z ) } ) );
+			S.bananas( [ - 5, 10, 17.5 ], [ 5, 10, 17.5 ], 5 ); S.bananas( [ - 5, 10, 24.5 ], [ 5, 10, 24.5 ], 5 );
+			// and hang over the track beyond: round them
+			const t = S.track( 0, 10, 35.8, { kind: KIND.glide, w: 6 } );
+			t.go( 14, { boost: true } ).go( 26, { by: 0.7, rocks: [ [ 0.7, - 0.45, 1.3 ] ], fruit: 3 } ).go( 30, { by: - 0.7, rocks: [ [ 0.75, 0.45, 1.3 ] ], fruit: 3 } )
+				.go( 54, { turn: 1.9, bank: 1.45, by: 0, rise: - 4, fruit: 4 } ).go( 28, { by: 0.7, rocks: [ [ 0.7, - 0.45, 1.3 ] ], fruit: 3 } ).go( 40, { roll: - 1, heart: 1, by: 0, fruit: 3, bunch: true } ).go( 10 );
+			const clear = ( z, s, w, ph ) => ( T, b ) => { const x = 6.4 * s * sin( ( T + 0.5 ) * w + ph ); return abs( x - b.x ) > 3.4; };
+			S.route( [ 0, 10.6, { v: 6, r: 0.6, wait: clear( 14, 1, 0.8, 0 ) } ], [ 0, 17.6, { v: 7, r: 0.7, wait: clear( 21, - 1, 0.7, 1 ) } ], [ 0, 24.5, { v: 7, r: 0.7, wait: clear( 28, 1, 0.9, 2 ) } ], [ 0, 32 ], [ 0, 37, { v: 8, on: ( b ) => b.z > 35 } ] );
+			run( S, t );
+
+		} },
+		{ name: 'The Far Side', limit: 90, make( S ) {
+
+			pad( S, 0, 12, 0 );
+			const a = S.track( 0, 12, 3.4, { kind: KIND.glide } );
+			a.go( 22, { boost: true, fruit: 3 } );
+			S.route( [ 0, 0, { track: a, v: 30 } ] ); const e = a.end(), z = e.z;
+			// a long tube, ridden on the outside: under it where there's no top, over it where there's no bottom
+			const pts = [ [ 0, 12, z ], [ 0, 12, z + 30 ], [ - 6, 11.4, z + 62 ], [ - 6, 10.6, z + 94 ], [ 0, 10, z + 126 ], [ 0, 10, z + 150 ] ], tube = { r: 4.2, outside: true }, F = pipeLine( pts, { ...tube, arc: PI } ).F, at = ( f, q, up = 0.75 ) => F[ min( F.length - 1, floor( f * F.length ) ) ].at( q, up );
+			S.pipe( pts, { ...tube, kind: KIND.ride, gaps: [ [ 0.24, 0.34, - 1.1, 1.1 ], [ 0.46, 0.56, - 0.6, 2.6 ], [ 0.72, 0.82, 0.1, 3.1 ] ] } );
+			const way = [ [ 0.06, 0 ], [ 0.13, 0.9 ], [ 0.2, 2 ], [ 0.28, 2.2 ], [ 0.35, 3.1 ], [ 0.42, - 2.2 ], [ 0.5, - 1.8 ], [ 0.57, - 1.3 ], [ 0.63, - 1.3 ], [ 0.7, - 1.4 ], [ 0.78, - 1.4 ], [ 0.86, - 0.6 ], [ 0.93, 0 ] ];
+			for ( const [ f, q ] of way ) if ( f !== 0.28 ) S.fruit( at( f, q ) );
+			S.fruit( at( 0.28, 2.2, 0.85 ), 10 );
+			for ( const [ x, y, dz, r ] of [ [ 13, 14, 30, 3 ], [ - 18, 8, 60, 4 ], [ 11, 6, 90, 3.4 ], [ - 14, 15, 120, 2.6 ] ] ) S.asteroid( x, y, z + dz, r, ( T ) => ( { yaw: T * 0.15 + dz, y: sin( T * 0.3 + dz ) } ) );
+			S.route( ...way.map( ( [ , q ], i ) => [ 0, z + 400, { v: 30, round: q, outside: true, on: ( b ) => b.z > at( way[ min( i + 1, way.length - 1 ) ][ 0 ] - 0.05, 0 )[ 2 ] } ] ), [ 0, z + 170, { v: 30, round: 0, outside: true, on: ( b ) => b.z > z + 149 } ] );
+			const t = S.track( 0, 10, z + 150, { kind: KIND.glide } );
+			t.go( 12, { boost: true } ).go( 44, { loop: 1, shift: 7, fruit: 4 } ).go( 10 );
+			run( S, t );
+
+		} },
+		{ name: 'Zero G', limit: 100, make( S ) {
+
+			pad( S, 0, 16, 0 );
+			const t = S.track( 0, 16, 3.4, { kind: KIND.glide, w: 5 } );
+			t.go( 14, { boost: true } ).go( 40, { roll: 1, heart: 1.4, fruit: 4 } ).go( 8 ).go( 60, { turn: PI, bank: 1.5, rise: - 3, fruit: 5 } ).go( 14, { boost: true } )
+				.go( 44, { loop: 1, shift: - 7, fruit: 4 } ).go( 10 ).go( 76, { turn: - PI, bank: 1.5, rise: - 3, by: 0.5, open: [ - 1, - 0.2, 0.35, 0.65 ], fruit: 5 } ).go( 14, { boost: true, by: - 0.55 } ).go( 24, { by: - 0.6, open: [ - 0.2, 1 ], fruit: 3 } )
+				.go( 60, { roll: - 2, heart: 0.8, by: 0, fruit: 5, bunch: true } ).go( 30, { by: 0.7, rocks: [ [ 0.7, - 0.45, 1.2 ] ], fruit: 3 } ).go( 12, { by: 0 } );
+			S.route( [ 0, 0, { track: t, v: 30 } ] ); const e = t.end();
+			// off the end and over: it's a long way, but there's hardly any gravity
+			const X = e.x, Z = e.z; S.box( X, e.y - 5, Z + 21, 14, 26 );
+			S.satellite( X, e.y - 5, Z + 42, { reach: 4.4, speed: 1.1, upright: true, arms: 4 } );
+			S.path( [ [ X, e.y - 5, Z + 34 ], [ X, e.y - 5, Z + 52 ] ], { w: 6.4 } ); end( S, X, e.y - 5, Z + 56 );
+			S.bananas( [ X - 3, e.y - 5, Z + 27 ], [ X + 3, e.y - 5, Z + 27 ], 4 );
+			const q = ( T ) => ( ( ( 1.1 * T ) % ( PI / 2 ) ) + PI / 2 ) % ( PI / 2 );
+			S.route( [ X, Z + 30, { v: 8 } ], [ X + 2, Z + 39.3, { v: 5, r: 0.5, wait: ( T ) => q( T ) > 0.55 && q( T ) < 0.8 } ], [ X + 2, Z + 44.5, { v: 9 } ], [ X, Z + 50 ], [ X, Z + 60 ] );
+
+		} }
+	] },
+	{ name: 'Carnival', level: 'Wild', theme: 'carnival', stages: [
+		{ name: 'Little Dipper', make( S ) {
+
+			pad( S, 0, 16, 0 );
+			const t = S.track( 0, 16, 3.4 );
+			t.go( 6 ).go( 30, { rise: - 12, fruit: 4 } ).go( 6 ).go( 20, { rise: 5, fruit: 2 } ).go( 20, { rise: - 5, fruit: 2 } ).go( 44, { turn: PI / 2, bank: 1.3, fruit: 5 } ).go( 8, { bunch: true } )
+				.go( 18, { rise: 4 } ).go( 18, { rise: - 4 } ).go( 44, { turn: - PI / 2, bank: 1.3, fruit: 5 } ).go( 8 );
+			S.route( [ 0, 0, { track: t, v: 30 } ] ); run( S, t, false );
+
+		} },
+		{ name: 'Loop-de-Loop', make( S ) {
+
+			pad( S, 0, 24, 0 );
+			const t = S.track( 0, 24, 3.4 );
+			t.go( 6 ).go( 36, { rise: - 20, fruit: 4 } ).go( 8 ).go( 42, { loop: 1, shift: 6.5, fruit: 5 } ).go( 14, { boost: true } ).go( 42, { loop: 1, shift: - 6.5, fruit: 5 } ).go( 14, { boost: true } )
+				.go( 44, { roll: 1, heart: 1.5, fruit: 4, bunch: true } ).go( 10 );
+			S.route( [ 0, 0, { track: t, v: 30 } ] ); run( S, t, false );
+
+		} },
+		{ name: 'Teacups', limit: 90, make( S ) {
+
+			pad( S, 0, 20, 0 );
+			// three big saucers turning, each its own way, a teapot on the middle one
+			const cup = ( x, z, r, w ) => S.moving( x, 20, z, ( T ) => ( { yaw: T * w } ) ).disc( 0, 0, 0, r );
+			cup( 0, 9.2, 5.5, 0.7 ); cup( 5, 19.6, 5.8, - 0.8 ).wall( 0, 0, 0, 1.8, 1.8, 1.6 ); cup( 0, 30.2, 5.6, 0.7 );
+			S.ring( 0, 20, 9.2, 3, 5 ); S.ring( 5, 20, 19.6, 4, 7 ); S.ring( 0, 20, 30.2, 3, 5 );
+			const t = S.track( 0, 20, 36 );
+			t.go( 7 ).go( 34, { rise: - 15, fruit: 3 } ).go( 8 ).go( 100, { turn: - 2 * PI, bank: 1.45, rise: - 5, ease: 0.2, fruit: 6, bunch: true } ).go( 10 );
+			S.route( [ 0, 9 ], [ 2.4, 14.3, { r: 0.8 } ], [ 1.6, 19.4, { r: 0.8 } ], [ 2.5, 24.9, { r: 0.8 } ], [ 0, 30 ], [ 0, 37, { v: 6, on: ( b ) => b.z > 35.6 } ] );
+			run( S, t );
+
+		} },
+		{ name: 'Helter-Skelter', limit: 80, make( S ) {
+
+			pad( S, 0, 40, 0 );
+			const t = S.track( 0, 40, 3.4, { w: 5.2 } ), half = PI;
+			// round and round, down, with half the track gone now and then: first the outside, then the inside
+			t.go( 6 ).go( 30, { rise: - 12, fruit: 3 } ).go( 6 ).go( 64, { turn: half * 1.5, bank: 1.45, rise: - 6, ease: 0.2, fruit: 4 } ).go( 14, { by: 0.6 } ).go( 30, { by: 0.6, open: [ - 1, 0.1 ], fruit: 4 } )
+				.go( 64, { turn: half * 1.5, bank: 1.45, rise: - 6, ease: 0.2, by: - 0.6, fruit: 4 } ).go( 30, { by: - 0.6, open: [ - 0.1, 1 ], fruit: 4 } ).go( 12, { boost: true, by: 0 } ).go( 70, { turn: - half, bank: 1.45, rise: - 6, by: 0, fruit: 5, bunch: true } ).go( 10 );
+			S.route( [ 0, 0, { track: t, v: 30 } ] ); run( S, t, false );
+
+		} },
+		{ name: 'The Big One', limit: 100, make( S ) {
+
+			pad( S, 0, 46, 0 );
+			const t = S.track( 0, 46, 3.4, { w: 5 } );
+			t.go( 7 ).go( 48, { rise: - 32, fruit: 5 } ).go( 8 ).go( 44, { loop: 1, shift: 7, fruit: 4 } ).go( 10, { boost: true } ).go( 22, { rise: 6 } ).go( 60, { turn: PI, bank: 1.5, fruit: 4 } ).go( 26, { rise: - 8 } ).go( 12, { by: 0.6 } )
+				.go( 26, { by: 0.6, open: [ - 1, 0.1 ], fruit: 3 } ).go( 50, { roll: 1, heart: 1.5, by: 0, fruit: 4 } ).go( 12, { boost: true } ).go( 64, { turn: - PI, bank: 1.5, rise: - 5, fruit: 4 } ).go( 14, { boost: true, by: - 0.6 } )
+				.go( 26, { by: - 0.6, open: [ - 0.1, 1 ], fruit: 3 } ).go( 44, { loop: 1, shift: - 7, by: 0, fruit: 4 } ).go( 12, { boost: true } ).go( 70, { roll: - 2, heart: 1, fruit: 5, bunch: true } ).go( 10 );
+			S.route( [ 0, 0, { track: t, v: 30 } ] ); run( S, t, false );
+
 		} }
 	] }
 ];
@@ -665,7 +837,7 @@ const cache = new Map();
 export function getStage( course, i ) {
 
 	const k = `${ course }:${ i }`;
-	if ( ! cache.has( k ) ) cache.set( k, { ...buildStage( course < 0 ? LOBBY : COURSES[ course ].stages[ i ] ), theme: course < 0 ? LOBBY.theme : COURSES[ course ].theme } );
+	if ( ! cache.has( k ) ) cache.set( k, { ...buildStage( course < 0 ? LOBBY : { gravity: COURSES[ course ].gravity, ...COURSES[ course ].stages[ i ] } ), theme: course < 0 ? LOBBY.theme : COURSES[ course ].theme } );
 	return cache.get( k );
 
 }

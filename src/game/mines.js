@@ -51,7 +51,7 @@ export function blast( b, o ) {
 	// (away from it; right on top of it: back the way it came)
 	const [ ux, uz ] = h > 0.08 ? [ dx / h, dz / h ] : v > 0.1 ? [ - b.vx / v, - b.vz / v ] : [ 0, 1 ];
 	b.vx = b.vx * 0.3 + ux * OUT * k; b.vz = b.vz * 0.3 + uz * OUT * k; b.vy = Math.max( 0, b.vy ) * 0.3 + ( dy < - 1 ? - 0.4 : 1 ) * UP * k;
-	b.ground = false; b.on = - 1; b.air = 1; // (thrown: no jumping on top of it)
+	b.ground = false; b.on = - 1; b.ride = 0; b.air = 1; // (thrown: no jumping on top of it)
 	return k;
 
 }

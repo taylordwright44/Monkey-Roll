@@ -2,7 +2,7 @@
 // short grass. Only to look at: nothing rolls on it. Made again when the theme changes; moved under each stage.
 import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mrt, vec2, vec3, vec4, float, mix, pow, dot, attribute, color, normalView, positionLocal, positionGeometry, positionWorld, normalGeometry, cameraViewMatrix } from 'three/tsl';
+import { mrt, vec2, vec3, vec4, float, mix, pow, dot, sin, smoothstep, uv, mx_noise_float, attribute, color, normalView, positionLocal, positionGeometry, positionWorld, normalGeometry, cameraViewMatrix } from 'three/tsl';
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { U, toon, mottled, sway } from './shade.js';
 
@@ -14,7 +14,13 @@ const painted = ( g, c ) => { const n = g.attributes.position.count, a = new Flo
 // (white takes the instance's own colour; the trunk and the snow keep theirs: 'own' 1 / 0)
 const part = ( g, c, own ) => { const p = painted( g, c ); p.setAttribute( 'own', new THREE.BufferAttribute( new Float32Array( p.attributes.position.count ).fill( own ), 1 ) ); return p; };
 const lump = ( r, seed, d = 2 ) => { const i0 = new THREE.IcosahedronGeometry( r, d ); i0.deleteAttribute( 'uv' ); i0.deleteAttribute( 'normal' ); const g = d > 1 ? mergeVertices( i0 ) : i0, n = createNoise3( seed ), p = g.attributes.position, v = new THREE.Vector3(); for ( let i = 0; i < p.count; i ++ ) { v.fromBufferAttribute( p, i ); v.multiplyScalar( 1 + 0.22 * n( v.x * 0.8, v.y * 0.8, v.z * 0.8 ) ); p.setXYZ( i, v.x, v.y, v.z ); } g.computeVertexNormals(); return g; };
+const cone = ( r0, r1, h, n, y ) => new THREE.CylinderGeometry( r0, r1, h, n, 1, true ).translate( 0, y, 0 );
+// (striped: every other side the colour of its own, the rest white)
+const striped = ( g, n ) => { const p = g.toNonIndexed(), P = p.attributes.position, own = new Float32Array( P.count ); for ( let t = 0; t < P.count; t += 3 ) { let x = 0, z = 0; for ( let k = 0; k < 3; k ++ ) { x += P.getX( t + k ); z += P.getZ( t + k ); } if ( Math.floor( ( Math.atan2( x, z ) / Math.PI + 1 ) / 2 * n ) % 2 ) own.fill( 1, t, t + 3 ); } p.deleteAttribute( 'uv' ); p.setAttribute( 'color', new THREE.BufferAttribute( new Float32Array( P.count * 3 ).fill( 1 ).map( ( v, i ) => ( own[ Math.floor( i / 3 ) ] ? 1 : [ 1, 0.94, 0.84 ][ i % 3 ] ) ), 3 ) ); p.setAttribute( 'own', new THREE.BufferAttribute( own, 1 ) ); return p; };
 const KINDS = {
+	tent: () => [ striped( cone( 4.6, 4.6, 3.6, 16, 1.8 ), 16 ), striped( cone( 0.15, 5.4, 3.6, 16, 5.4 ), 16 ), part( new THREE.CylinderGeometry( 0.06, 0.06, 1.6, 5 ).translate( 0, 7.8, 0 ), 0xf3e3cf, 0 ), part( new THREE.ConeGeometry( 0.35, 1.1, 4 ).rotateZ( - Math.PI / 2 ).translate( 0.6, 8.2, 0 ), 0xffffff, 1 ) ],
+	stall: () => [ part( new THREE.BoxGeometry( 3.4, 1.2, 2 ).translate( 0, 0.6, 0 ), 0x9a5b34, 0 ), ...[ - 1.55, 1.55 ].flatMap( ( x ) => [ - 0.85, 0.85 ].map( ( z ) => part( new THREE.BoxGeometry( 0.14, 2.8, 0.14 ).translate( x, 1.4, z ), 0xf3e3cf, 0 ) ) ), ...[ 0, 1, 2, 3, 4, 5 ].map( ( i ) => part( new THREE.BoxGeometry( 0.66, 0.14, 2.9 ).rotateX( 0.22 ).translate( - 1.65 + i * 0.66, 2.95, 0 ), 0xffffff, i % 2 ) ) ],
+	balloons: () => [ [ 0, 6, 0 ], [ 0.9, 5.2, 0.3 ], [ - 0.8, 5.3, 0.4 ], [ 0.1, 5, - 0.9 ] ].flatMap( ( [ x, y, z ], i ) => [ part( new THREE.SphereGeometry( 0.72, 12, 9 ).scale( 1, 1.2, 1 ).translate( x, y, z ), [ 0xffffff, 0xffd23f, 0x35c4e8, 0xff6fa8 ][ i ], i ? 0 : 1 ), part( new THREE.CylinderGeometry( 0.025, 0.025, y, 4 ).translate( 0, y / 2 - 0.4, 0 ).applyMatrix4( new THREE.Matrix4().makeShear( 0, 0, x / y, 0, z / y, 0 ) ), 0xf3e3cf, 0 ) ] ),
 	round: () => [ part( new THREE.CylinderGeometry( 0.28, 0.45, 3.4, 7 ).translate( 0, 1.5, 0 ), 0x7a5230, 0 ), part( lump( 2.3, 3 ).translate( 0, 4.6, 0 ), 0xffffff, 1 ), part( lump( 1.5, 5 ).translate( 1.4, 3.7, 0.6 ), 0xffffff, 1 ), part( lump( 1.4, 9 ).translate( - 1.3, 3.9, - 0.5 ), 0xffffff, 1 ) ],
 	pine: ( snow = false ) => [ part( new THREE.CylinderGeometry( 0.22, 0.4, 2.4, 7 ).translate( 0, 1, 0 ), 0x6b4529, 0 ), ...[ [ 2.2, 3, 3.1 ], [ 1.75, 2.7, 4.7 ], [ 1.2, 2.4, 6.2 ] ].flatMap( ( [ r, h, y ] ) => [ part( new THREE.ConeGeometry( r, h, 9 ).translate( 0, y, 0 ), 0xffffff, 1 ), ...( snow ? [ part( new THREE.ConeGeometry( r * 0.66, h * 0.62, 9 ).translate( 0, y + h * 0.215, 0 ), 0xf4f9ff, 0 ) ] : [] ) ] ) ],
 	snowpine: () => KINDS.pine( true ),
@@ -85,21 +91,59 @@ export function createLand( scene ) {
 
 	}
 
-	let theme = null, heightAt = () => 0;
+	// ---- space: a planet with a ring, a moon, rocks afloat all about
+	const space = new THREE.Group(), far = ( o ) => toon( { rim: 0.5, fog: false, ...o } ), bands = positionLocal.y.div( 150 ).add( mx_noise_float( vec3( positionLocal.x.mul( 0.008 ), positionLocal.y.mul( 0.05 ), positionLocal.z.mul( 0.008 ) ) ).mul( 0.12 ) );
+	const planet = new THREE.Mesh( new THREE.SphereGeometry( 150, 48, 32 ), far( { colorNode: mix( color( 0xff9a5c ), color( 0xffe0b0 ), smoothstep( - 0.15, 0.15, sin( bands.mul( 17 ) ) ) ) } ) ), gap = uv().sub( 0.5 ).length().mul( 2 );
+	const ring = new THREE.Mesh( new THREE.RingGeometry( 195, 290, 72 ), far( { side: THREE.DoubleSide, colorNode: mix( color( 0xffc9a0 ), color( 0xb58cff ), smoothstep( - 0.1, 0.1, sin( gap.mul( 60 ) ) ) ) } ) );
+	ring.rotation.x = Math.PI / 2; planet.add( ring ); planet.position.set( - 420, 190, 1050 ); planet.rotation.set( 0.35, 0, - 0.32 );
+	const moon = new THREE.Mesh( lump( 60, 21, 4 ), far( { colorNode: mix( color( 0xbfc4e0 ), color( 0x8a8fb8 ), smoothstep( 0.1, 0.2, mx_noise_float( positionLocal.mul( 0.05 ) ) ) ) } ) ); moon.geometry.computeVertexNormals(); moon.position.set( 560, 60, 620 );
+	const drift = new THREE.InstancedMesh( lump( 1, 33, 2 ), toon( { rim: 0.4, colorNode: mix( color( 0x8d8496 ), color( 0x5c5468 ), smoothstep( 0.05, 0.15, mx_noise_float( positionGeometry.mul( 2.4 ) ) ) ) } ), 260 );
+	drift.geometry.computeVertexNormals(); drift.frustumCulled = false;
+	space.add( planet, moon, drift ); root.add( space );
+	// ---- a fair: big wheels, slowly turning
+	const wheels = new THREE.Group(), WR = 21, bits = [], COL = [ 0xe8362f, 0xffb52e, 0x2f7fe8, 0x21b8a6, 0x8f4dff, 0xff5fa2 ];
+	for ( const z of [ - 1.6, 1.6 ] ) { bits.push( painted( new THREE.TorusGeometry( WR, 0.32, 6, 48 ).translate( 0, 0, z ), 0xfff3dd ), painted( new THREE.TorusGeometry( WR * 0.62, 0.2, 5, 40 ).translate( 0, 0, z ), 0xe5383b ) ); for ( let k = 0; k < 12; k ++ ) bits.push( painted( new THREE.BoxGeometry( 0.26, WR, 0.2 ).translate( 0, WR / 2, z ).rotateZ( k * Math.PI / 6 ), COL[ k % 6 ] ) ); for ( let k = 0; k < 48; k ++ ) bits.push( painted( new THREE.SphereGeometry( 0.42, 6, 4 ).translate( 0, WR, z * 1.3 ).rotateZ( k * Math.PI / 24 ), 0xffe98a ) ); }
+	const spokes = mergeGeometries( bits ), wheelMat = toon( { rim: 0.4, colorNode: attribute( 'color', 'vec3' ).mul( 1.25 ) } );
+	const cabin = mergeGeometries( [ painted( new THREE.CylinderGeometry( 1.5, 1.2, 1.5, 10 ).translate( 0, - 2.2, 0 ), 0xffffff ), painted( new THREE.ConeGeometry( 1.9, 1.1, 10 ).translate( 0, - 0.2, 0 ), 0xffd23f ) ] );
+	const legs = mergeGeometries( [ - 1, 1 ].flatMap( ( s ) => [ - 3, 3 ].map( ( z ) => painted( new THREE.CylinderGeometry( 0.45, 0.7, WR * 1.45, 7 ).translate( 0, - WR * 0.72, 0 ).rotateZ( s * 0.36 ).translate( 0, 0, z ), 0xf7efe4 ) ) ) );
+	const spots3 = [ [ - 95, 120, 0.5 ], [ 105, 60, - 0.7 ], [ - 85, - 60, 1.9 ], [ 60, 175, 0 ] ];
+	for ( const [ x, z, a ] of spots3 ) {
+
+		const w = new THREE.Group(), turn = new THREE.Mesh( spokes, wheelMat ), cabs = new THREE.InstancedMesh( cabin, toon( { rim: 0.4, colorNode: attribute( 'color', 'vec3' ) } ), 12 ), M = new THREE.Matrix4();
+		w.position.set( x, 0, z ); w.rotation.y = a; cabs.frustumCulled = turn.frustumCulled = false;
+		const set = () => { const t = U.time.value * 0.13 + x; turn.rotation.z = t; for ( let k = 0; k < 12; k ++ ) cabs.setMatrixAt( k, M.makeTranslation( Math.sin( - t + k * Math.PI / 6 ) * WR, Math.cos( - t + k * Math.PI / 6 ) * WR, 0 ) ); cabs.instanceMatrix.needsUpdate = true; };
+		set(); wheels.add( w ); w.add( turn, cabs, new THREE.Mesh( legs, wheelMat ) ); w.userData.turn = set;
+
+	}
+	root.add( wheels );
+
+	let theme = null, longer = 0, heightAt = () => 0;
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3( 0, 1, 0 ), v = new THREE.Vector3(), s3 = new THREE.Vector3(), cc = new THREE.Color();
 	const api = {
 		root,
 		get heightAt() { return ( x, z ) => heightAt( x - root.position.x, z - root.position.z ) + root.position.y; },
-		set( T ) {
+		/** stage: for one longer than the valley, that's drawn out as far */
+		set( T, stage = null ) {
 
-			if ( theme === T ) return;
-			theme = T;
+			const more = stage ? Math.max( 0, Math.ceil( ( ( stage.box.z1 - stage.box.z0 ) / 2 - 110 ) / 10 ) * 10 ) : 0;
+			if ( theme === T && longer === more ) return;
+			theme = T; longer = more;
+			const none = T.land === 'space';
+			ground.visible = grass.visible = ! none; space.visible = none; wheels.visible = T.land === 'fair';
+			if ( none ) { // (rocks about the stage, none near it)
+
+				const r = mulberry32( 7 ); let c = 0;
+				while ( c < 260 ) { const a = r() * 6.283, d = 95 + 330 * r() ** 1.4, x = Math.sin( a ) * d, z = Math.cos( a ) * d; drift.setMatrixAt( c ++, m4.compose( v.set( x, - 60 + 190 * r(), z + Math.sign( z ) * more ), q.setFromAxisAngle( s3.set( r(), r(), r() ).normalize(), r() * 6 ), s3.setScalar( 0.8 + 6 * r() ** 3 ) ) ); }
+				drift.instanceMatrix.needsUpdate = true;
+
+			}
 			const seed = T.seed ?? { hills: 11, mesas: 23, peaks: 37 }[ T.land ], n = createNoise3( seed ), r = mulberry32( seed );
 			heightAt = ( x, z ) => {
 
-				const d = Math.hypot( x, z ), roll = 2.2 * n( x * 0.03, 0.4, z * 0.03 ) + 0.7 * n( x * 0.09, 3, z * 0.09 );
+				const d = Math.hypot( x, Math.max( 0, Math.abs( z ) - more ) ), roll = 2.2 * n( x * 0.03, 0.4, z * 0.03 ) + 0.7 * n( x * 0.09, 3, z * 0.09 );
 				const hills = step( 70, 260, d ) * ( 12 + 34 * ( 0.5 + fbm( n, x * 0.006, 1.5, z * 0.006, { octaves: 3 } ) ) );
 				if ( T.land === 'mesas' ) { const m = fbm( n, x * 0.0075, 4, z * 0.0075, { octaves: 3 } ) + step( 200, 700, d ) * 0.35, k = step( 60, 130, d ); return roll + k * ( 30 * step( 0.02, 0.09, m ) + 34 * step( 0.2, 0.27, m ) + 40 * step( 0.38, 0.45, m ) + 6 * Math.max( 0, m ) ); }
+				if ( T.land === 'fair' ) return roll * 0.5 + hills * 0.55 * step( 120, 300, d );
 				const mt = ridged( n, x * 0.0035, 7, z * 0.0035, { octaves: 5 } );
 				return roll + ( T.land === 'peaks' ? hills * 0.7 + step( 110, 520, d ) * ( 60 + 260 * mt * mt ) : hills + step( 300, 850, d ) * 210 * mt * mt );
 
@@ -136,15 +180,17 @@ export function createLand( scene ) {
 			}
 			grass.count = g; grass.instanceMatrix.needsUpdate = true;
 
+			for ( const w of wheels.children ) w.position.y = heightAt( w.position.x, w.position.z ) + WR * 1.32;
 			const count = Object.fromEntries( Object.keys( trees ).map( ( k ) => [ k, 0 ] ) );
-			for ( let i = 0; i < 2600; i ++ ) {
+			for ( let i = 0; i < ( none ? 0 : 2600 ); i ++ ) {
 
-				const d = 26 + 430 * r() ** 1.5, a = r() * 6.283, x = Math.sin( a ) * d, z = Math.cos( a ) * d, by = T.near && Math.abs( x ) < 32 && Math.abs( z ) < 85 ? T.near : T.trees, kind = by[ Math.floor( r() * by.length ) ], big = 0.75 + r() * 0.6;
+				const d = 26 + 430 * r() ** 1.5, a = r() * 6.283, x = Math.sin( a ) * d, z = Math.cos( a ) * d, by = T.near && Math.abs( x ) < 32 && Math.abs( z ) < 85 + more ? T.near : T.trees, kind = by[ Math.floor( r() * by.length ) ], big = 0.75 + r() * 0.6;
 				if ( n( x * 0.02, 20, z * 0.02 ) < 0.02 - ( T.thick ?? 0 ) || count[ kind ] >= MAX ) continue;
 				const y = heightAt( x, z );
 				if ( Math.abs( heightAt( x + 1.5, z ) - y ) > 1.4 || Math.abs( heightAt( x, z + 1.5 ) - y ) > 1.4 || ( T.land !== 'mesas' && T.land !== 'peaks' && y > 80 ) ) continue;
 				if ( kind === 'shroom' && by === T.near && Math.abs( x ) < 20 ) continue; // (not up through the stage)
-				const m = trees[ kind ], c = count[ kind ] ++, tints = kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
+				if ( T.land === 'fair' && spots3.some( ( [ a, b ] ) => Math.hypot( x - a, z - b ) < 15 ) ) continue;
+				const m = trees[ kind ], c = count[ kind ] ++, tints = [ 'tent', 'stall', 'balloons' ].includes( kind ) ? T.bright : kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
 				m.setMatrixAt( c, m4.compose( v.set( x, y - 0.2, z ), q.setFromAxisAngle( up, r() * 6.283 ), s3.setScalar( big ) ) );
 				cc.set( tints[ Math.floor( r() * tints.length ) ] ).toArray( m.geometry.attributes.tint.array, c * 3 );
 
@@ -153,6 +199,7 @@ export function createLand( scene ) {
 
 		},
 		/** under this stage */
+		update() { if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); },
 		under( stage ) { const b = stage.box; root.position.set( ( b.x0 + b.x1 ) / 2, b.y0 - DEEP, ( b.z0 + b.z1 ) / 2 ); }
 	};
 	return api;

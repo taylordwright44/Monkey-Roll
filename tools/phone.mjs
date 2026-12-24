@@ -3,7 +3,7 @@
 import { openChrome, sleep } from './chrome.mjs';
 const out = process.argv.find( ( a ) => a.startsWith( '--out=' ) )?.slice( 6 ), only = process.argv.find( ( a ) => a.startsWith( '--size=' ) )?.slice( 7 ), bad = [];
 const ok = ( v, what ) => { console.log( ( v ? '  ok   ' : '  FAIL ' ) + what ); if ( ! v ) bad.push( what ); };
-const c = await openChrome( { size: '900,900', limit: 170, soft: true, flags: [ '--mute-audio' ] } );
+const c = await openChrome( { size: '900,900', limit: 280, soft: true, flags: [ '--mute-audio' ] } );
 try {
 
 	for ( const [ w, h ] of [ [ 320, 568 ], [ 360, 640 ], [ 390, 844 ], [ 844, 390 ] ] ) {
@@ -24,8 +24,8 @@ try {
 			return out; } )()` ); ok( ! r.length, `${ n } fits ${ r.slice( 0, 6 ).join( ', ' ) }` ); };
 		const touch = ( type, ...p ) => t.send( 'Input.dispatchTouchEvent', { type, touchPoints: p.map( ( [ x, y, id ] ) => ( { x, y, id } ) ) } ), tap = async ( s ) => { const [ x, y ] = await t.ev( `( () => { const e = document.querySelector( ${ JSON.stringify( s ) } ); e.scrollIntoView( { block: 'center' } ); const b = e.getBoundingClientRect(); return [ b.x + b.width / 2, b.y + b.height / 2 ]; } )()` ); await touch( 'touchStart', [ x, y, 9 ] ); await touch( 'touchEnd' ); await sleep( 250 ); };
 		ok( await t.ev( '__mr.G.input.touch' ), 'taken for a phone' ); await fits( 'title' ); await tap( '#menu-btn' ); await fits( 'settings' ); await tap( '[data-a=resume]' );
-		await tap( '[data-a=host]' ); await t.until( '!! __mr.session?.code', 9000 ); await tap( '[data-a=jump][data-v="2"]' ); await tap( '[data-a=boost]' ); await tap( '[data-a=lives][data-v="3"]' );
-		ok( await t.ev( `( ( o ) => o.jump === 2 && o.boost && o.lives === 3 )( __mr.G.M.state.opts ) && ! document.querySelector( '.stick:not([hidden])' )` ), 'the lobby\'s switches work by thumb' ); await t.ev( `document.querySelector( '#lobby' ).scrollTop = 0, 1` ); await fits( 'lobby' );
+		await tap( '[data-a=host]' ); await t.until( '!! __mr.session?.code', 9000 ); await tap( '.seg [data-a=level][data-v="0"]' ); await tap( '.levels [data-v="1"]' ); await tap( '.levels [data-v="0"]' ); await tap( '[data-a=jump][data-v="2"]' ); await tap( '[data-a=boost]' ); await tap( '[data-a=lives][data-v="3"]' );
+		ok( await t.ev( `( ( o ) => o.jump === 2 && o.boost && o.lives === 3 && __mr.G.M.state.only === 0 )( __mr.G.M.state.opts ) && ! document.querySelector( '.stick:not([hidden])' )` ), 'the lobby\'s switches work by thumb' ); await t.ev( `document.querySelector( '#lobby' ).scrollTop = 0, 1` ); await fits( 'lobby' );
 		await tap( '[data-a=fold]' ); await fits( 'playground' ); ok( await t.ev( `document.querySelectorAll( '.stick:not([hidden])' ).length === 2` ), 'panel put away: two sticks' );
 		await tap( '#unfold' ); await tap( '[data-a=start]' ); await t.until( `__mr.G.M.state.phase === 'play'`, 25000 ); await fits( 'stage' );
 		// both thumbs at once; a jump and a boost while rolling
@@ -36,7 +36,7 @@ try {
 		await tap( '[data-p=boost]' ); ok( ( await at() ).wait < 0.9, 'the boost button boosts' ); await shot( 'boost' ); ok( await t.ev( '__mr.engine.speedFx.rush > 0.2 && __mr.engine.camera.fov > 60' ), 'and the speed effects show' );
 		await t.ev( `Object.assign( __mr.G.ball, { x: 0, y: 0.5, z: 0, vx: 0, vy: 0, vz: 0 } ), 1` ); await sleep( 500 ); await t.ev( `window.top0 = 0, window.iv = setInterval( () => { top0 = Math.max( top0, __mr.G.ball.y ) }, 8 ), 1` ); await tap( '[data-p=jump]' ); await sleep( 700 ); ok( await t.ev( 'top0' ) > 2, 'the jump button jumps' );
 		await tap( '#menu-btn' ); await fits( 'menu' ); await tap( '[data-a=resume]' ); ok( await t.ev( `document.querySelector( '#menu' ).hidden` ), 'the menu closes' );
-		await t.ev( `__mr.G.act( { type: 'next' } ), 1` ); await t.until( `! document.querySelector( '#results' ).hidden`, 15000 ); await fits( 'results' );
+		await t.ev( `__mr.G.act( { type: 'next' } ), 1` ); await t.until( `!! document.querySelector( '#results:not([hidden]) [data-a=again]' )`, 15000 ); await fits( 'results' ); ok( await t.ev( `!! document.querySelector( '#results [data-a=again]' )` ), 'just one level: again, or back' );
 		ok( ! t.log.filter( ( l ) => ! /GPU stall|WebGPU is not available/i.test( l ) ).length, 'no errors ' + [ ...new Set( t.log ) ].slice( 0, 3 ).join( ' | ' ) ); await t.close();
 
 	}

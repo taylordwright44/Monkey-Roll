@@ -96,6 +96,7 @@ export function createUI( { me, on } ) {
 
 	let justFreed = false;
 	const v = new THREE.Vector3(), tags = new Map();
+	let listed = false; // (a course's levels are shown: scrolled to when they open)
 	let lobbyHtml = '', resultsHtml = '', boardHtml = '', shout = '', titleOn = null;
 	const people = ( G ) => { const s = G.net?.session; return s ? s.members.map( ( m ) => ( { id: m.id, name: m.name, color: safe( m.id === s.me ? me.color : G.net.others.get( m.id )?.color ), me: m.id === s.me, host: m.id === s.ownerId, away: m.id !== s.me && ! s.status.get( m.id )?.active } ) ) : [ { id: 'me', name: me.name || 'You', color: me.color, me: true, host: true, away: false } ]; };
 	const isHost = ( G ) => ! G.net || G.net.session.isOwner;
@@ -142,7 +143,8 @@ export function createUI( { me, on } ) {
 				${ s ? `<ul class="players">${ peopleHtml( list, s, true ) }</ul><small class="count">${ list.length } of ${ MAX_PLAYERS } players</small>` : '' }
 				<div class="picks">${ picks() }</div><div class="swatches">${ swatches() }</div>
 				<h3>Course</h3><div class="courses">${ COURSES.map( ( c, i ) => `<button data-a="course" data-v="${ i }" ${ dis } class="${ c.theme } ${ i === S.pick ? 'on' : '' }"><b>${ c.name }</b><small>${ c.level } · ${ c.stages.length } stages</small></button>` ).join( '' ) }<button data-a="course" data-v="${ MIX }" ${ dis } class="mix ${ S.pick === MIX ? 'on' : '' }"><b>Random mix</b><small>Any stage, any order</small></button></div>
-				${ S.pick === MIX ? seg( 'How many stages', 'count', o.count, COUNTS.map( ( n ) => [ n, n || 'All' ] ) ) : '' }
+				${ S.pick === MIX ? seg( 'How many stages', 'count', o.count, COUNTS.map( ( n ) => [ n, n || 'All' ] ) ) : seg( 'Play', 'level', S.only, [ [ - 1, 'Whole course' ], [ Math.max( 0, S.only ), 'Just one level' ] ] ) }
+				${ S.pick !== MIX && S.only >= 0 ? `<div class="levels">${ COURSES[ S.pick ].stages.map( ( q, i ) => `<button data-a="level" data-v="${ i }" ${ dis } class="${ i === S.only ? 'on' : '' }" aria-pressed="${ i === S.only }"><small>${ i + 1 }</small>${ esc( q.name ) }</button>` ).join( '' ) }</div>` : '' }
 				${ seg( 'Jumping', 'jump', o.jump, [ [ 0, 'Off' ], [ 1, 'Jump' ], [ 2, 'Super' ] ] ) }
 				<div class="row"><span>Boost</span><button role="switch" aria-checked="${ o.boost }" aria-label="Boost" class="switch ${ o.boost ? 'on' : '' }" data-a="boost" ${ dis }><i></i></button></div>
 				${ s ? `<div class="row"><span>Balls bump each other</span><button role="switch" aria-checked="${ o.collide }" class="switch ${ o.collide ? 'on' : '' }" data-a="collide" ${ dis }><i></i></button></div>` : '' }
@@ -153,7 +155,7 @@ export function createUI( { me, on } ) {
 				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start. Have a roll about!</p>' }
 				${ touch ? '<button class="alt" data-a="fold">Try the playground</button>' : '' }
 				<small class="keys">${ touch ? 'The left stick rolls, the right one looks.' : `WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>`;
-				if ( html !== lobbyHtml ) { const y = lobby.scrollTop; lobbyHtml = html; lobby.innerHTML = html; lobby.scrollTop = y; }
+				if ( html !== lobbyHtml ) { const y = lobby.scrollTop; lobbyHtml = html; lobby.innerHTML = html; lobby.scrollTop = y; if ( host && S.only >= 0 && ! listed ) lobby.querySelector( '.levels' )?.scrollIntoView( { block: 'center' } ); listed = S.only >= 0; }
 
 			}
 
@@ -185,7 +187,7 @@ export function createUI( { me, on } ) {
 				c.hidden = h.phase === 'results';
 				if ( ! ( S.over && h.phase === 'play' ) ) { c.firstChild.textContent = String( t ).padStart( 2, '0' ); c.lastChild.textContent = '.' + String( Math.floor( ( l - t ) * 100 ) ).padStart( 2, '0' ); }
 				c.classList.toggle( 'low', h.phase === 'play' && h.left < 10 && h.st !== 'in' );
-				$( '#hud .stage' ).textContent = `${ S.pick === MIX ? 'Random mix' : COURSES[ S.course ].name } ${ S.at + 1 } of ${ S.list.length }: ${ h.stage.name }`;
+				$( '#hud .stage' ).textContent = `${ S.pick === MIX ? 'Random mix' : COURSES[ S.course ].name }${ S.list.length > 1 ? ` ${ S.at + 1 } of ${ S.list.length }` : '' }: ${ h.stage.name }`;
 				$( '#hud .fruit' ).textContent = `${ S.opts.lives ? `❤️ ${ Math.max( 0, S.opts.lives - ( mine?.f ?? 0 ) ) }  ` : '' }🍌 ${ mine?.b ?? 0 }`;
 				$( '#hud .speed' ).textContent = `${ Math.round( h.speed * 3.6 ) } km/h`;
 				const rank = Object.entries( S.players ).filter( ( [ id ] ) => by.has( id ) ).sort( ( [ , a ], [ , b ] ) => b.s - a.s );
@@ -208,13 +210,13 @@ export function createUI( { me, on } ) {
 			if ( html2 !== shout ) { shout = html2; const e = $( '#shout' ); e.innerHTML = html2; e.className = ''; void e.offsetWidth; e.className = 'pop'; }
 
 			// ---- results
-			const res = $( '#results' ), fin = h.phase === 'final';
+			const res = $( '#results' ), fin = h.phase === 'final', one = S.list.length === 1, brief = fin && ! one; // (just one level: its own results are the end)
 			res.hidden = ! ( fin || ( h.phase === 'results' && h.t > 1.6 ) );
 			if ( ! res.hidden ) {
 
 				const rows = Object.entries( S.players ).filter( ( [ id ] ) => by.has( id ) ).sort( ( [ , a ], [ , b ] ) => ( fin ? b.s - a.s : ( a.done ?? 1e9 ) - ( b.done ?? 1e9 ) || b.pts - a.pts ) );
-				const html = `<div class="card"><h2>${ fin ? ( list.length > 1 ? `${ esc( by.get( rows[ 0 ]?.[ 0 ] )?.name ?? '' ) } wins!` : 'Course finished!' ) : esc( h.stage.name ) }</h2>
-				<table><thead><tr><th></th><th>Player</th>${ fin ? '' : '<th>Time</th><th>🍌</th><th>Falls</th><th>Points</th>' }<th>Total</th></tr></thead><tbody>${ rows.map( ( [ id, p ], i ) => `<tr class="${ id === G.myId ? 'me' : '' }" style="--c:${ by.get( id ).color }"><td>${ nth( i + 1 ) }</td><td><i></i>${ esc( by.get( id ).name ) }</td>${ fin ? '' : `<td>${ p.done === null ? ( p.out ? 'Out' : 'Not in' ) : secs( p.done ) + ' s' }</td><td>${ p.b }</td><td>${ p.f }</td><td>+${ p.pts }</td>` }<td><b>${ p.s }</b></td></tr>` ).join( '' ) }</tbody></table>
+				const html = `<div class="card"><h2>${ fin ? ( list.length > 1 ? `${ esc( by.get( rows[ 0 ]?.[ 0 ] )?.name ?? '' ) } wins!` : one ? esc( h.stage.name ) : 'Course finished!' ) : esc( h.stage.name ) }</h2>
+				<table><thead><tr><th></th><th>Player</th>${ brief ? '' : '<th>Time</th><th>🍌</th><th>Falls</th><th>Points</th>' }${ one ? '' : '<th>Total</th>' }</tr></thead><tbody>${ rows.map( ( [ id, p ], i ) => `<tr class="${ id === G.myId ? 'me' : '' }" style="--c:${ by.get( id ).color }"><td>${ nth( i + 1 ) }</td><td><i></i>${ esc( by.get( id ).name ) }</td>${ brief ? '' : `<td>${ p.done === null ? ( p.out ? 'Out' : 'Not in' ) : secs( p.done ) + ' s' }</td><td>${ p.b }</td><td>${ p.f }</td><td>+${ p.pts }</td>` }${ one ? '' : `<td><b>${ p.s }</b></td>` }</tr>` ).join( '' ) }</tbody></table>
 				${ fin ? ( host ? '<div class="go"><button class="big" data-a="again">Play again</button><button class="big alt" data-a="lobby">Back to the lobby</button></div>' : '<p>The host picks what\'s next.</p>' ) : `<p>${ S.at + 1 < S.list.length ? `Next: ${ esc( COURSES[ S.list[ S.at + 1 ][ 0 ] ].stages[ S.list[ S.at + 1 ][ 1 ] ].name ) }` : 'That was the last one' }, in ${ Math.max( 1, Math.ceil( RESULTS - h.t ) ) }</p>` }</div>`;
 				if ( html !== resultsHtml ) { resultsHtml = html; res.innerHTML = html; }
 

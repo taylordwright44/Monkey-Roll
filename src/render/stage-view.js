@@ -21,7 +21,13 @@ const tileMaterial = () => {
 	const checks = ( v ) => { const g = fwidth( v ).mul( 2 ).max( 1e-4 ), d = smoothstep( float( 0.5 ).sub( g ), float( 0.5 ).add( g ), abs( fract( v ).sub( 0.5 ) ).mul( 2 ) ); return d.x.add( d.y ).sub( d.x.mul( d.y ).mul( 2 ) ); };
 	const earth = mix( U.side, U.sideB, checks( vec2( positionLocal.x.add( positionLocal.z ), positionLocal.y ).div( 2 ) ) ), track = mix( U.side, U.sideB, check );
 	const run = abs( fract( uv().y.add( abs( uv().x ).mul( 0.9 ) ).div( 1.3 ).sub( U.time.mul( 1.8 ) ) ).sub( 0.5 ) ).mul( 2 ), arrows = mix( U.boost, U.boostB, smoothstep( 0.46, 0.54, run ) );
-	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
+	// track to ride: its two greens, a bright band across every few metres to run by, and lit a little: it's dark in a cave
+	const band = smoothstep( 0.86, 0.88, abs( fract( uv().y.div( 9 ) ).sub( 0.5 ) ).mul( 2 ) ), rideway = mix( mix( U.moveA, U.moveB, check ), U.rail, band ).mul( 1.25 );
+	// a coaster's: planks across, one in every few of them bright; wings of solar cells; a rock's craters
+	const plank = uv().y.div( 1.1 ), seam = smoothstep( 0.8, 0.86, abs( fract( plank ).sub( 0.5 ) ).mul( 2 ) ), planks = mix( mix( U.moveA, U.moveB, step( 0.72, fract( plank.sub( 0.5 ).floor().div( 4 ).add( 0.01 ) ) ) ), U.side.mul( 0.55 ), seam.mul( 0.8 ) ).mul( 1.1 );
+	const cell = abs( fract( positionLocal.xyz.mul( 1.6 ) ).sub( 0.5 ) ).mul( 2 ), cells = mix( U.solar, U.solarB, max( smoothstep( 0.84, 0.9, cell.x ), smoothstep( 0.84, 0.9, cell.y ) ) ).mul( 1.3 );
+	const rocky = mix( U.rock, U.rockB, smoothstep( 0.12, 0.2, mx_noise_float( positionLocal.mul( 1.5 ) ) ) );
+	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( rideway.mul( is( 12 ).add( is( 16 ) ) ) ).add( planks.mul( is( 13 ) ) ).add( cells.mul( is( 14 ) ) ).add( rocky.mul( is( 15 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
 		.add( ice.mul( is( 6 ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ) } );
 	// (pieces lying in one another: each layer drawn nearer the camera along its own line of sight, so it covers the same
 	// pixels; the shadows see them where they are)

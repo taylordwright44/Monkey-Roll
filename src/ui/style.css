@@ -61,8 +61,12 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 .courses button { display: grid; justify-items: start; text-align: left; box-shadow: none; background: #dfeccd; padding: 8px 12px; }
 .courses .canyon { background: #f6d3ae; } .courses .peaks { background: #dcd6ff; } .courses .jungle { background: #bfe3a4; } .courses .shrooms { background: #efc6f2; }
 .courses .breezy { background: linear-gradient(100deg, #b5e88a 60%, #f0c98e); } .courses .mix { grid-column: 1 / -1; background: linear-gradient(100deg, #dfeccd, #f6d3ae 35%, #dcd6ff 68%, #efc6f2); }
+.courses .space { background: linear-gradient(100deg, #c9c4ff 55%, #ffc4ec); } .courses .carnival { background: repeating-linear-gradient(100deg, #ffe3c2 0 16px, #ffd0c9 16px 32px); }
 .courses .on { box-shadow: inset 0 0 0 3px var(--ink); }
 .courses button:not(.on) { border-color: transparent; }
+.levels { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.levels button { display: flex; align-items: baseline; gap: 7px; text-align: left; font-size: 13px; box-shadow: none; background: #fff; padding: 6px 10px; border-width: 2px; min-width: 0; }
+.levels small { opacity: .6; } .levels .on { background: var(--sun); } .levels button:active:not(:disabled) { transform: none; box-shadow: none; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .switch { width: 52px; height: 30px; padding: 0; border-radius: 99px; background: #cbd3de; box-shadow: none; position: relative; flex: none; }
 .switch i { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); transition: transform .12s; box-sizing: border-box; }

@@ -1,15 +1,15 @@
 // The cel look, from cel-coop (its world.js and celpost.js): two bands of light, a rim, ink outlines from depth and
 // normals, painted clouds, mottled meadows. Here with a sky of its own a theme, and no weather or night.
 import * as THREE from 'three/webgpu';
-import { uniform, vec2, vec3, float, mix, smoothstep, max, dot, pow, sin, normalize, exp, texture, positionWorld, positionGeometry, normalView, normalWorld, positionViewDirection, cameraPosition, mx_noise_float, perspectiveDepthToViewZ, saturation, neutralToneMapping, fog } from 'three/tsl';
+import { uniform, vec2, vec3, float, mix, smoothstep, max, dot, pow, sin, normalize, exp, floor, fract, abs, texture, positionWorld, positionGeometry, normalView, normalWorld, positionViewDirection, cameraPosition, mx_noise_float, perspectiveDepthToViewZ, saturation, neutralToneMapping, fog } from 'three/tsl';
 
 const C = ( v ) => uniform( new THREE.Color( v ) );
 /** what a theme sets (themes.js) */
 export const U = {
 	sunDir: uniform( new THREE.Vector3( 0.4, 0.7, 0.3 ).normalize() ), sunCol: C( 0xfff0d0 ), zenith: C( 0x3f86d6 ), horizon: C( 0xcfe6f2 ),
-	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ),
+	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), stars: uniform( 0 ),
 	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
-	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ),
+	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ), solar: C( 0xffffff ), solarB: C( 0xffffff ), rock: C( 0xffffff ), rockB: C( 0xffffff ),
 	grass: C( 0x557f34 )
 };
 
@@ -62,6 +62,15 @@ export const hazeFog = () => {
 	return fog( skyColor( normalize( vec3( d.x, max( d.y, 0 ).mul( 0.3 ).add( l.mul( 0.02 ) ), d.z ) ) ).mul( 0.97 ), float( 1 ).sub( exp( max( l.sub( 50 ), 0 ).div( U.haze ).negate() ) ).min( 0.92 ) );
 
 };
+// stars: the sky cut into little boxes, a star in some of them; and a band of glowing dust across
+const starry = ( dir ) => {
+
+	const hash = ( p ) => fract( sin( vec3( dot( p, vec3( 127.1, 311.7, 74.7 ) ), dot( p, vec3( 269.5, 183.3, 246.1 ) ), dot( p, vec3( 113.5, 271.9, 124.6 ) ) ) ).mul( 43758.5453 ) );
+	const layer = ( n, rare, size ) => { const p = dir.mul( n ), h = hash( floor( p ) ), d = fract( p ).sub( h.mul( 0.5 ).add( 0.25 ) ).length(); return smoothstep( size, size * 0.35, d ).mul( smoothstep( rare, rare + 0.02, h.x ) ).mul( h.y.mul( 0.8 ).add( 0.5 ).add( sin( U.time.mul( 2 ).add( h.z.mul( 40 ) ) ).mul( 0.15 ) ) ); };
+	const w = float( 1 ).sub( abs( dot( dir, vec3( 0.36, 0.8, - 0.48 ) ) ) ), dust = smoothstep( - 0.25, 0.5, mx_noise_float( dir.mul( 2.6 ) ).add( mx_noise_float( dir.mul( 7 ) ).mul( 0.4 ) ) ).mul( pow( w, 5 ) );
+	return vec3( 0.9, 0.95, 1 ).mul( layer( 70, 0.82, 0.16 ) ).add( vec3( 1, 0.86, 0.7 ).mul( layer( 34, 0.9, 0.12 ).mul( 1.5 ) ) ).add( mix( vec3( 0.32, 0.1, 0.55 ), vec3( 0.1, 0.35, 0.6 ), smoothstep( - 0.3, 0.3, mx_noise_float( dir.mul( 1.7 ).add( 9 ) ) ) ).mul( dust ).mul( 0.7 ) );
+
+};
 const CLOUD_ALT = 1400, EDGE = [ 0.16, 0.22 ];
 const cloudField = ( xz, detail ) => {
 
@@ -78,7 +87,7 @@ export const sky = ( dir, camPos ) => {
 	const far = skyColor( normalize( vec3( dir.x, max( dir.y, 0.02 ).mul( 0.3 ), dir.z ) ) );
 	const cc = mix( mix( lit, shade, thick.mul( 0.85 ) ), far, smoothstep( 3000, 26000, t ).mul( 0.85 ) );
 	const base = skyColor( dir ).add( U.sunCol.mul( 6 ).mul( smoothstep( 0.9993, 0.9996, dot( dir, U.sunDir ) ) ) );
-	return mix( base, cc, smoothstep( EDGE[ 0 ], EDGE[ 1 ], n ).mul( smoothstep( 0, 0.06, dir.y ) ) );
+	return mix( base, cc, smoothstep( EDGE[ 0 ], EDGE[ 1 ], n ).mul( smoothstep( 0, 0.06, dir.y ) ) ).add( starry( dir ).mul( U.stars ) );
 
 };
 

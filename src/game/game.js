@@ -36,12 +36,12 @@ export function createGame( { engine, models, input, me } ) {
 	let stage = null, C = null, at = '', st = 'wait', stT = 0, ghost = 0, acc = 0, asked = new Set(), playground = new Map(), wasPhase = '', beep = 9, face = 0;
 	const power = { hop: 0, wait: 0, on: 0, puff: 0, pad: 0, flung: 0 }; // s: a jump still wanted; till the next boost; boosting still; till the next puff; a pad's; thrown by a mine
 	const bumps = createBumps( { send: ( id, d ) => net?.session.sendDirect( id, d ) } );
-	const cam = { yaw: 0, y: 0, pitch: PITCH, clear: 1, wide: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true, watch: null };
+	const cam = { yaw: 0, y: 0, pitch: PITCH, clear: 1, wide: 0, up: new THREE.Vector3( 0, 1, 0 ), on: new THREE.Vector3( 0, 0, 1 ), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true, watch: null };
 	const place = () => {
 
 		const order = net ? [ ...net.session.members ].sort( ( p, q ) => p.order - q.order ).findIndex( ( m ) => m.id === net.session.me ) : 0, s = startSpot( stage, Math.max( 0, order ) );
 		Object.assign( b, newBall( s.x, s.y, s.z ) ); Object.assign( prev, { x: b.x, y: b.y, z: b.z } );
-		face = cam.yaw = s.yaw; cam.pitch = PITCH; cam.y = b.y; lean.x = lean.z = 0;
+		face = cam.yaw = s.yaw; cam.pitch = PITCH; cam.y = b.y; lean.x = lean.z = 0; cam.up.set( 0, 1, 0 );
 
 	};
 	const setState = ( s ) => { st = s; stT = 0; };
@@ -49,7 +49,8 @@ export function createGame( { engine, models, input, me } ) {
 
 		stage = getStage( course, i ); C = createCollider( stage ); mines = createMines( stage );
 		const T = engine.theme( stage.theme );
-		land.set( T ); land.under( stage ); view.set( stage );
+		land.set( T, stage ); land.under( stage ); view.set( stage );
+		if ( net ) net.gravity = stage.gravity;
 		place(); setState( 'roll' ); ghost = 0; asked = new Set(); playground = new Map(); cam.snap = true; cam.watch = null; cam.wide = 0; view.tape.visible = true; power.hop = power.wait = power.on = 0;
 
 	};
@@ -163,13 +164,13 @@ export function createGame( { engine, models, input, me } ) {
 		// ---- everyone drawn
 		const speed = Math.hypot( b.vx, b.vz ), cheer = st === 'in' || title;
 		mine.visible = st !== 'dead'; mine.color = me.color; mine.character = me.character; mine.alpha = ghost ? 0.45 + 0.25 * Math.sin( now / 60 ) : cam.clear < 0.4 && ! title ? 0.35 : 1;
-		mine.update( { x, y, z, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground || b.loop || ! free || b.air < 0.12, boost: power.on > 0, cheer: cheer && ( ! title || Math.sin( now / 2600 ) > 0.55 ), face: title || st === 'in' ? Math.atan2( camera.position.x - x, camera.position.z - z ) : face }, dt );
-		if ( ! title && st === 'roll' ) trail.at( 'me', x, y, z, { speed: Math.hypot( speed, b.loop ? b.vy : 0 ), boost: power.on > 0, color: me.color, turn: mine.turn } );
+		mine.update( { up: b.ride ? b.up : null, x, y, z, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground || b.loop || ! free || b.air < 0.12, boost: power.on > 0, cheer: cheer && ( ! title || Math.sin( now / 2600 ) > 0.55 ), face: title || st === 'in' ? Math.atan2( camera.position.x - x, camera.position.z - z ) : face }, dt );
+		if ( ! title && st === 'roll' ) trail.at( 'me', x, y, z, { speed: Math.hypot( speed, b.loop || b.ride ? b.vy : 0 ), boost: power.on > 0, color: me.color, turn: mine.turn } );
 		if ( speed > 0.7 ) face = mine.yaw;
-		sound.rolling( Math.hypot( speed, b.loop ? b.vy : 0 ), ( b.ground || b.loop ) && st === 'roll' && free && ! title );
+		sound.rolling( Math.hypot( speed, b.loop || b.ride ? b.vy : 0 ), ( b.ground || b.loop ) && st === 'roll' && free && ! title );
 		if ( net ) {
 
-			net.frame( now, dt, T, { p: [ b.x, b.y, b.z, free ? b.vx : 0, free ? b.vy : 0, free ? b.vz : 0 ].map( ( q ) => Math.round( q * 1000 ) / 1000 ), n: S.n, t: Math.round( T * 1000 ) / 1000, s: st === 'in' ? 2 : st === 'out' ? 3 : st === 'dead' ? 4 : ghost ? 1 : 0, f: Math.round( face * 100 ) / 100, g: b.ground || b.loop ? 1 : 0, b: power.on ? 1 : 0, a: deed } );
+			net.frame( now, dt, T, { p: [ b.x, b.y, b.z, free ? b.vx : 0, free ? b.vy : 0, free ? b.vz : 0 ].map( ( q ) => Math.round( q * 1000 ) / 1000 ), n: S.n, t: Math.round( T * 1000 ) / 1000, s: st === 'in' ? 2 : st === 'out' ? 3 : st === 'dead' ? 4 : ghost ? 1 : 0, f: Math.round( face * 100 ) / 100, g: b.ground || b.loop ? 1 : 0, b: power.on ? 1 : 0, a: deed, u: b.ride ? b.up.map( ( q ) => Math.round( q * 100 ) / 100 ) : 0 } );
 			for ( const [ id, a ] of avatars ) if ( ! net.others.has( id ) ) { a.dispose(); avatars.delete( id ); }
 			for ( const o of net.others.values() ) {
 
@@ -182,7 +183,7 @@ export function createGame( { engine, models, input, me } ) {
 				const near = Math.hypot( o.shown.x - camera.position.x, o.shown.y - camera.position.y, o.shown.z - camera.position.z );
 				a.alpha = o.away || o.st.s === 1 || near < 2.2 ? 0.4 : 1;
 				if ( a.deed !== o.st.a ) { if ( a.deed !== undefined ) a.play( o.st.a & 3 ); a.deed = o.st.a; }
-				a.update( { ...o.shown, ground: !! o.st.g || S.phase === 'ready', boost: !! o.st.b, cheer: o.st.s === 2, face: o.st.f }, dt );
+				a.update( { up: Array.isArray( o.st.u ) && o.st.u.length === 3 && o.st.u.every( Number.isFinite ) ? o.st.u : null, ...o.shown, ground: !! o.st.g || S.phase === 'ready', boost: !! o.st.b, cheer: o.st.s === 2, face: o.st.f }, dt );
 				if ( o.st.s < 2 && ! o.away ) trail.at( o.id, o.shown.x, o.shown.y, o.shown.z, { speed: Math.hypot( o.shown.vx, o.shown.vz ), boost: !! o.st.b, color: a.color, turn: a.turn } );
 
 			}
@@ -195,7 +196,7 @@ export function createGame( { engine, models, input, me } ) {
 			if ( net ) for ( const o of net.others.values() ) if ( o.st?.b && o.shown && o.st.n === S.n && ! o.away ) puff( o.shown.x, o.shown.y, o.shown.z );
 
 		}
-		fx.update( dt ); trail.update( dt );
+		fx.update( dt ); trail.update( dt ); land.update();
 
 		// ---- the camera: behind the way she's going; the world leans with the floor
 		let tx = x, ty = y, tz = z, vx = b.vx, vz = b.vz, dist = 5.4, pitch = cam.pitch = Math.min( LOOK[ 1 ], Math.max( LOOK[ 0 ], cam.pitch + ( title ? 0 : inp.tilt ) ) );
@@ -214,8 +215,10 @@ export function createGame( { engine, models, input, me } ) {
 		else {
 
 			cam.yaw += inp.turn;
+			// (held to a track: it goes the way that goes, whoever turns it)
+			if ( b.ride && ! cam.watch ) { const w = Math.atan2( b.head[ 0 ], b.head[ 1 ] ); cam.yaw += Math.atan2( Math.sin( w - cam.yaw ), Math.cos( w - cam.yaw ) ) * Math.min( 1, dt * 4 ); }
 			// (looking with the mouse: only the mouse turns it. Else it comes round behind)
-			if ( v > 1.2 && ! inp.turn && ! input.locked && cam.wide < 0.2 && ! power.flung ) { const d = Math.atan2( Math.sin( Math.atan2( vx, vz ) - cam.yaw ), Math.cos( Math.atan2( vx, vz ) - cam.yaw ) ); cam.yaw += d * Math.min( 1, dt * Math.min( 3, 0.5 + v * 0.22 ) * ( Math.abs( d ) > 2.5 ? 0.25 : 1 ) ); }
+			if ( v > 1.2 && ! inp.turn && ! input.locked && cam.wide < 0.2 && ! power.flung && ! b.ride ) { const d = Math.atan2( Math.sin( Math.atan2( vx, vz ) - cam.yaw ), Math.cos( Math.atan2( vx, vz ) - cam.yaw ) ); cam.yaw += d * Math.min( 1, dt * Math.min( 3, 0.5 + v * 0.22 ) * ( Math.abs( d ) > 2.5 ? 0.25 : 1 ) ); }
 
 		}
 		if ( S.phase === 'ready' && ! title ) { // (a sweep down over the stage to the start)
@@ -225,22 +228,29 @@ export function createGame( { engine, models, input, me } ) {
 		}
 		if ( cam.snap ) { cam.y = ty; cam.snap = false; }
 		const still = st === 'dead' && ! cam.watch, drop = st === 'out' || still; // (still: out, and nobody to watch)
-		cam.y += ( Math.max( ty, stage.low + 3 ) - cam.y ) * Math.min( 1, dt * ( b.ground ? 14 : 9 ) );
-		const pk = pitch - ( cam.watch ? 0 : tip.y * 0.1 ), cy = Math.cos( cam.yaw ), sy = Math.sin( cam.yaw );
+		cam.y += ( Math.max( ty, stage.low + 3 ) - cam.y ) * Math.min( 1, dt * ( b.ride ? 40 : b.ground ? 14 : 9 ) );
+		// (on a wall or a ceiling it leans over with the ball: its up is the track's)
+		cam.up.lerp( v3.fromArray( b.ride && ! cam.watch && ! drop ? b.up : [ 0, 1, 0 ] ), Math.min( 1, dt * ( b.ride ? 10 : 4 ) ) ); if ( cam.up.lengthSq() < 0.02 ) cam.up.set( 0.3, 0.1, 0 ); cam.up.normalize();
+		const pk = pitch - ( cam.watch ? 0 : tip.y * 0.1 ), cy = Math.cos( cam.yaw ), sy = Math.sin( cam.yaw ), U = cam.up;
+		// (forward: the way it's turned to; on a track, that far round from the way the track goes, over the top of a loop too)
+		if ( b.ride && ! cam.watch && ! drop ) fwd.fromArray( b.way ).applyAxisAngle( v3.fromArray( b.up ), Math.atan2( Math.sin( cam.yaw - Math.atan2( b.head[ 0 ], b.head[ 1 ] ) ), Math.cos( cam.yaw - Math.atan2( b.head[ 0 ], b.head[ 1 ] ) ) ) ); else fwd.set( sy, 0, cy );
+		cam.off = b.ride && ! cam.watch ? 1 : Math.max( 0, ( cam.off ?? 0 ) - dt * 1.5 ); // (off it again: not all at once)
+		if ( cam.off && cam.on.dot( fwd ) > - 0.9 ) cam.on.lerp( fwd, Math.min( 1, dt * ( b.ride ? 16 : 6 ) ) ); else cam.on.copy( fwd );
+		const on = cam.on.addScaledVector( U, - cam.on.dot( U ) ); if ( on.lengthSq() < 0.01 ) on.copy( fwd ).addScaledVector( U, - fwd.dot( U ) ); on.normalize();
 		if ( ! drop ) {
 
-			const eye = { x: tx, y: cam.y + 0.6, z: tz }, to = { x: tx - sy * Math.cos( pk ) * dist, y: cam.y + 0.6 + Math.sin( pk ) * dist, z: tz - cy * Math.cos( pk ) * dist };
+			const eye = { x: tx + U.x * 0.6, y: cam.y + U.y * 0.6, z: tz + U.z * 0.6 }, q = Math.cos( pk ) * dist, h = Math.sin( pk ) * dist, to = { x: eye.x - on.x * q + U.x * h, y: eye.y - on.y * q + U.y * h, z: eye.z - on.z * q + U.z * h };
 			// (a wall or a floor in between: nearer, at once; back out again gently)
 			const f = title || S.phase === 'ready' ? 1 : Math.max( 0.16, clearWay( C, T, eye, to ) );
 			cam.clear = f < cam.clear ? f : cam.clear + ( f - cam.clear ) * Math.min( 1, dt * 5 );
 			camera.position.set( eye.x + ( to.x - eye.x ) * cam.clear, eye.y + ( to.y - eye.y ) * cam.clear, eye.z + ( to.z - eye.z ) * cam.clear );
 
 		}
-		upv.set( 0, 1, 0 ); fwd.set( sy, 0, cy ); upv.applyAxisAngle( fwd, cam.watch ? 0 : tip.x * 0.15 );
+		upv.copy( U ).applyAxisAngle( on, cam.watch ? 0 : tip.x * 0.15 );
 		camera.up.copy( upv );
-		if ( ! still ) camera.lookAt( v3.set( tx, ( drop ? y : cam.y ) + ( title ? 0.28 : 0.75 ), tz ) );
+		if ( ! still ) { const k = title ? 0.28 : 0.75; camera.lookAt( v3.set( tx + U.x * k, ( drop ? y : cam.y ) + U.y * k, tz + U.z * k ) ); }
 		// (going fast, or whoever's watched is: speedfx.js)
-		rush.update( dt, title || still || st === 'in' && ! cam.watch ? 0 : Math.hypot( vx, vz, ! cam.watch && b.loop ? b.vy : 0 ), ! cam.watch && st === 'roll' && power.on > 0 ); rush.shake( camera );
+		rush.update( dt, title || still || st === 'in' && ! cam.watch ? 0 : Math.hypot( vx, vz, ! cam.watch && b.loop || b.ride ? b.vy : 0 ), ! cam.watch && st === 'roll' && power.on > 0 ); rush.shake( camera );
 		if ( jolt > 0.01 ) { const j = jolt * jolt * 0.05; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
 		if ( title ) camera.setViewOffset( innerWidth, innerHeight, innerWidth > 800 ? - innerWidth * 0.17 : 0, innerWidth > 800 ? 0 : innerHeight * 0.24, innerWidth, innerHeight ); else if ( camera.view?.enabled ) camera.clearViewOffset();
 		if ( ! still ) engine.light( tx, ty, tz );
