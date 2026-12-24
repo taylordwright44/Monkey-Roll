@@ -34,7 +34,7 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 #title h1 { font-size: clamp(60px, 9.5vw, 118px); line-height: .84; letter-spacing: -.035em; color: var(--sun); -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; transform: rotate(-3deg); }
 #title .who { display: grid; gap: 12px; }
 #title .who input { font-size: 18px; }
-#title .go, #results .go { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#title .go, #results .go { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } #results .go button:nth-child(3) { grid-column: 1 / -1; }
 #title .join { display: flex; gap: 10px; }
 #title .join input { flex: 1; text-transform: uppercase; }
 #title .status { margin: 0; min-height: 1.4em; color: #fff; text-shadow: 0 1px 3px var(--ink), 0 0 2px var(--ink); }

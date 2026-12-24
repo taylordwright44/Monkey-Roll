@@ -32,7 +32,7 @@ export function createGame( { engine, models, input, me } ) {
 
 	// ---- my ball
 	const b = newBall(), prev = { x: 0, y: 0, z: 0 }, lean = { x: 0, z: 0 }, tip = { x: 0, y: 0 };
-	let mines = null, jolt = 0; // (jolt: the camera's, from a blast)
+	let mines = null, jolt = 0, had = false; // (jolt: the camera's, from a blast)
 	let stage = null, C = null, at = '', st = 'wait', stT = 0, ghost = 0, acc = 0, asked = new Set(), playground = new Map(), wasPhase = '', beep = 9, face = 0;
 	const power = { hop: 0, wait: 0, on: 0, puff: 0, pad: 0, flung: 0 }; // s: a jump still wanted; till the next boost; boosting still; till the next puff; a pad's; thrown by a mine
 	const bumps = createBumps( { send: ( id, d ) => net?.session.sendDirect( id, d ) } );
@@ -107,7 +107,10 @@ export function createGame( { engine, models, input, me } ) {
 		const T = title ? now / 1000 : M.clock();
 		stT += dt; ghost = Math.max( 0, ghost - dt );
 
-		input.wanted = ! title && S.phase !== 'final';
+		// (alone, at a stage's results: the mouse is free for its buttons, and taken again as the next begins)
+		const choose = S.phase === 'results' && S.t > 1.6 && Object.keys( S.players ).length === 1;
+		if ( choose && input.locked ) had = true; else if ( had && ! choose ) { had = false; if ( S.phase === 'ready' ) { input.wanted = true; input.lock(); } }
+		input.wanted = ! title && S.phase !== 'final' && ! choose;
 		if ( ! input.wanted ) input.unlock();
 		// ---- tipping the floor
 		const inp = input.read( dt ), go = ! title && ( S.phase === 'lobby' || S.phase === 'play' ) && st === 'roll';

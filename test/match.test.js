@@ -145,3 +145,15 @@ test( 'eight players: a stage played through, the host tabbing out in the middle
 	} finally { for ( const p of P ) clearInterval( p.s.timer ); }
 
 } );
+test( 'alone: the same stage again from its results, its points only once; or the next at once; one level: the one after it', () => {
+
+	const { M, go, act } = make( [ 'a' ] ), end = () => { go( READY + 0.1 ); act( 'a', { type: 'goal', t: 5 } ); go( 2.2 ); assert.equal( M.state.phase, 'results' ); };
+	act( 'a', { type: 'start', course: 1 } ); end(); const s = M.state.players.a.s, n = M.state.n;
+	assert.ok( act( 'a', { type: 'again' } ) ); assert.deepEqual( [ M.state.phase, M.state.idx, M.state.players.a.s, M.state.n ], [ 'ready', 0, 0, n + 1 ] );
+	end(); assert.equal( M.state.players.a.s, s, 'counted once' );
+	act( 'a', { type: 'next' } ); go( 0.1 ); assert.deepEqual( [ M.state.phase, M.state.idx ], [ 'ready', 1 ] );
+	act( 'a', { type: 'lobby' } ); act( 'a', { type: 'course', course: 1, only: 0 } ); act( 'a', { type: 'start', course: 1 } ); end(); go( 2 ); assert.equal( M.state.phase, 'final' );
+	act( 'a', { type: 'start', course: 1, only: 1 } ); assert.deepEqual( M.state.list, [ [ 1, 1 ] ] );
+	const two = make( [ 'a', 'b' ] ); two.act( 'a', { type: 'start', course: 1 } ); two.go( READY + 0.1 ); two.act( 'a', { type: 'next' } ); assert.ok( ! two.act( 'a', { type: 'again' } ), 'not with others there' );
+
+} );

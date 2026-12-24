@@ -65,3 +65,14 @@ test( 'a coaster keeps the ball on: over its hills and round its bends at full s
 	}
 
 } );
+test( 'the big wheel: through between its spokes, but its beams, rims and hub are solid, and carry on turning', () => {
+
+	const s = buildStage( { name: 'wheel', make( S ) { S.start( 0, 0, - 30 ); S.box( 0, 0, 0, 90, 90 ); S.goal( 0, 0, 40, 0 ); S.ferris( 0, 30, 0, { speed: 0.2 } ); } } ), C = createCollider( s ), w = 0.2, n = 10, G = C.g;
+	// (straight at it at 22 m/s, a off the way of a spoke and r out from the middle, as it'll be when the ball's there)
+	const shoot = ( a, r ) => { const t = 8 / 22, b = Object.assign( newBall( - Math.sin( a + w * t ) * r, 30 + Math.cos( a + w * t ) * r + 0.5 * G * t * t, - 8 ), { vz: 22 } ); for ( let i = 0; i < 120 * 0.6; i ++ ) stepBall( C, b, { x: 0, z: 0 }, i * DT ); return b.z > 4 ? 'through' : 'hit'; };
+	const at = ( k ) => k * 2 * Math.PI / n;
+	for ( const k of [ 0, 5 ] ) assert.equal( shoot( at( k ), 16 ), 'hit', `spoke ${ k }` );
+	for ( const k of [ 0.5, 2.5, 8.5 ] ) { assert.equal( shoot( at( k ), 16 ), 'through', `between, ${ k }` ); assert.equal( shoot( at( k ), 21 ), 'hit', `its rim, ${ k }` ); }
+	assert.equal( shoot( 0, 0 ), 'hit', 'its hub' ); assert.ok( s.low > - 20, 'what falls past it is out where the stage ends' );
+
+} );

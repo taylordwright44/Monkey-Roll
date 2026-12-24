@@ -14,6 +14,11 @@ const end = ( S, x, y, z, yaw = 0, w = 7 ) => { S.box( x, y, z, w, 8, { yaw } );
 // a track's end: a straight, and the goal (route: and the bot's way over it all)
 const run = ( S, t, route = true ) => { if ( route ) S.route( [ 0, 0, { track: t, v: 30 } ] ); const { x, y, z, yaw } = t.end(), s = sin( yaw ), c = cos( yaw ), at = ( d ) => [ x + s * d, y, z + c * d ]; S.path( [ at( 0 ), at( 9 ), [ ...at( 18 ), 4.2 ] ], { w: t.w, rail: 2 } ); end( S, ...at( 22 ), yaw, 8 ); for ( const d of [ 4, 8, 12 ] ) S.banana( ...at( d ) ); S.route( [ x + s * 14, z + c * 14, { v: 12, r: 3 } ], [ x + s * 28, z + c * 28, { v: 10 } ] ); };
 
+// a run-up, a speed pad, a ramp to fly off: 19.2 m long, its lip 2.2 m up
+const ramp = ( S, x, y, z, v, { w = 6, mouth = 11 } = {} ) => { S.path( [ [ x, y, z, mouth ], [ x, y, z + 4.5, w ], [ x, y, z + 10, w ], [ x, y + 0.5, z + 14, w ], [ x, y + 2.2, z + 19.2, w ] ], { rail: 2 } ); S.boost( x, y, z + 6, { v, w: w - 1.6 } ); };
+// where a long flight ends: a deck w by d (its far end at z), the goal on it, and a wall round that end to roll back from
+const landing = ( S, x, y, z, w, d ) => { S.box( x, y, z - d / 2, w, d ); S.goal( x, y, z - 5, 0 ); S.wall( x, y, z - 0.25, w, 0.5, 1.5 ); for ( const s of [ - 1, 1 ] ) S.wall( x + s * ( w / 2 - 0.25 ), y, z - 8.5, 0.5, 16, 1.5 ); };
+
 export const COURSES = [
 	{ name: 'Meadow', level: 'Easy', theme: 'meadow', stages: [
 		{ name: 'First Roll', make( S ) {
@@ -680,6 +685,21 @@ export const COURSES = [
 			run( S, t );
 
 		} },
+		{ name: 'Moon Hops', limit: 75, make( S ) {
+
+			pad( S, 0, 10, 0 );
+			// off a ramp and over, each hop longer: hold on to float further, ease off to come down
+			ramp( S, 0, 10, 3.4, 14, { mouth: 7 } );
+			S.box( 0, 10.4, 46, 17, 26 );
+			ramp( S, 0, 10.4, 58.8, 16 );
+			S.box( 3, 10.4, 103.6, 21, 31 ); S.asteroid( - 10, 13, 90, 2.2, ( T ) => ( { yaw: T * 0.3, y: 1.5 * sin( T * 0.5 ) } ) );
+			ramp( S, 3, 10.4, 118.6, 18 );
+			landing( S, 3, 7, 200, 18, 45 );
+			S.asteroid( 13, 12, 145, 2.6, ( T ) => ( { yaw: T * 0.2, y: sin( T * 0.4 ) } ) ); S.asteroid( - 2, 9, 150, 1.8, ( T ) => ( { yaw: - T * 0.3, x: 2 * sin( T * 0.5 ) } ) );
+			S.bananas( [ - 3.5, 10.4, 50 ], [ 3.5, 10.4, 50 ], 5 ); S.ring( 3, 10.4, 107, 5.5, 8 ); S.bananas( [ - 1, 7, 181 ], [ 7, 7, 181 ], 5 ); S.bunch( 3, 7, 188 );
+			S.route( [ 0, 20, { v: 15, on: ( b ) => b.z > 22 } ], [ 0, 46, { v: 11, on: ( b ) => b.z > 48 } ], [ 0, 60, { v: 6, on: ( b ) => b.z > 59 } ], [ 0, 76, { v: 16, on: ( b ) => b.z > 78 } ], [ 3, 104, { v: 14, on: ( b ) => b.z > 103 } ], [ 3, 115, { v: 5, r: 2 } ], [ 3, 137, { v: 18, on: ( b ) => b.z > 138 } ], [ 3, 173, { v: 17, on: ( b ) => b.z > 171 } ], [ 3, 201, { v: 10 } ] );
+
+		} },
 		{ name: 'Satellite Spin', limit: 90, make( S ) {
 
 			pad( S, 0, 8, 0 );
@@ -725,6 +745,22 @@ export const COURSES = [
 			run( S, t );
 
 		} },
+		{ name: 'Moon Bounce', limit: 90, make( S ) {
+
+			pad( S, 0, 4, 0 );
+			S.path( [ [ 0, 4, 3.5 ], [ 0, 4, 8 ] ], { w: 5 } );
+			// up from one to the next: it's seven metres a bounce here
+			const at = ( k ) => [ k % 2 ? 1.2 : - 1.2, 3.8 + k * 4.2, 12.4 + k * 8.2 ];
+			for ( let k = 0; k < 5; k ++ ) { const [ x, y, z ] = at( k ); S.trampoline( x, y, z, 3.5, 11 ); S.banana( x, y + 3.2, z ); }
+			S.disc( 0, 24.6, 54.5, 6.5 ); S.ring( 0, 24.6, 54.5, 4, 6 );
+			// then the big leap, down past the rocks
+			ramp( S, 0, 24.6, 60.6, 14 );
+			landing( S, 0, 6, 156, 16, 54 );
+			for ( const [ x, y, z, r ] of [ [ - 8, 22, 92, 2.4 ], [ 9, 16, 100, 3 ], [ - 11, 12, 112, 2 ], [ 8, 27, 84, 1.6 ] ] ) S.asteroid( x, y, z, r, ( T ) => ( { yaw: T * 0.25 + z, y: sin( T * 0.4 + z ) } ) );
+			S.bananas( [ - 5, 6, 134 ], [ 5, 6, 134 ], 6 ); S.bunch( 0, 6, 142 );
+			S.route( [ - 1, 7, { v: 4 } ], ...[ 0, 1, 2, 3, 4 ].map( ( k ) => [ at( k )[ 0 ], at( k )[ 2 ], { land: at( k )[ 1 ] } ] ), [ 0, 53, { land: 24.6, r: 2.4 } ], [ 0, 59, { v: 5 } ], [ 0, 79, { v: 15, on: ( b ) => b.z > 81 } ], [ 0, 122, { v: 14, on: ( b ) => b.z > 118 && b.ground } ], [ 0, 158, { v: 9 } ] );
+
+		} },
 		{ name: 'The Far Side', limit: 90, make( S ) {
 
 			pad( S, 0, 12, 0 );
@@ -742,6 +778,49 @@ export const COURSES = [
 			const t = S.track( 0, 10, z + 150, { kind: KIND.glide } );
 			t.go( 12, { boost: true } ).go( 44, { loop: 1, shift: 7, fruit: 4 } ).go( 10 );
 			run( S, t );
+
+		} },
+		{ name: 'In Orbit', limit: 100, make( S ) {
+
+			pad( S, 0, 8, 0 );
+			S.path( [ [ 0, 8, 3.5 ], [ 0, 8, 9 ] ], { w: 5 } );
+			// three plates go round one way, three more, lower, the other: hop from ring to ring where they meet
+			const W = 0.32, Q = 8, Z = [ 20.8, 43.6, 66.4 ], Y = [ 7.8, 6.6, 5.4 ], a = ( i, k, T ) => ( i % 2 ? - 1 : 1 ) * W * T + i * PI + k * 2 * PI / 3, spot = ( i, k, T ) => [ Q * sin( a( i, k, T ) ), Z[ i ] + Q * cos( a( i, k, T ) ) ];
+			for ( let i = 0; i < 3; i ++ ) {
+
+				for ( let k = 0; k < 3; k ++ ) S.moving( 0, Y[ i ], Z[ i ], ( T ) => ( { x: Q * sin( a( i, k, T ) ), z: Q * cos( a( i, k, T ) ) } ) ).disc( 0, 0, 0, 3.4 );
+				S.satellite( 0, Y[ i ] - 0.6, Z[ i ], { reach: 3.8, speed: i % 2 ? 0.9 : - 0.9 } );
+
+			}
+			S.path( [ [ 0, 4.4, 78.2 ], [ 0, 4.4, 84 ] ], { w: 6 } );
+			ramp( S, 0, 4.4, 83.8, 16 );
+			landing( S, 0, 4, 154, 14, 41 );
+			S.bananas( [ 0, 8, 5 ], [ 0, 8, 8 ], 2 ); S.bananas( [ - 4, 4, 128 ], [ 4, 4, 128 ], 5 ); S.bananas( [ - 4, 4, 138 ], [ 4, 4, 138 ], 5 ); S.bunch( 0, 4, 143 );
+			// (for the bot: which plate is where it's wanted, near side or far)
+			const by = ( i, T, far, t = 0 ) => { let b = 0, m = 9; for ( let k = 0; k < 3; k ++ ) { const d = abs( Math.atan2( sin( a( i, k, T + t ) - ( far ? 0 : PI ) ), cos( a( i, k, T + t ) - ( far ? 0 : PI ) ) ) ); if ( d < m ) { m = d; b = k; } } return [ b, m ]; }, on = [ 0, 0, 0 ];
+			const board = ( i ) => ( T ) => { const [ k, m ] = by( i, T, false, 0.9 ); on[ i ] = k; return m < 0.1; };
+			S.route( [ 0, 8, { v: 4, r: 0.6, wait: board( 0 ) } ],
+				...[ 0, 1, 2 ].map( ( i ) => [ 0, 0, { v: 6, r: 1, at: ( T ) => spot( i, on[ i ], T ), wait: ( T, b ) => { const n = spot( i, on[ i ], T ); return b.z > Z[ i ] + 6.8 && b.ground && abs( n[ 0 ] ) < 2.4 && ( i === 2 || board( i + 1 )( T ) || abs( spot( i + 1, by( i + 1, T, false, 0.7 )[ 0 ], T + 0.7 )[ 0 ] ) < 1.6 ); } } ] ),
+				[ 0, 82, { v: 6 } ], [ 0, 102, { v: 16, on: ( b ) => b.z > 104 } ], [ 0, 130, { v: 12, on: ( b ) => b.z > 127 } ], [ 0, 156, { v: 9 } ] );
+
+		} },
+		{ name: 'Moonshot', limit: 90, make( S ) {
+
+			pad( S, 0, 40, 0 );
+			// down, up a ramp at full speed and off: sixty metres to the hill it comes down on
+			const t = S.track( 0, 40, 3.4, { kind: KIND.glide, w: 5 } );
+			t.go( 6 ).go( 34, { rise: - 12, fruit: 4 } ).go( 14, { boost: true } ).go( 20, { pitch: 0.38 } );
+			S.route( [ 0, 0, { track: t, v: 30 } ] );
+			const e = t.end(), hill = ( d, y, w ) => [ 0, e.y + y, e.z + d, w ];
+			S.path( [ hill( 42, - 4.5, 13 ), hill( 55, - 8, 13 ), hill( 70, - 13, 13 ), hill( 90, - 19, 13 ), hill( 110, - 24, 13 ), hill( 126, - 26.6, 13 ), hill( 142, - 27, 13 ), hill( 160, - 27, 12 ), hill( 178, - 27, 5 ) ], { rail: 2 } );
+			for ( const [ x, y, d, r ] of [ [ 9, 6, 30, 2.6 ], [ - 10, - 2, 38, 3.2 ], [ - 12, - 8, 80, 2.4 ] ] ) S.asteroid( x, e.y + y, e.z + d, r, ( T ) => ( { yaw: T * 0.2 + d, y: sin( T * 0.3 + d ) } ) );
+			// round once, and off again to the goal
+			const y = e.y - 27, z = e.z + 178, u = S.track( 0, y, z, { kind: KIND.glide, w: 5 } );
+			u.go( 12, { boost: true } ).go( 44, { loop: 1, shift: 7, fruit: 5 } ).go( 14, { boost: true } ).go( 18, { pitch: 0.3 } );
+			S.route( [ 0, e.z + 60, { v: 22, on: ( b ) => b.z > e.z + 60 } ], [ 0, e.z + 160, { v: 18, on: ( b ) => b.z > e.z + 158 } ], [ 0, z + 1, { v: 14, on: ( b ) => b.z > z - 0.5 } ], [ 0, 0, { track: u, v: 30 } ] );
+			const g = u.end(); landing( S, g.x, g.y - 5, g.z + 106, 16, 82 );
+			S.bananas( [ g.x - 5, g.y - 5, g.z + 72 ], [ g.x + 5, g.y - 5, g.z + 72 ], 6 ); S.bunch( g.x, g.y - 5, g.z + 90 );
+			S.route( [ g.x, g.z + 60, { v: 20, on: ( b ) => b.z > g.z + 58 } ], [ g.x, g.z + 108, { v: 11 } ] );
 
 		} },
 		{ name: 'Zero G', limit: 100, make( S ) {
@@ -802,6 +881,45 @@ export const COURSES = [
 			t.go( 6 ).go( 30, { rise: - 12, fruit: 3 } ).go( 6 ).go( 64, { turn: half * 1.5, bank: 1.45, rise: - 6, ease: 0.2, fruit: 4 } ).go( 26, { by: 0.6 } ).go( 30, { by: 0.6, open: [ - 1, 0.1 ], fruit: 4 } )
 				.go( 64, { turn: half * 1.5, bank: 1.45, rise: - 6, ease: 0.2, by: 0, fruit: 4 } ).go( 26, { by: - 0.6 } ).go( 30, { by: - 0.6, open: [ - 0.1, 1 ], fruit: 4 } ).go( 12, { boost: true, by: 0 } ).go( 70, { turn: - half, bank: 1.45, rise: - 6, by: 0, fruit: 5, bunch: true } ).go( 10 );
 			S.route( [ 0, 0, { track: t, v: 30 } ] ); run( S, t, false );
+
+		} },
+		{ name: 'This Carnival should be sued!', limit: 110, make( S ) {
+
+			pad( S, 0, 34, 0 );
+			// down, and past mines somebody left on the rails: first on the left, then on the right, then the track's gone too
+			const t = S.track( 0, 34, 3.4, { w: 5.4 } );
+			t.go( 7 ).go( 38, { rise: - 14, fruit: 3 } ).go( 26, { by: 0.6 } ).go( 24, { by: 0.6, fruit: 3, mines: [ [ 0.1, - 0.6 ], [ 0.5, - 0.6 ], [ 0.9, - 0.6 ] ] } ).go( 28, { by: - 0.6 } )
+				.go( 24, { by: - 0.6, fruit: 3, mines: [ [ 0, 0.55 ], [ 1, 0.55 ] ], open: [ - 0.1, 1, 0.15, 0.85 ] } ).go( 22, { boost: true, by: 0 } )
+				// (snapped clean off, on the way up)
+				.go( 16, { pitch: 0.3, open: [ [ - 1, - 0.7, 0.9, 1 ], [ - 0.3, 0, 0.94, 1 ], [ 0.6, 1, 0.86, 1 ] ] } );
+			S.route( [ 0, 0, { track: t, v: 30 } ] );
+			const e = t.end(), y = e.y - 4, z = e.z;
+			// a bit of track that fell off, turned over beside where it was
+			const bit = ( x, y, z, yaw, pitch, roll, len = 7 ) => S.track( x, y, z, { yaw, pitch, roll, w: 5.4, posts: false } ).go( len, { open: [ [ - 1, - 0.4, 0.75, 1 ], [ 0.2, 0.7, 0, 0.25 ] ] } ).end();
+			bit( - 9, y - 4, z + 3, 0.5, - 0.7, 0.9 ); bit( 9, y - 7, z + 6, - 0.6, 0.5, - 1.2, 9 ); bit( - 10, y + 1, z + 30, 1.1, 0.4, 0.8 );
+			// the other side of the gap: a deck, mined but for its middle
+			S.path( [ [ 0, y, z + 13, 15 ], [ 0, y, z + 52, 15 ], [ 0, y, z + 62, 6 ] ], { rail: 2 } );
+			for ( const [ x, d ] of [ [ - 5, 34 ], [ 5, 34 ], [ - 3.4, 46 ], [ 3.4, 46 ] ] ) S.mine( x, y, z + d );
+			S.bananas( [ 0, y, z + 34 ], [ 0, y, z + 50 ], 4 );
+			// what's left of the station: loose sections that rock and sag, some with a mine on
+			const Z = ( k ) => z + 65.6 + k * 6.7, X = ( k ) => [ 0, 0.8, 0, - 0.8, 0 ][ k ];
+			for ( let k = 0; k < 5; k ++ ) { const m = S.moving( X( k ), y - 0.1 * ( k + 1 ), Z( k ), ( T ) => ( { roll: 0.05 * sin( T * 0.9 + k * 1.9 ), y: 0.08 * sin( T * 1.3 + k ) } ) ); m.box( 0, 0, 0, 6.4, 6.3 ); if ( k % 2 ) m.mine( k === 1 ? - 1.8 : 1.8, 0, 0 ); }
+			S.bananas( [ X( 1 ) + 1.4, y, Z( 1 ) ], [ X( 1 ) + 1.4, y, Z( 1 ) ], 1 ); S.bananas( [ X( 3 ) - 1.4, y, Z( 3 ) ], [ X( 3 ) - 1.4, y, Z( 3 ) ], 1 );
+			// and the ride that's still open: a loop with half its track gone, a mined bend, and a ramp that throws you through the big wheel
+			const y1 = y - 0.6, z1 = Z( 4 ) + 3.7; S.path( [ [ 0, y1, z1, 9 ], [ 0, y1, z1 + 7, 5.4 ] ], { rail: 2 } );
+			const u = S.track( 0, y1, z1 + 7, { w: 5.4 } );
+			u.go( 8, { boost: true } ).go( 30, { rise: - 8 } ).go( 24, { boost: true, by: 0.55 } ).go( 46, { loop: 1, shift: 8, by: 0.55, fruit: 4, open: [ [ - 1, - 0.2, 0.2, 0.42 ], [ - 1, - 0.7, 0.42, 0.7 ] ] } ).go( 24, { boost: true, by: 0 } )
+				.go( 76, { turn: PI / 2, bank: 1.35, fruit: 3 } ).go( 26, { by: - 0.6 } ).go( 24, { by: - 0.6, fruit: 3, mines: [ [ 0.1, 0.6 ], [ 0.5, 0.6 ], [ 0.9, 0.6 ] ] } ).go( 30, { boost: true, by: 0 } )
+				.go( 28, { pitch: 0.55, open: [ [ - 1, - 0.5, 0.93, 1 ], [ 0.1, 0.4, 0.96, 1 ], [ 0.75, 1, 0.94, 1 ] ] } );
+			const q = u.end(), gy = q.y - 6.5, at = ( d, a ) => [ q.x + d, gy, q.z - a ]; // (it goes +x now)
+			bit( q.x - 6, gy - 5, q.z + 13, 2.2, - 0.6, 0.9 ); bit( q.x - 2, gy - 8, q.z - 13, 0.9, 0.5, - 1, 9 );
+			// (between two spokes, under the hub; a beam in the way only drops you onto the deck below, mostly)
+			S.ferris( q.x + 14, q.y + 20, q.z, { yaw: PI / 2, speed: 0.22, phase: 0 } ); S.bunch( q.x + 14, q.y + 3.4, q.z );
+			S.path( [ [ ...at( - 5, 0 ), 16 ], [ ...at( 84, 0 ), 16 ] ], { rail: 2 } ); S.wall( q.x - 5.2, gy, q.z, 0.5, 16.6, 1.2 ); S.goal( q.x + 79, gy, q.z, PI / 2 ); S.wall( q.x + 84.2, gy, q.z, 0.5, 16.6, 1.6 );
+			// (a last few round the gate)
+			for ( const [ d, a ] of [ [ 57, - 5.4 ], [ 57, 5.4 ], [ 67, - 4.2 ], [ 67, 4.2 ], [ 79, - 5 ], [ 79, 5 ] ] ) S.mine( ...at( d, a ) );
+			S.bananas( at( 54, 0 ), at( 72, 0 ), 4 );
+			S.route( [ 0, z + 40, { v: 13, on: ( b ) => b.z > z + 38 } ], [ 0, z + 58, { v: 7, on: ( b ) => b.z > z + 57 } ], ...[ 0, 1, 2, 3, 4 ].map( ( k ) => [ k % 2 ? X( k ) * 2.2 : 0, Z( k ), { v: 6 } ] ), [ 0, z1 + 5, { v: 6 } ], [ 0, 0, { track: u, v: 30 } ], [ q.x + 60, q.z, { v: 15, on: ( b ) => b.x > q.x + 58 } ], [ q.x + 83, q.z, { v: 10 } ] );
 
 		} },
 		{ name: 'The Big One', limit: 100, make( S ) {

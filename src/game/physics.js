@@ -19,6 +19,7 @@ export const JUMP = [ 0, 7.5, 12.5 ], BOOST = 9, BOOST_TOP = 20; // m/s: up, for
 // m/s²: how hard it's held, and how hard it steers across; 1/s: how fast going sideways dies away, and going on
 export const RIDE_FROM = 10, RIDE_TOP = 26;
 const HOLD = 45, GRIP = 170, STEER = 22, SETTLE = 2.2, RIDE_ROLL = 0.05, KEEP = 0.1; // (GRIP: how hard a coaster's holds: over the top of a hill at full speed too; KEEP, s: held on past the last touch)
+const AIR = 0.55; // where there's less gravity: how much of the tipping is felt in the air (jumps are long there: all of it would double them)
 const CELL = 2.5;
 
 export const newBall = ( x = 0, y = 0, z = 0 ) => ( { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, air: 0, on: - 1, hit: 0, bumped: 0, sprung: 0, by: - 1, ice: false, loop: false, boosted: null, warped: null, ride: 0, up: [ 0, 1, 0 ], way: [ 0, 0, 1 ], head: [ 0, 1 ], flip: 1, grip: HOLD } ); // (ride: s still held to a track; up, way: from it, and along it; head: the way ( x, z ) that's "forward" to whoever steers: the same over the top of a loop, where the ball comes back: flip −1)
@@ -100,7 +101,7 @@ export function speedAt( g, x, y, z, T ) {
 
 export function stepBall( C, b, lean, T, dt = DT ) {
 
-	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) * ( b.ice ? ICE : 1 ) : 0;
+	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) * ( b.ice ? ICE : C.g < G && b.air > 0.1 ? AIR : 1 ) : 0;
 	b.ride = Math.max( 0, b.ride - dt );
 	if ( b.ride ) { // (its own up and down: tipping steers across the track, wherever that is, and gravity only pulls along it)
 
@@ -216,6 +217,13 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 			b.vx = rx + vs[ 0 ]; b.vy = ry + vs[ 1 ]; b.vz = rz + vs[ 2 ];
 
 		}
+
+	}
+	if ( b.ride && b.ride < KEEP ) { // (off its end, or over a hole's edge: let go there and then)
+
+		let best = Infinity, d = 0;
+		for ( const t of C[ 0 ].near( b.x, b.z ) ?? [] ) { const k = C[ 0 ].K[ t * 3 ]; if ( k !== KIND.ride && k !== KIND.coaster && k !== KIND.glide ) continue; nearest( C[ 0 ].P, t * 9, b.x, b.y, b.z ); const x = b.x - Q[ 0 ], y = b.y - Q[ 1 ], z = b.z - Q[ 2 ], l = Math.hypot( x, y, z ); if ( l < best ) { best = l; d = ( x * b.up[ 0 ] + y * b.up[ 1 ] + z * b.up[ 2 ] ) / l; } }
+		if ( best > R + 0.8 || d < 0.6 ) b.ride = 0;
 
 	}
 	b.on = on;

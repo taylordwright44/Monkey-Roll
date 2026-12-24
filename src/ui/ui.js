@@ -85,6 +85,7 @@ export function createUI( { me, on } ) {
 	addEventListener( 'keydown', ( e ) => {
 
 		if ( e.target.closest?.( 'input, textarea, select' ) ) return;
+		if ( ! on.online() && ! e.repeat && ! e.ctrlKey && ! e.metaKey && $( '#menu' ).hidden && ! e.target.closest?.( 'button' ) && ( e.key === 'Enter' || e.code === 'KeyR' ) ) $( `#results:not([hidden]) [data-a=${ e.key === 'Enter' ? 'next' : 'again' }]` )?.click(); // (alone: Enter for the next, R for the same again)
 		if ( e.key === 'Enter' && on.online() && ! e.target.closest?.( 'button' ) ) { line.hidden = false; line.focus(); e.preventDefault(); }
 		if ( e.key === 'Escape' && ! e.repeat && ! justFreed && ( $( '#title' ).hidden || ! $( '#menu' ).hidden ) && $( '#over' ).hidden ) ui.menu();
 
@@ -210,15 +211,16 @@ export function createUI( { me, on } ) {
 			if ( html2 !== shout ) { shout = html2; const e = $( '#shout' ); e.innerHTML = html2; e.className = ''; void e.offsetWidth; e.className = 'pop'; }
 
 			// ---- results
-			const res = $( '#results' ), fin = h.phase === 'final', one = S.list.length === 1, brief = fin && ! one; // (just one level: its own results are the end)
+			const res = $( '#results' ), fin = h.phase === 'final', one = S.list.length === 1, brief = fin && ! one, alone = host && list.length === 1 && ( fin || S.list.length > 1 ), more = alone && one && S.only >= 0 && S.only + 1 < COURSES[ S.pick ].stages.length; // (just one level: its own results are the end)
 			res.hidden = ! ( fin || ( h.phase === 'results' && h.t > 1.6 ) );
 			if ( ! res.hidden ) {
 
 				const rows = Object.entries( S.players ).filter( ( [ id ] ) => by.has( id ) ).sort( ( [ , a ], [ , b ] ) => ( fin ? b.s - a.s : ( a.done ?? 1e9 ) - ( b.done ?? 1e9 ) || b.pts - a.pts ) );
 				const html = `<div class="card"><h2>${ fin ? ( list.length > 1 ? `${ esc( by.get( rows[ 0 ]?.[ 0 ] )?.name ?? '' ) } wins!` : one ? esc( h.stage.name ) : 'Course finished!' ) : esc( h.stage.name ) }</h2>
 				<table><thead><tr><th></th><th>Player</th>${ brief ? '' : '<th>Time</th><th>🍌</th><th>Falls</th><th>Points</th>' }${ one ? '' : '<th>Total</th>' }</tr></thead><tbody>${ rows.map( ( [ id, p ], i ) => `<tr class="${ id === G.myId ? 'me' : '' }" style="--c:${ by.get( id ).color }"><td>${ nth( i + 1 ) }</td><td><i></i>${ esc( by.get( id ).name ) }</td>${ brief ? '' : `<td>${ p.done === null ? ( p.out ? 'Out' : 'Not in' ) : secs( p.done ) + ' s' }</td><td>${ p.b }</td><td>${ p.f }</td><td>+${ p.pts }</td>` }${ one ? '' : `<td><b>${ p.s }</b></td>` }</tr>` ).join( '' ) }</tbody></table>
-				${ fin ? ( host ? '<div class="go"><button class="big" data-a="again">Play again</button><button class="big alt" data-a="lobby">Back to the lobby</button></div>' : '<p>The host picks what\'s next.</p>' ) : `<p>${ S.at + 1 < S.list.length ? `Next: ${ esc( COURSES[ S.list[ S.at + 1 ][ 0 ] ].stages[ S.list[ S.at + 1 ][ 1 ] ].name ) }` : 'That was the last one' }, in ${ Math.max( 1, Math.ceil( RESULTS - h.t ) ) }</p>` }</div>`;
+				${ fin ? ( host ? `<div class="go"><button class="big ${ more ? 'alt' : '' }" data-a="again">Play again</button>${ more ? '<button class="big" data-a="next">Play next</button>' : '' }<button class="big alt" data-a="lobby">Back to the lobby</button></div>` : '<p>The host picks what\'s next.</p>' ) : `<p>${ S.at + 1 < S.list.length ? `Next: ${ esc( COURSES[ S.list[ S.at + 1 ][ 0 ] ].stages[ S.list[ S.at + 1 ][ 1 ] ].name ) }` : 'That was the last one' }, in <span class="in"></span></p>${ alone ? `<div class="go"><button class="big alt" data-a="again">Play again</button><button class="big" data-a="next">${ S.at + 1 < S.list.length ? 'Play next' : 'Finish' }</button></div>` : '' }` }</div>`;
 				if ( html !== resultsHtml ) { resultsHtml = html; res.innerHTML = html; }
+				const left = res.querySelector( '.in' ), n = String( Math.max( 1, Math.ceil( RESULTS - h.t ) ) ); if ( left && left.textContent !== n ) left.textContent = n; // (apart: a button isn't made anew under a click)
 
 			}
 

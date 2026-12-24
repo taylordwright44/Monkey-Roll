@@ -16,9 +16,10 @@
 //   S.boost( x, y, z, { yaw, w, d, v, pitch } )   a pad that sends the ball off at v m/s, the way it points
 //   S.mine( x, y, z )   a landmine, set down on the floor there; of a moving part: goes with it (mines.js)
 //   S.pipe( …, { outside: true } )   the same line, but its top, of a tube to ride on the outside of
-//   S.track( x, y, z, { yaw, w, kind, posts } ).go( len, { rise, turn, bank, loop, shift, roll, heart, by, fruit, bunch, open, rocks, boost } ).go( … ).end()
+//   S.track( x, y, z, { yaw, w, kind, posts } ).go( len, { rise, turn, bank, loop, shift, roll, heart, by, fruit, bunch, open, rocks, mines, boost } ).go( … ).end()
 //        a track to ride, like a roller coaster's, piece after piece from there (track.js); → { x, y, z, yaw } where it ends
 //   S.asteroid( x, y, z, r, move )   a rock afloat   S.satellite( x, y, z, { reach, speed, arms, upright, phase } )   its wings sweep the floor, or (upright) go round like a fan's, across the way
+//   S.ferris( x, y, z, { r, speed, n, yaw, phase } )   a big wheel, its middle there, to go through (+z, as it's yawed) between n spokes; all of it solid
 //   S.moving( x, y, z, move, yaw )   → the same builder, for a part of its own that moves: move( T ) → { x, y, z, yaw, pitch, roll }
 //   S.banana( x, y, z )   S.bananas( [ x, y, z ], [ x, y, z ], n )   S.bunch( x, y, z )   (worth 10)
 
@@ -333,6 +334,40 @@ export function buildStage( level ) {
 				return S;
 
 			},
+			ferris( x, y, z, { r = 21, speed = 0.2, n = 10, yaw = 0, phase = 0 } = {} ) {
+
+				const { sin, cos, PI } = Math, part = ( move ) => { S.moving( x, y, z, move, yaw ); const m = groups.at( - 1 ); m.big = true; return m; };
+				// a beam from a to b, w thick
+				const beam = ( G, a, b, w, kind ) => {
+
+					const f = unit( sub( b, a ) ), s = unit( cross( f, Math.abs( f[ 2 ] ) > 0.9 ? [ 0, 1, 0 ] : [ 0, 0, 1 ] ) ), u = cross( s, f ), at = ( p, i, j ) => along( along( p, s, i * w / 2 ), u, j * w / 2 ), E = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ];
+					G.pieces.push( G.kind.length );
+					for ( let k = 0; k < 4; k ++ ) { const [ p, q ] = [ E[ k ], E[ ( k + 1 ) % 4 ] ]; G.quad( at( a, ...q ), at( a, ...p ), at( b, ...p ), at( b, ...q ), kind ); }
+					G.quad( ...E.map( ( e ) => at( a, ...e ) ).reverse(), kind ); G.quad( ...E.map( ( e ) => at( b, ...e ) ), kind );
+
+				};
+				const W = part( ( T ) => ( { roll: phase + speed * T } ) ), on = ( t, q, z ) => [ - sin( t ) * q, cos( t ) * q, z ];
+				for ( const z of [ - 1.6, 1.6 ] ) {
+
+					for ( let k = 0; k < 40; k ++ ) { const t = k * PI / 20; beam( W, on( t, r, z ), on( t + PI / 20, r, z ), 0.55, KIND.stem ); if ( k % 2 ) beam( W, on( t, r * 0.55, z ), on( t + PI / 10, r * 0.55, z ), 0.4, KIND.bumper ); }
+					for ( let k = 0; k < n; k ++ ) beam( W, on( k * 2 * PI / n, 0.5, z ), on( k * 2 * PI / n, r, z ), 0.4, k % 2 ? KIND.rail : KIND.wall );
+
+				}
+				beam( W, [ 0, 0, - 3.4 ], [ 0, 0, 3.4 ], 2, KIND.rail );
+				for ( let k = 0; k < n; k ++ ) { // the cabins hang on its rim, upright
+
+					const a = ( T ) => phase + speed * T + k * 2 * PI / n, m = part( ( T ) => ( { x: - sin( a( T ) ) * r * cos( yaw ), y: cos( a( T ) ) * r, z: sin( a( T ) ) * r * sin( yaw ) } ) ), c = builder( m );
+					c.disc( 0, - 1.5, 0, 1.4, { h: 1.4, n: 10, kind: KIND.stem, side: k % 2 ? KIND.wall : KIND.bumper } ).disc( 0, 0.2, 0, 1.7, { h: 0.35, n: 10, kind: KIND.rail, side: KIND.rail } );
+					for ( const s of [ - 1, 1 ] ) c.box( s * 1.1, - 0.1, 0, 0.16, 0.16, { h: 1.5, kind: KIND.stem, side: KIND.stem } );
+					beam( m, [ 0, 0, - 1.7 ], [ 0, 0, 1.7 ], 0.3, KIND.rail );
+
+				}
+				// two pairs of legs, down to the ground
+				const L = group( x, y, z, yaw ); L.big = true; groups.push( L );
+				stage.posts.push( ( low ) => { for ( const s of [ - 1, 1 ] ) for ( const z of [ - 2.9, 2.9 ] ) beam( L, [ 0, 0.6, z ], [ s * 0.38 * ( y - low ), low - y, z ], 1.1, KIND.stem ); } );
+				return S;
+
+			},
 			moving( x, y, z, move, yaw = 0 ) {
 
 				const m = group( x, y, z, yaw, move );
@@ -354,7 +389,7 @@ export function buildStage( level ) {
 	};
 	level.make( builder( groups[ 0 ] ) );
 
-	for ( const m of mines ) if ( ! m.g ) { // (onto the floor, and leaning as it does)
+	for ( const m of mines ) if ( ! m.g && ! m.set ) { // (onto the floor, and leaning as it does)
 
 		const { pos: P, nrm: N, kind: K } = groups[ 0 ]; let best = 1.2, y = null;
 		for ( let t = 0; t < P.length; t += 9 ) {
@@ -380,7 +415,7 @@ export function buildStage( level ) {
 	for ( const g of groups ) {
 
 		const p = g.move?.( 0 ), ox = g.x + ( p?.x ?? 0 ), oy = g.y + ( p?.y ?? 0 ), oz = g.z + ( p?.z ?? 0 );
-		if ( ! g.deco ) for ( let i = 0; i < g.pos.length; i += 3 ) { box.x0 = Math.min( box.x0, g.pos[ i ] + ox ); box.x1 = Math.max( box.x1, g.pos[ i ] + ox ); box.y0 = Math.min( box.y0, g.pos[ i + 1 ] + oy ); box.y1 = Math.max( box.y1, g.pos[ i + 1 ] + oy ); box.z0 = Math.min( box.z0, g.pos[ i + 2 ] + oz ); box.z1 = Math.max( box.z1, g.pos[ i + 2 ] + oz ); }
+		if ( ! g.deco && ! g.big ) for ( let i = 0; i < g.pos.length; i += 3 ) { box.x0 = Math.min( box.x0, g.pos[ i ] + ox ); box.x1 = Math.max( box.x1, g.pos[ i ] + ox ); box.y0 = Math.min( box.y0, g.pos[ i + 1 ] + oy ); box.y1 = Math.max( box.y1, g.pos[ i + 1 ] + oy ); box.z0 = Math.min( box.z0, g.pos[ i + 2 ] + oz ); box.z1 = Math.max( box.z1, g.pos[ i + 2 ] + oz ); }
 		// pieces that lie in one another, face on face: each is given a layer of its own, drawn that bit nearer (stage-view.js), so
 		// one always wins and they don't flicker. Moving ones over still ones
 		const starts = [ ...g.pieces, g.kind.length ], L = new Float32Array( g.kind.length ), P = [];

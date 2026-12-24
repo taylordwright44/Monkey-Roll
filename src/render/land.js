@@ -117,7 +117,7 @@ export function createLand( scene ) {
 	}
 	root.add( wheels );
 
-	let theme = null, longer = 0, heightAt = () => 0;
+	let theme = null, longer = 0, placed = '', heightAt = () => 0;
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3( 0, 1, 0 ), v = new THREE.Vector3(), s3 = new THREE.Vector3(), cc = new THREE.Color();
 	const api = {
 		root,
@@ -128,8 +128,20 @@ export function createLand( scene ) {
 		set( T, stage = null ) {
 
 			const more = stage ? Math.max( 0, Math.ceil( ( ( stage.box.z1 - stage.box.z0 ) / 2 - 110 ) / 10 ) * 10 ) : 0;
-			if ( theme === T && longer === more ) return;
-			theme = T; longer = more;
+			// (a fair's wheels: each further out, till no track is near it)
+			const wide = [];
+			if ( T.land === 'fair' ) for ( const [ x, z ] of spots3 ) {
+
+				const l = Math.hypot( x, z ), b = stage?.box, cx = b ? ( b.x0 + b.x1 ) / 2 : 0, cz = b ? ( b.z0 + b.z1 ) / 2 : 0; let k = 1;
+				const near = () => stage?.groups.some( ( g ) => { if ( g.deco ) return false; for ( let i = 0; i < g.pos.length; i += 27 ) if ( Math.hypot( g.pos[ i ] + g.x - cx - x * k, g.pos[ i + 2 ] + g.z - cz - z * k ) < WR + 9 ) return true; return false; } );
+				while ( k < 6 && near() ) k += 6 / l;
+				wide.push( [ x * k, z * k ] );
+
+			}
+			const as = wide.join();
+			if ( theme === T && longer === more && placed === as ) return;
+			theme = T; longer = more; placed = as;
+			wide.forEach( ( [ x, z ], i ) => { wheels.children[ i ].position.x = x; wheels.children[ i ].position.z = z; } );
 			const none = T.land === 'space';
 			ground.visible = grass.visible = ! none; space.visible = none; wheels.visible = T.land === 'fair';
 			if ( none ) { // (rocks about the stage, none near it)
@@ -193,7 +205,7 @@ export function createLand( scene ) {
 				const y = heightAt( x, z );
 				if ( Math.abs( heightAt( x + 1.5, z ) - y ) > 1.4 || Math.abs( heightAt( x, z + 1.5 ) - y ) > 1.4 || ( T.land !== 'mesas' && T.land !== 'peaks' && y > 80 ) ) continue;
 				if ( kind === 'shroom' && by === T.near && Math.abs( x ) < 20 ) continue; // (not up through the stage)
-				if ( T.land === 'fair' && spots3.some( ( [ a, b ] ) => Math.hypot( x - a, z - b ) < 15 ) ) continue;
+				if ( T.land === 'fair' && wide.some( ( [ a, b ] ) => Math.hypot( x - a, z - b ) < 15 ) ) continue;
 				if ( T.land === 'fair' ) { const w = WIDE[ kind ] * big; if ( put.some( ( o ) => Math.hypot( x - o[ 0 ], z - o[ 1 ] ) < w + o[ 2 ] ) ) continue; put.push( [ x, z, w ] ); }
 				const m = trees[ kind ], c = count[ kind ] ++, tints = [ 'tent', 'stall', 'balloons' ].includes( kind ) ? T.bright : kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
 				m.setMatrixAt( c, m4.compose( v.set( x, y - 0.2, z ), q.setFromAxisAngle( up, r() * 6.283 ), s3.setScalar( big ) ) );

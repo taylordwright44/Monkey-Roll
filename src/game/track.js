@@ -1,15 +1,18 @@
 // Track to ride, put together like a roller coaster's: each piece goes on from where the last one ended, and starts and ends
 // as gently as the next begins, so any two fit. Only made here: physics.js (KIND.glide, KIND.coaster) holds the ball to it.
 //
-//   const t = S.track( x, y, z, { yaw, w: 4.6, kind: KIND.coaster, posts: true } )
+//   const t = S.track( x, y, z, { yaw, w: 4.6, kind: KIND.coaster, posts: true } )     (pitch, roll: starts tipped, a bit that broke off)
 //   t.go( len, {                 a piece, len m long
 //     rise                         up (or down) so many m by its end, level again there
+//     pitch                        up by so many radians, and left so: the end of a track, a ramp to fly off
 //     turn, bank                   round so many radians, + to the right; leaning into it up to this many (1.4: on its side)
 //     loop: 1, shift               over once, and out so far to the right (left: −) of where it went in
 //     roll: 1, heart               a corkscrew: right round once (−1: to the left), about a line `heart` m above the track
 //     ease                         how much of a turn is getting into it, and out of it again (0.3)
 //     by, fruit, bunch             the way to go here, −1 (left edge) … 1 (right); so many bananas along it; a bunch at its end
 //     open: [ a, b, from, to ]     no track from a to b (−1 … 1 across), from … to (0 … 1) of the way
+//                                  (or several: [ [ a, b, from, to ], … ])
+//     mines: [ [ t, u ], … ]       landmines on it: how far along, how far across
 //     rocks: [ [ t, u, r ], … ]    asteroids on it: how far along, how far across, how big
 //     boost: true                  a speed pad where it begins
 //   } )
@@ -24,15 +27,17 @@ const add = ( a, b, k = 1 ) => [ a[ 0 ] + b[ 0 ] * k, a[ 1 ] + b[ 1 ] * k, a[ 2 
 const mix = ( a, b, ka, kb ) => [ a[ 0 ] * ka + b[ 0 ] * kb, a[ 1 ] * ka + b[ 1 ] * kb, a[ 2 ] * ka + b[ 2 ] * kb ];
 const STEP = 0.6, STRIPS = 8, TUBE = 0.22, THICK = 0.3;
 
-export function createTrack( S, g, stage, x, y, z, { yaw = 0, w = 4.6, kind = KIND.coaster, posts = kind === KIND.coaster } = {} ) {
+export function createTrack( S, g, stage, x, y, z, { yaw = 0, pitch: nose = 0, roll: tip = 0, w = 4.6, kind = KIND.coaster, posts = kind === KIND.coaster } = {} ) {
 
 	let p = [ x, y, z ], f = [ sin( yaw ), 0, cos( yaw ) ], u = [ 0, 1, 0 ], far = 0, by = 0;
+	if ( nose ) { const c = cos( nose ), s = sin( nose ), a = f; f = mix( a, u, c, s ); u = mix( u, a, c, - s ); }
+	if ( tip ) u = mix( u, cross( u, f ), cos( tip ), sin( tip ) );
 	const F = [], open = [], extras = [];
 	const frame = ( b ) => F.push( { p, f, u, r: cross( u, f ), far, by: b } );
 	frame( 0 );
 	const T = {
 		F, w,
-		go( len, { rise = 0, turn = 0, bank = 0, loop = 0, shift = 0, roll = 0, heart = 0, ease = 0.3, by: to = 0, fruit = 0, bunch = false, open: gap = null, rocks = [], boost = false } = {} ) {
+		go( len, { rise = 0, pitch = 0, turn = 0, bank = 0, loop = 0, shift = 0, roll = 0, heart = 0, ease = 0.3, by: to = 0, fruit = 0, bunch = false, open: gap = null, rocks = [], mines = [], boost = false } = {} ) {
 
 			const flat = ( t ) => smooth( t / ease ) * smooth( ( 1 - t ) / ease ), hump = ( t ) => smooth( t / 0.3 ) * smooth( ( 1 - t ) / 0.3 ), n = max( 2, ceil( len / STEP ), ceil( ( abs( loop ) + abs( roll ) ) * 90 ), ceil( abs( turn ) * 16 ) ), SUB = 4, N = n * SUB, dt = 1 / N;
 			// (how steep, to end so much higher or lower)
@@ -44,9 +49,9 @@ export function createTrack( S, g, stage, x, y, z, { yaw = 0, w = 4.6, kind = KI
 				const t0 = i * dt, t1 = t0 + dt, tm = t0 + dt / 2;
 				let q = add( p, u, heart );
 				if ( turn ) { const a = turn * flat( tm ) / ( 1 - ease ) * dt, c = cos( a ), s = sin( a ), R = ( v ) => [ v[ 0 ] * c + v[ 2 ] * s, v[ 1 ], v[ 2 ] * c - v[ 0 ] * s ]; f = R( f ); u = R( u ); }
-				if ( rise ) { // (about the level line across it, however it leans)
+				if ( rise || pitch ) { // (about the level line across it, however it leans)
 
-					const a = steep * ( hump( t1 ) - hump( t0 ) ), h = unit( [ f[ 2 ], 0, - f[ 0 ] ] ), R = ( v ) => { const c = cos( - a ), s = sin( - a ), d = v[ 0 ] * h[ 0 ] + v[ 2 ] * h[ 2 ]; return add( add( v.map( ( k ) => k * c ), cross( h, v ), s ), h, d * ( 1 - c ) ); }; f = R( f ); u = R( u );
+					const a = steep * ( hump( t1 ) - hump( t0 ) ) + pitch * ( smooth( t1 ) - smooth( t0 ) ), h = unit( [ f[ 2 ], 0, - f[ 0 ] ] ), R = ( v ) => { const c = cos( - a ), s = sin( - a ), d = v[ 0 ] * h[ 0 ] + v[ 2 ] * h[ 2 ]; return add( add( v.map( ( k ) => k * c ), cross( h, v ), s ), h, d * ( 1 - c ) ); }; f = R( f ); u = R( u );
 
 				}
 				if ( loop ) { const a = loop * 2 * PI * ( 1 - 0.5 * cos( 2 * PI * tm ) ) * dt; [ f, u ] = [ mix( f, u, cos( a ), sin( a ) ), mix( u, f, cos( a ), - sin( a ) ) ]; }
@@ -60,13 +65,14 @@ export function createTrack( S, g, stage, x, y, z, { yaw = 0, w = 4.6, kind = KI
 			}
 			by = to;
 			const i1 = F.length - 1, at = ( t ) => round( i0 + ( i1 - i0 ) * t );
-			if ( gap ) open.push( [ at( gap[ 2 ] ?? 0.3 ), at( gap[ 3 ] ?? 0.7 ), gap[ 0 ], gap[ 1 ] ] );
+			for ( const q of gap ? ( Array.isArray( gap[ 0 ] ) ? gap : [ gap ] ) : [] ) open.push( [ at( q[ 2 ] ?? 0.3 ), at( q[ 3 ] ?? 0.7 ), q[ 0 ], q[ 1 ] ] );
 			extras.push( () => {
 
 				const on = ( i, a, up ) => add( add( F[ i ].p, F[ i ].r, a * w / 2 ), F[ i ].u, up );
 				for ( let k = 0; k < fruit; k ++ ) { const i = at( 0.15 + 0.7 * ( fruit > 1 ? k / ( fruit - 1 ) : 0.5 ) ); S.fruit( on( i, F[ i ].by, 0.75 ) ); }
 				if ( bunch ) S.fruit( on( at( 0.97 ), F[ at( 0.97 ) ].by, 0.85 ), 10 );
 				for ( const [ t, a, r ] of rocks ) { const q = on( at( t ), a, r * 0.55 ), k = q[ 2 ]; S.asteroid( ...q, r, ( T ) => ( { yaw: T * 0.7 + k, pitch: 0.4 * sin( T * 0.8 + k ) } ) ); }
+				for ( const [ t, a ] of mines ) { const [ mx, my, mz ] = on( at( t ), a, 0 ); stage.mines.push( { x: mx, y: my, z: mz, n: F[ at( t ) ].u, g: null, set: true } ); }
 				if ( boost ) {
 
 					const i = min( i1, i0 + 3 ), { u, r, f } = F[ i ], c = on( i, 0, 0 ), W = w - 1.1, D = 2.6, q = ( a, b, v ) => add( add( add( c, r, a * W / 2 ), f, b * D / 2 ), u, v );
