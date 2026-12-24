@@ -8,13 +8,19 @@ our own. Cel-shaded, in three.js (WebGPU, or WebGL 2 where there is none).
     npm test           # physics, every stage rolled by a bot, the match's rules, an eight-player session
     npm run build      # dist/: a static site, for any host
 
-`node tools/two-players.mjs` (with the dev server running) plays two windows against each other over the real network.
+With the dev server running, over the real network: `node tools/two-players.mjs` plays two windows against each other,
+`tools/join-late.mjs` joins in the middle of a stage, `tools/hosting.mjs` checks the host's options, bans and handing over.
 
 ## Playing
 
-WASD or the arrows, a gamepad's left stick, or a thumb dragged on a phone. Q and E (or a mouse drag, or the right stick)
-turn the view. Enter chats, Esc is the menu. **Host a game** gives a code and an invite link; everyone rolls about in the
-playground while the host picks the course, the time a stage, and whether balls bump each other.
+WASD or the arrows roll, the mouse looks: click the picture to give it the mouse, Esc to get it back. Or a gamepad's two
+sticks, or two thumbs on a phone (one rolls, one looks). Hold T to talk, Enter to type, Esc for the menu. **Host a game** gives a code and an invite link; everyone rolls about in the
+playground while the host picks the course (or a random mix of stages from all of them), the time and lives a stage (no limit to start with), whether balls bump
+each other, whether there's voice chat, and the extras: a jump or super jump (Space, a pad's A) and a boost every 4 seconds
+(Shift, a click while the mouse is held, a pad's X or B).
+
+The host's ••• next to a name: make them host, kick (they can come back with the code), or ban (they can't, until let back in).
+When the host leaves, whoever joined first is host, and the game goes on.
 
 Points for a stage: 100, 80, 65, 50, 40, 30, 20, 10 by place, one for each second left, ten a banana (a bunch is ten
 bananas). Each banana can be taken once. Once someone's in, the rest have at most 30 seconds.
@@ -24,13 +30,21 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 - **Nobody's ball lags for them.** Each player's machine moves its own ball (`game/physics.js`) and sends where it is 30
   times a second; the others are drawn where they'd be by now (`net/link.js`).
 - **The match is shared** (`game/match.js`): the stage, the clock, the bananas, the points. One machine runs it and hands it
-  over when that player tabs out (`net/session.js`, from cel-coop); if the host leaves, the game ends. Moving parts follow
+  over when that player tabs out (`net/session.js`, from cel-coop). The host can change too, by choice or because they've gone:
+  the first who joined takes over once nobody can see the old one. A ban goes by a tag kept in the player's browser, so
+  clearing its storage gets round it: enough among friends. Moving parts follow
   the match's clock, so they're in the same place for everyone.
 - **Bumps** (`game/bump.js`): each side takes its own half of a knock and tells the other, who takes it unless it
   has just felt it itself. Tested up to 180 ms apart.
+- **Voice** (`net/voice.js`) goes straight between the players over the same connections. Each picks push-to-talk, always
+  on or off in the menu, and can mute anyone. Browsers only give out the microphone on https or localhost.
 - **It trusts the players:** a machine says for itself when its ball is through the goal. Fine among friends.
 - **Stages** (`game/levels.js`) are put together from pieces (`game/stage.js` lists them). To add one: add it to a course
   with a `route` for the bot, and `npm test` says whether it can be finished.
+- **Loops** (`S.loop`) are track the ball really rolls round: it keeps its speed and is steered along the way, and needs about
+  20 m/s for a 4 m one, so a speed pad (`S.boost`) comes first.
+- **Holes** (`game/cut.js`) are cut with three-bvh-csg as a stage is built: `holes: [ … ]` on a box, disc or wall.
+- **Pieces that overlap** at the same height get a layer each, drawn that bit nearer the camera, so they don't flicker.
 - **The land** round a stage (`render/land.js`) is made up from noise, only to look at; `render/themes.js` has the colours.
 
 `game/name.js` holds the game's name, the most players, and its id on Netlib (Poki's peer-to-peer matchmaking).

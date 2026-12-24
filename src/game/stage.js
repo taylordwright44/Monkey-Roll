@@ -2,18 +2,24 @@
 // what's drawn (render/stage-view.js): triangles in groups, group 0 still, the others each with its own movement.
 //
 //   const stage = buildStage( level )
-//   → { groups: [ { pos, nrm, uv, kind, x, y, z, yaw, move, bouncy, reach } ], bananas: [ { x, y, z, worth } ], goal, start,
+//   → { groups: [ { pos, nrm, uv, kind, layer, x, y, z, yaw, move, bouncy, spring, reach } ], warps: [ { x, y, z, yaw, to } ], bananas: [ { x, y, z, worth } ], goal, start,
 //       route, low, box, limit }
 //
 // Builder (level.make( S )); y is a piece's top; yaw 0 faces +z:
 //   S.start( x, y, z, yaw )   S.goal( x, y, z, yaw )   S.route( [ x, z, { v, wait, r } ], … )   (a way through: for the tests' bot)
-//   S.box( x, y, z, w, d, { h, yaw, pitch } )   S.disc( x, y, z, r, { hole, h } )   S.wall( x, y, z, w, d, h )
-//   S.path( [ [ x, y, z, w?, bank? ], … ], { w, rail, smooth } )
-//   S.pipe( points, { r } )   a half-pipe         S.bumper( x, y, z, r )
+//   S.box( x, y, z, w, d, { h, yaw, pitch, kind, holes } )   S.disc( x, y, z, r, { hole, h, kind, holes } )   (holes: cut.js; kind: KIND.ice …)   S.wall( x, y, z, w, d, h )
+//   S.path( [ [ x, y, z, w?, bank? ], … ], { w, rail, smooth, kind } )   (bank > 0: its +x side up, going +z)
+//   S.pipe( points, { r, arc } )   a half-pipe (arc 2: nearly closed)         S.bumper( x, y, z, r )
+//   S.trampoline( x, y, z, r, v )   S.mushroom( x, y, z, r, { v, h } )   they throw the ball up at v m/s ( v² / 42 m high )
+//   S.warp( x, y, z, yaw, X, Y, Z, YAW )   a ring to roll into, and the one it comes out of
+//   S.loop( x, y, z, yaw, { r, w, shift, bananas } )   a loop: in at x, y, z, out `shift` m to its +x side of there; it takes ~20 m/s (r 4)
+//   S.boost( x, y, z, { yaw, w, d, v, pitch } )   a pad that sends the ball off at v m/s, the way it points
 //   S.moving( x, y, z, move, yaw )   → the same builder, for a part of its own that moves: move( T ) → { x, y, z, yaw, pitch, roll }
 //   S.banana( x, y, z )   S.bananas( [ x, y, z ], [ x, y, z ], n )   S.bunch( x, y, z )   (worth 10)
 
-export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5 };
+import { KIND } from './physics.js';
+import { cutOut } from './cut.js';
+export { KIND };
 const RAIL = { h: 0.42, w: 0.24 }, THICK = 0.5;
 
 const cross = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
@@ -43,7 +49,7 @@ export function smoothLine( pts, step = 0.6, smooth = true ) {
 
 function group( x = 0, y = 0, z = 0, yaw = 0, move = null ) {
 
-	const g = { pos: [], nrm: [], uv: [], kind: [], x, y, z, yaw, move, bouncy: false, reach: 0 };
+	const g = { pos: [], nrm: [], uv: [], kind: [], x, y, z, yaw, move, bouncy: false, spring: 0, reach: 0, pieces: [] };
 	// a triangle, or a quad ( a, b, c, d round its edge ): facing the side it's counterclockwise from; normals: one, or one a corner
 	g.tri = ( a, b, c, kind, uv = null, n = null ) => {
 
@@ -58,12 +64,20 @@ function group( x = 0, y = 0, z = 0, yaw = 0, move = null ) {
 
 export function buildStage( level ) {
 
-	const groups = [ group() ], bananas = [];
-	const stage = { groups, bananas, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name };
+	const groups = [ group() ], bananas = [], warps = [], boosts = [];
+	const stage = { groups, bananas, warps, boosts, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name };
 
 	const builder = ( g ) => {
 
 		const top = g.move ? KIND.moving : KIND.floor;
+		const cut = ( from, holes ) => { // (what was put in since `from`, with these holes in it)
+
+			if ( ! holes?.length ) return;
+			const c = cutOut( { pos: g.pos.splice( from * 3 ), nrm: g.nrm.splice( from * 3 ), uv: g.uv.splice( from * 2 ), kind: g.kind.splice( from ) }, holes, KIND.rail );
+			for ( const k of [ 'pos', 'nrm', 'uv', 'kind' ] ) for ( const v of c[ k ] ) g[ k ].push( v );
+
+		};
+		const sprung = ( x, y, z, v ) => { const b = group( g.x + x, g.y + y, g.z + z, 0, g.move ); b.spring = v; b.reach = g.reach; groups.push( b ); return b; };
 		const S = {
 
 			start( x, y, z, yaw = 0 ) { stage.start = { x, y, z, yaw }; },
@@ -75,8 +89,10 @@ export function buildStage( level ) {
 
 			},
 			route( ...p ) { stage.route.push( ...p ); },
-			box( x, y, z, w, d, { h = THICK, yaw = 0, pitch = 0, kind = top, side = KIND.side } = {} ) {
+			box( x, y, z, w, d, { h = THICK, yaw = 0, pitch = 0, kind = top, side = KIND.side, holes = null } = {} ) {
 
+				const from = g.kind.length;
+				g.pieces.push( from );
 				const cy = Math.cos( yaw ), sy = Math.sin( yaw ), cp = Math.cos( pitch ), sp = Math.sin( pitch );
 				const at = ( u, v, t ) => { const yy = v * cp - t * sp, zz = v * sp + t * cp; return [ x + u * cy + zz * sy, y + yy, z - u * sy + zz * cy ]; };
 				const [ a, b, c, e ] = [ [ - 1, - 1 ], [ - 1, 1 ], [ 1, 1 ], [ 1, - 1 ] ].map( ( [ i, j ] ) => at( i * w / 2, 0, j * d / 2 ) ), [ A, B, C, E ] = [ [ - 1, - 1 ], [ - 1, 1 ], [ 1, 1 ], [ 1, - 1 ] ].map( ( [ i, j ] ) => at( i * w / 2, - h, j * d / 2 ) );
@@ -84,12 +100,15 @@ export function buildStage( level ) {
 				g.quad( a, b, c, e, kind, U );
 				g.quad( A, E, C, B, side );
 				g.quad( a, A, B, b, side ); g.quad( b, B, C, c, side ); g.quad( c, C, E, e, side ); g.quad( e, E, A, a, side );
+				cut( from, holes );
 				return S;
 
 			},
-			wall( x, y, z, w, d, h, yaw = 0 ) { return S.box( x, y + h, z, w, d, { h, yaw, kind: KIND.wall, side: KIND.wall } ); },
-			disc( x, y, z, r, { hole = 0, h = THICK, n = Math.max( 20, Math.round( r * 6 ) ), kind = top, side = KIND.side } = {} ) {
+			wall( x, y, z, w, d, h, yaw = 0, holes = null ) { return S.box( x, y + h, z, w, d, { h, yaw, kind: KIND.wall, side: KIND.wall, holes } ); },
+			disc( x, y, z, r, { hole = 0, h = THICK, n = Math.max( 20, Math.round( r * 6 ) ), kind = top, side = KIND.side, holes = null } = {} ) {
 
+				const from = g.kind.length;
+				g.pieces.push( from );
 				const p = ( k, q, yy ) => [ x + Math.sin( k / n * Math.PI * 2 ) * q, yy, z + Math.cos( k / n * Math.PI * 2 ) * q ], U = ( v ) => [ v[ 0 ], v[ 2 ] ];
 				for ( let k = 0; k < n; k ++ ) {
 
@@ -103,6 +122,7 @@ export function buildStage( level ) {
 					} else { const c = [ x, y, z ], D = [ x, y - h, z ]; g.tri( c, a, b, kind, [ c, a, b ].map( U ) ); g.tri( D, B, A, side ); }
 
 				}
+				cut( from, holes );
 				return S;
 
 			},
@@ -110,6 +130,7 @@ export function buildStage( level ) {
 
 				const P = smoothLine( pts.map( ( p ) => [ p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ] ?? w, p[ 4 ] ?? 0 ] ), step, smooth );
 				let far = 0;
+				g.pieces.push( g.kind.length );
 				const F = P.map( ( p, i ) => {
 
 					const a = P[ Math.max( 0, i - 1 ) ], b = P[ Math.min( P.length - 1, i + 1 ) ], f = unit( sub( b, a ) ), flat = unit( [ f[ 2 ], 0, - f[ 0 ] ] );
@@ -148,9 +169,10 @@ export function buildStage( level ) {
 				return S;
 
 			},
-			pipe( pts, { r = 3.2, step = 0.8, arc = 1.25 } = {} ) {
+			pipe( pts, { r = 3.2, step = 0.8, arc = 1.25, kind = KIND.floor } = {} ) {
 
-				const P = smoothLine( pts, step ), n = 14;
+				const P = smoothLine( pts, step ), n = Math.round( 11 * arc );
+				g.pieces.push( g.kind.length );
 				let far = 0;
 				const F = P.map( ( p, i ) => {
 
@@ -162,7 +184,7 @@ export function buildStage( level ) {
 				for ( let i = 0; i < F.length - 1; i ++ ) for ( let k = 0; k < n; k ++ ) {
 
 					const a = F[ i ][ k ], b = F[ i + 1 ][ k ], c = F[ i + 1 ][ k + 1 ], d = F[ i ][ k + 1 ];
-					g.quad( a.i, b.i, c.i, d.i, KIND.floor, [ a.uv, b.uv, c.uv, d.uv ], [ a.n, b.n, c.n, d.n ] );
+					g.quad( a.i, b.i, c.i, d.i, kind, [ a.uv, b.uv, c.uv, d.uv ], [ a.n, b.n, c.n, d.n ] );
 					g.quad( a.o, d.o, c.o, b.o, KIND.side );
 					if ( k === 0 ) g.quad( a.i, a.o, b.o, b.i, KIND.rail );
 					if ( k === n - 1 ) g.quad( c.i, c.o, d.o, d.i, KIND.rail );
@@ -179,6 +201,71 @@ export function buildStage( level ) {
 				b.bouncy = true;
 				groups.push( b );
 				builder( b ).disc( 0, 0.95, 0, r, { h: 0.95, n: 20, kind: KIND.bumper, side: KIND.bumper } );
+				return S;
+
+			},
+			trampoline( x, y, z, r = 2.2, v = 13 ) {
+
+				builder( sprung( x, y, z, v ) ).disc( 0, 0, 0, r, { h: 0.35, kind: KIND.pad } ).disc( 0, 0.12, 0, r + 0.35, { hole: r, h: 0.6, kind: KIND.rail, side: KIND.rail } );
+				return S;
+
+			},
+			mushroom( x, y, z, r = 2.4, { v = 13, h = 5, stem = r * 0.3 } = {} ) {
+
+				const m = sprung( x, y, z, v ), n = 28, A = 7, p = ( k, a ) => { const t = k / n * Math.PI * 2, q = r * Math.sin( a ); return [ Math.sin( t ) * q, - r * 0.42 * ( 1 - Math.cos( a ) ), Math.cos( t ) * q ]; };
+				const nr = ( q, a ) => unit( [ q[ 0 ] * 0.42, r * 0.42 * Math.cos( a ) / 0.42, q[ 2 ] * 0.42 ] ), at = ( q ) => [ q[ 0 ] / r, q[ 2 ] / r ], low = - r * 0.42;
+				m.pieces.push( 0 );
+				for ( let k = 0; k < n; k ++ ) {
+
+					for ( let j = 0; j < A; j ++ ) {
+
+						const a = j / A * Math.PI / 2, b = ( j + 1 ) / A * Math.PI / 2, q = [ p( k, a ), p( k, b ), p( k + 1, b ), p( k + 1, a ) ], N = [ nr( q[ 0 ], a ), nr( q[ 1 ], b ), nr( q[ 2 ], b ), nr( q[ 3 ], a ) ];
+						if ( j ) m.quad( ...q, KIND.cap, q.map( at ), N ); else m.tri( q[ 0 ], q[ 1 ], q[ 2 ], KIND.cap, q.slice( 0, 3 ).map( at ), N.slice( 0, 3 ) );
+
+					}
+					const c = ( kk, q, yy ) => [ Math.sin( kk / n * Math.PI * 2 ) * q, yy, Math.cos( kk / n * Math.PI * 2 ) * q ];
+					m.quad( c( k, r, low ), c( k, stem, low + r * 0.16 ), c( k + 1, stem, low + r * 0.16 ), c( k + 1, r, low ), KIND.stem );
+					m.quad( c( k, stem, low + r * 0.16 ), c( k, stem * 1.35, - h ), c( k + 1, stem * 1.35, - h ), c( k + 1, stem, low + r * 0.16 ), KIND.stem );
+
+				}
+				return S;
+
+			},
+			warp( x, y, z, yaw, X, Y, Z, YAW = 0 ) { warps.push( { x, y, z, yaw, to: { x: X, y: Y, z: Z, yaw: YAW } } ); return S; },
+			boost( x, y, z, { yaw = 0, w = 3.4, d = 2.6, v = 22, pitch = 0 } = {} ) {
+
+				boosts.push( { x, y, z, yaw, w, d, v, pitch } );
+				const s = Math.sin( yaw ), c = Math.cos( yaw ), cp = Math.cos( pitch ), sp = Math.sin( pitch );
+				const at = ( u, t, up ) => { const yy = up * cp - t * sp, zz = up * sp + t * cp; return [ x + u * c + zz * s, y + yy, z - u * s + zz * c ]; };
+				const E = [ [ - 1, - 1 ], [ - 1, 1 ], [ 1, 1 ], [ 1, - 1 ] ], T = E.map( ( [ i, j ] ) => at( i * w / 2, j * d / 2, 0.015 ) ), B = E.map( ( [ i, j ] ) => at( i * w / 2, j * d / 2, - 0.04 ) );
+				g.pieces.push( g.kind.length );
+				g.quad( ...T, KIND.boost, E.map( ( [ i, j ] ) => [ i, j * d / 2 ] ) );
+				for ( let k = 0; k < 4; k ++ ) { const m = ( k + 1 ) % 4; g.quad( T[ k ], B[ k ], B[ m ], T[ m ], KIND.boost ); }
+				return S;
+
+			},
+			loop( x, y, z, yaw = 0, { r = 4, w = 3.6, shift = 4.6, n = 120, bananas: fruit = 0 } = {} ) {
+
+				const s = Math.sin( yaw ), c = Math.cos( yaw ), H = 0.34;
+				// (round once, sideways a little: least at the bottom, where it meets the way in and the way out)
+				const mid = ( t ) => { const a = t * Math.PI * 2, q = shift * ( t - 0.1 * Math.sin( a ) ), f = r * Math.sin( a ), p = [ x + f * s + q * c, y + r * ( 1 - Math.cos( a ) ), z + f * c - q * s ]; return { p, up: [ - Math.sin( a ) * s, Math.cos( a ), - Math.sin( a ) * c ] }; };
+				const right = [ c, 0, - s ], F = Array.from( { length: n + 1 }, ( _, i ) => { const m = mid( i / n ); return { up: m.up, at: ( u, v ) => along( along( m.p, right, u ), m.up, v ), far: i / n * Math.PI * 2 * r }; } );
+				g.pieces.push( g.kind.length );
+				for ( let i = 0; i < n; i ++ ) {
+
+					const A = F[ i ], B = F[ i + 1 ], h = w / 2, a = A.at( - h, 0 ), b = B.at( - h, 0 ), d = B.at( h, 0 ), e = A.at( h, 0 );
+					// (each triangle's first edge along the way: the physics follows it)
+					g.tri( a, b, d, KIND.loop, [ [ - h, A.far ], [ - h, B.far ], [ h, B.far ] ], [ A.up, B.up, B.up ] ); g.tri( d, e, a, KIND.loop, [ [ h, B.far ], [ h, A.far ], [ - h, A.far ] ], [ B.up, A.up, A.up ] );
+					g.quad( A.at( - h, - H ), A.at( h, - H ), B.at( h, - H ), B.at( - h, - H ), KIND.side );
+					for ( const k of [ - 1, 1 ] ) { // (edges, a bit up)
+
+						const q = ( X, u, v ) => X.at( k * ( h + u ), v ), f = ( ...v ) => ( k > 0 ? g.quad( v[ 3 ], v[ 2 ], v[ 1 ], v[ 0 ], KIND.rail ) : g.quad( ...v, KIND.rail ) );
+						f( q( A, 0, 0.5 ), q( B, 0, 0.5 ), q( B, - 0.2, 0.5 ), q( A, - 0.2, 0.5 ) ); f( q( A, - 0.2, 0.5 ), q( B, - 0.2, 0.5 ), q( B, - 0.2, 0 ), q( A, - 0.2, 0 ) ); f( q( A, 0, - H ), q( B, 0, - H ), q( B, 0, 0.5 ), q( A, 0, 0.5 ) );
+
+					}
+
+				}
+				for ( let k = 0; k < fruit; k ++ ) { const m = mid( ( k + 1 ) / ( fruit + 1 ) ), q = along( m.p, m.up, 0.6 ); bananas.push( { x: q[ 0 ], y: q[ 1 ], z: q[ 2 ], worth: 1 } ); }
 				return S;
 
 			},
@@ -206,8 +293,21 @@ export function buildStage( level ) {
 
 		const p = g.move?.( 0 ), ox = g.x + ( p?.x ?? 0 ), oy = g.y + ( p?.y ?? 0 ), oz = g.z + ( p?.z ?? 0 );
 		for ( let i = 0; i < g.pos.length; i += 3 ) { box.x0 = Math.min( box.x0, g.pos[ i ] + ox ); box.x1 = Math.max( box.x1, g.pos[ i ] + ox ); box.y0 = Math.min( box.y0, g.pos[ i + 1 ] + oy ); box.y1 = Math.max( box.y1, g.pos[ i + 1 ] + oy ); box.z0 = Math.min( box.z0, g.pos[ i + 2 ] + oz ); box.z1 = Math.max( box.z1, g.pos[ i + 2 ] + oz ); }
+		// pieces that lie in one another, face on face: each is given a layer of its own, drawn that bit nearer (stage-view.js), so
+		// one always wins and they don't flicker. Moving ones over still ones
+		const starts = [ ...g.pieces, g.kind.length ], L = new Float32Array( g.kind.length ), P = [];
+		for ( let i = 0; i < starts.length - 1; i ++ ) {
+
+			const b = [ Infinity, Infinity, Infinity, - Infinity, - Infinity, - Infinity ];
+			for ( let k = starts[ i ]; k < starts[ i + 1 ]; k ++ ) for ( let a = 0; a < 3; a ++ ) { b[ a ] = Math.min( b[ a ], g.pos[ k * 3 + a ] ); b[ a + 3 ] = Math.max( b[ a + 3 ], g.pos[ k * 3 + a ] ); }
+			const used = new Set( P.filter( ( { b: o } ) => [ 0, 1, 2 ].every( ( a ) => b[ a ] < o[ a + 3 ] - 0.01 && b[ a + 3 ] > o[ a ] + 0.01 ) ).map( ( o ) => o.l ) );
+			let l = 0; while ( used.has( l ) ) l ++;
+			P.push( { b, l } ); L.fill( l + ( g === groups[ 0 ] ? 0 : 5 ), starts[ i ], starts[ i + 1 ] );
+
+		}
+		g.layer = L;
 		for ( const k of [ 'pos', 'nrm', 'uv', 'kind' ] ) g[ k ] = new Float32Array( g[ k ] );
-		delete g.tri; delete g.quad;
+		delete g.tri; delete g.quad; delete g.pieces;
 
 	}
 	stage.box = box;

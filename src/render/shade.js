@@ -8,14 +8,18 @@ const C = ( v ) => uniform( new THREE.Color( v ) );
 export const U = {
 	sunDir: uniform( new THREE.Vector3( 0.4, 0.7, 0.3 ).normalize() ), sunCol: C( 0xfff0d0 ), zenith: C( 0x3f86d6 ), horizon: C( 0xcfe6f2 ),
 	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ),
-	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
+	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
+	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ),
 	grass: C( 0x557f34 )
 };
 
+// Lit, or in shade: one shade, whether a surface faces away or something's in the light's way. What the sun only grazes (under
+// 8°) counts as facing away, so the shadow map, which can't tell there and leaves stripes, isn't asked.
+const SHADE = 0.2;
 const GRADIENT = ( () => {
 
-	const n = 16, data = new Uint8Array( n * 4 );
-	for ( let i = 0; i < n; i ++ ) { const t = i / ( n - 1 ), v = 255 * ( t < 0.47 ? 0.32 : t < 0.53 ? 0.32 + ( t - 0.47 ) / 0.06 * 0.68 : 1 ); data.set( [ v, v, v, 255 ], i * 4 ); }
+	const n = 256, data = new Uint8Array( n * 4 );
+	for ( let i = 0; i < n; i ++ ) { const t = i / ( n - 1 ), v = 255 * ( t < 0.57 ? SHADE : t < 0.62 ? SHADE + ( t - 0.57 ) / 0.05 * ( 1 - SHADE ) : 1 ); data.set( [ v, v, v, 255 ], i * 4 ); }
 	const t = new THREE.DataTexture( data, n, 1 );
 	t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
 	return t;
@@ -26,6 +30,7 @@ export function toon( { colorNode = null, color = 0xffffff, rim = 0.3, ...o } = 
 
 	const m = new THREE.MeshToonNodeMaterial( { color, gradientMap: GRADIENT, ...o } );
 	if ( colorNode ) m.colorNode = colorNode;
+	m.receivedShadowNode = ( s ) => mix( float( SHADE ).div( mix( float( SHADE ), float( 1 ), dot( normalWorld, U.sunDir ).sub( 0.14 ).div( 0.1 ).clamp( 0, 1 ) ) ), float( 1 ), s ); // (times the ramp above: SHADE)
 	const edge = pow( float( 1 ).sub( max( dot( normalView, positionViewDirection ), 0 ) ), 3 );
 	m.emissiveNode = U.sunCol.mul( edge.mul( smoothstep( - 0.2, 0.6, dot( normalWorld, U.sunDir ) ) ).mul( rim ) );
 	return m;

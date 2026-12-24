@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { GAME_NAME, MAX_PLAYERS, saved, save } from '../game/name.js';
 import { COURSES } from '../game/levels.js';
 import { COLORS } from '../game/game.js';
-import { READY, RESULTS } from '../game/match.js';
+import { READY, RESULTS, MIX, COUNTS, LIVES } from '../game/match.js';
 
 const esc = ( s ) => String( s ).replace( /[&<>"']/g, ( c ) => `&#${ c.charCodeAt( 0 ) };` );
 const safe = ( c ) => ( /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? c : '#cccccc' );
@@ -12,6 +12,7 @@ const nth = ( n ) => n + ( [ 'th', 'st', 'nd', 'rd' ][ n % 100 >> 3 ^ 1 && n % 1
 
 export function createUI( { me, on } ) {
 
+	let managed = null, input = null; // (whose buttons are open: make host, kick, ban)
 	const root = document.createElement( 'div' );
 	root.id = 'ui';
 	root.innerHTML = `
@@ -28,16 +29,25 @@ export function createUI( { me, on } ) {
 	<section id="results" hidden></section>
 	<div id="tags"></div>
 	<div id="chat"><div class="log"></div><input maxlength="200" placeholder="Say something" hidden aria-label="Chat message"></div>
+	<div id="powers" hidden><button data-p="jump"><b>Jump</b><small>Space</small></button><button data-p="boost"><b>Boost</b><small>Shift or click</small></button></div>
+	<button id="talk" hidden></button><p id="hint" hidden>Click to look round with the mouse</p>
 	<div id="asks"></div><div id="toasts"></div>
 	<button id="menu-btn" hidden aria-label="Menu">☰</button>
 	<section id="menu" hidden><div class="card"><h2>Paused?</h2><p class="note"></p>
+		<button data-a="resume" class="big">Back to the game</button>
+		<div class="code" hidden><small>Game code: friends can join now</small><b></b><button class="alt" data-a="copy">Copy invite link</button></div>
+		<ul class="players" id="mlist"></ul>
 		<label>Sound <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+		<label class="mouse">Mouse speed <input type="range" id="mouse" min="0.3" max="2.5" step="0.1"></label>
+		<label class="voice">Microphone <select id="mic"><option value="ptt">Hold T to talk</option><option value="open">Always on</option><option value="off">Off</option></select></label>
+		<label class="voice">Voices <input type="range" id="voices" min="0" max="2" step="0.1"></label>
 		<label>Picture <select id="res"><option value="1">Sharp</option><option value="0.75">Balanced</option><option value="0.5">Fast</option></select></label>
-		<button data-a="resume" class="big">Back to the game</button><button data-a="skip" class="alt host">Skip this stage</button><button data-a="lobby" class="alt host">Back to the lobby</button><button data-a="leave" class="alt">Leave</button></div></section>
+		<button data-a="skip" class="alt host">Skip this stage</button><button data-a="lobby" class="alt host">Back to the lobby</button><button data-a="leave" class="alt">Leave</button><button data-a="end" class="alt">End the game for everyone</button></div></section>
 	<section id="over" hidden><div class="card"><h2>That's all</h2><p></p><button class="big" data-a="title">Back to the title</button></div></section>`;
 	document.body.append( root );
 	const $ = ( s ) => root.querySelector( s );
-	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( a && ! a.disabled ) on[ a.dataset.a ]?.( a.dataset.v, a ); } );
+	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( ! a || a.disabled ) return; if ( a.dataset.a === 'manage' ) managed = managed === a.dataset.v ? null : a.dataset.v; else { if ( [ 'kick', 'ban', 'pass' ].includes( a.dataset.a ) ) managed = null; on[ a.dataset.a ]?.( a.dataset.v, a ); } } );
+	for ( const b of root.querySelectorAll( '#powers button' ) ) b.addEventListener( 'pointerdown', ( e ) => { e.preventDefault(); input?.press( b.dataset.p ); } );
 
 	const name = $( '#pname' ), code = $( '#code' );
 	name.value = me.name ?? '';
@@ -48,6 +58,17 @@ export function createUI( { me, on } ) {
 	$( '#vol' ).value = saved( 'volume', 0.6 ); $( '#vol' ).addEventListener( 'input', ( e ) => on.volume( + e.target.value ) );
 	$( '#res' ).value = String( saved( 'scale', 1 ) ); $( '#res' ).addEventListener( 'change', ( e ) => on.scale( + e.target.value ) );
 
+	$( '#mouse' ).value = saved( 'mouse', 1 ); $( '#mouse' ).addEventListener( 'input', ( e ) => on.mouse( + e.target.value ) );
+	$( '#mic' ).value = saved( 'mic', 'ptt' ); $( '#mic' ).addEventListener( 'change', ( e ) => { on.mic( e.target.value ); e.target.blur(); } );
+	$( '#voices' ).value = saved( 'voices', 1 ); $( '#voices' ).addEventListener( 'input', ( e ) => on.voices( + e.target.value ) );
+	// ---- push to talk: T, or the button held (a thumb)
+	const talk = $( '#talk' );
+	addEventListener( 'keydown', ( e ) => { if ( e.code === 'KeyT' && ! e.repeat && ! e.ctrlKey && ! e.metaKey && ! e.target.closest?.( 'input, textarea, select' ) ) on.talk( true ); } );
+	addEventListener( 'keyup', ( e ) => { if ( e.code === 'KeyT' ) on.talk( false ); } );
+	addEventListener( 'blur', () => on.talk( false ) );
+	talk.addEventListener( 'pointerdown', ( e ) => { e.preventDefault(); talk.setPointerCapture?.( e.pointerId ); on.talk( true ); } );
+	for ( const t of [ 'pointerup', 'pointercancel', 'lostpointercapture' ] ) talk.addEventListener( t, () => on.talk( false ) );
+
 	// ---- chat
 	const log = $( '#chat .log' ), line = $( '#chat input' );
 	const say = ( who, text, color = '#fff' ) => { const d = document.createElement( 'div' ); if ( who ) { const n = document.createElement( 'b' ); n.style.color = safe( color ); n.textContent = who + ' '; d.append( n ); } d.append( text ); log.append( d ); while ( log.children.length > 7 ) log.firstChild.remove(); setTimeout( () => d.classList.add( 'old' ), 9000 ); };
@@ -56,14 +77,21 @@ export function createUI( { me, on } ) {
 
 		if ( e.target.closest?.( 'input, textarea, select' ) ) return;
 		if ( e.key === 'Enter' && on.online() && ! e.target.closest?.( 'button' ) ) { line.hidden = false; line.focus(); e.preventDefault(); }
-		if ( e.key === 'Escape' && $( '#title' ).hidden && $( '#over' ).hidden ) ui.menu();
+		if ( e.key === 'Escape' && ! e.repeat && ! justFreed && $( '#title' ).hidden && $( '#over' ).hidden ) ui.menu();
 
 	} );
 
+	let justFreed = false;
 	const v = new THREE.Vector3(), tags = new Map();
 	let lobbyHtml = '', resultsHtml = '', boardHtml = '', shout = '', titleOn = null;
 	const people = ( G ) => { const s = G.net?.session; return s ? s.members.map( ( m ) => ( { id: m.id, name: m.name, color: safe( m.id === s.me ? me.color : G.net.others.get( m.id )?.color ), me: m.id === s.me, host: m.id === s.ownerId, away: m.id !== s.me && ! s.status.get( m.id )?.active } ) ) : [ { id: 'me', name: me.name || 'You', color: me.color, me: true, host: true, away: false } ]; };
 	const isHost = ( G ) => ! G.net || G.net.session.isOwner;
+
+	// everyone here; with voice on, a way to mute each (their own machine isn't told). Who's talking is marked apart, so a
+	// voice doesn't take a button away from under a click
+	const peopleHtml = ( list, s, kick ) => { const vc = on.voice(), hear = vc && vc.state !== 'none' && vc.state !== 'unavailable'; return list.map( ( p ) => `<li data-id="${ esc( p.id ) }" style="--c:${ p.color }"><i></i><span>${ esc( p.name ) }${ p.me ? ' <em>you</em>' : '' }${ p.host ? ' <em>host</em>' : '' }${ p.away ? ' <em>away</em>' : '' }</span>${ hear && ! p.me ? `<button class="kick" data-a="mute" data-v="${ esc( p.id ) }" aria-pressed="${ vc.muted( p.id ) }" aria-label="${ vc.muted( p.id ) ? 'Unmute' : 'Mute' } ${ esc( p.name ) }">${ vc.muted( p.id ) ? '🔇' : '🔊' }</button>` : '' }${ kick && s.isOwner && ! p.me ? `<button class="kick" data-a="manage" data-v="${ esc( p.id ) }" aria-expanded="${ managed === p.id }" aria-label="Host's options for ${ esc( p.name ) }">•••</button>` : '' }</li>${ kick && s.isOwner && ! p.me && managed === p.id ? `<li class="manage"><button data-a="pass" data-v="${ esc( p.id ) }">Make host</button><button data-a="kick" data-v="${ esc( p.id ) }">Kick</button><button data-a="ban" data-v="${ esc( p.id ) }">Ban</button></li>` : '' }` ).join( '' ) + ( kick && s.isOwner ? s.bans.map( ( b ) => `<li class="banned"><span>${ esc( b.name ) } <em>banned</em></span><button class="kick" data-a="unban" data-v="${ esc( b.tag ) }">Let back in</button></li>` ).join( '' ) : '' ); };
+	let menuHtml = '';
+	const speaking = ( id, my ) => { const vc = on.voice(); return !! vc && ( id === my ? vc.speaking : vc.talking( id ) ); };
 
 	const ui = {
 		say,
@@ -75,6 +103,7 @@ export function createUI( { me, on } ) {
 		over( why ) { $( '#over p' ).textContent = why; $( '#over' ).hidden = false; ui.menu( false ); },
 		closeOver() { $( '#over' ).hidden = true; },
 		redraw: drawSwatches,
+		clearAsks() { $( '#asks' ).innerHTML = ''; },
 		ask( who, yes, no ) { const d = document.createElement( 'div' ); d.innerHTML = '<span></span><button>Let in</button><button class="alt">No</button>'; d.firstChild.textContent = `${ who } wants to join`; const [ a, b ] = d.querySelectorAll( 'button' ); a.onclick = () => { yes(); d.remove(); }; b.onclick = () => { no(); d.remove(); }; $( '#asks' ).append( d ); },
 		update( G ) {
 
@@ -87,22 +116,47 @@ export function createUI( { me, on } ) {
 
 			// ---- the lobby
 			const lobby = $( '#lobby' ); lobby.hidden = h.phase !== 'lobby';
+			justFreed = G.input.justFreed; input = G.input;
 			if ( ! lobby.hidden ) {
 
 				const s = G.net?.session, o = S.opts, dis = host ? '' : 'disabled';
+				const seg = ( label, act, now, all ) => `<div class="row"><span>${ label }</span><span class="seg">${ all.map( ( [ v, l ] ) => `<button data-a="${ act }" data-v="${ v }" class="${ now === v ? 'on' : '' }" aria-pressed="${ now === v }" ${ dis }>${ l }</button>` ).join( '' ) }</span></div>`;
 				const html = `
 				${ s ? `<div class="code"><small>Game code</small><b>${ esc( s.code ) }</b><button class="alt" data-a="copy">Copy invite link</button></div>` : '<h2>Solo</h2>' }
-				${ s ? `<ul class="players">${ list.map( ( p ) => `<li style="--c:${ p.color }"><i></i><span>${ esc( p.name ) }${ p.me ? ' <em>you</em>' : '' }${ p.host ? ' <em>host</em>' : '' }${ p.away ? ' <em>away</em>' : '' }</span>${ s.isOwner && ! p.me ? `<button class="kick" data-a="kick" data-v="${ esc( p.id ) }" aria-label="Remove ${ esc( p.name ) }">✕</button>` : '' }</li>` ).join( '' ) }</ul><small class="count">${ list.length } of ${ MAX_PLAYERS } players</small>` : '' }
+				${ s ? `<ul class="players">${ peopleHtml( list, s, true ) }</ul><small class="count">${ list.length } of ${ MAX_PLAYERS } players</small>` : '' }
 				<div class="swatches">${ swatches() }</div>
-				<h3>Course</h3><div class="courses">${ COURSES.map( ( c, i ) => `<button data-a="course" data-v="${ i }" ${ dis } class="${ c.theme } ${ i === S.course ? 'on' : '' }"><b>${ c.name }</b><small>${ c.level } · ${ c.stages.length } stages</small></button>` ).join( '' ) }</div>
+				<h3>Course</h3><div class="courses">${ COURSES.map( ( c, i ) => `<button data-a="course" data-v="${ i }" ${ dis } class="${ c.theme } ${ i === S.pick ? 'on' : '' }"><b>${ c.name }</b><small>${ c.level } · ${ c.stages.length } stages</small></button>` ).join( '' ) }<button data-a="course" data-v="${ MIX }" ${ dis } class="mix ${ S.pick === MIX ? 'on' : '' }"><b>Random mix</b><small>Any stage, any order</small></button></div>
+				${ S.pick === MIX ? seg( 'How many stages', 'count', o.count, COUNTS.map( ( n ) => [ n, n || 'All' ] ) ) : '' }
+				${ seg( 'Jumping', 'jump', o.jump, [ [ 0, 'Off' ], [ 1, 'Jump' ], [ 2, 'Super' ] ] ) }
+				<div class="row"><span>Boost</span><button role="switch" aria-checked="${ o.boost }" aria-label="Boost" class="switch ${ o.boost ? 'on' : '' }" data-a="boost" ${ dis }><i></i></button></div>
 				${ s ? `<div class="row"><span>Balls bump each other</span><button role="switch" aria-checked="${ o.collide }" class="switch ${ o.collide ? 'on' : '' }" data-a="collide" ${ dis }><i></i></button></div>` : '' }
-				<div class="row"><span>Time a stage</span><span class="seg">${ [ [ 0, 'Normal' ], [ 30, '30 s' ], [ 90, '90 s' ] ].map( ( [ t, l ] ) => `<button data-a="limit" data-v="${ t }" class="${ o.limit === t ? 'on' : '' }" ${ dis }>${ l }</button>` ).join( '' ) }</span></div>
+				${ s ? `<div class="row"><span>Voice chat</span><button role="switch" aria-checked="${ s.config.voice !== false }" class="switch ${ s.config.voice !== false ? 'on' : '' }" data-a="voiceOn" ${ dis }><i></i></button></div>` : '' }
+				${ seg( 'Lives a stage', 'lives', o.lives, LIVES.map( ( n ) => [ n, n || 'No limit' ] ) ) }
+				${ seg( 'Time a stage', 'limit', o.limit, [ [ 0, 'Normal' ], [ 30, '30 s' ], [ 90, '90 s' ] ] ) }
 				${ s?.isOwner ? `<div class="row"><span>Ask me before letting people in</span><button role="switch" aria-checked="${ ! s.autoAccept }" class="switch ${ s.autoAccept ? '' : 'on' }" data-a="auto"><i></i></button></div>` : '' }
 				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start. Have a roll about!</p>' }
-				<small class="keys">WASD or arrows to roll · Q E to look round${ s ? ' · Enter to chat' : '' }</small>`;
-				if ( html !== lobbyHtml ) { lobbyHtml = html; lobby.innerHTML = html; }
+				<small class="keys">WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back.${ s ? ' T to talk, Enter to chat.' : '' }</small>`;
+				if ( html !== lobbyHtml ) { const y = lobby.scrollTop; lobbyHtml = html; lobby.innerHTML = html; lobby.scrollTop = y; }
 
 			}
+
+			// ---- what the host allows: jump, boost
+			const pw = $( '#powers' ), able = [ 'lobby', 'ready', 'play' ].includes( h.phase ) && h.st !== 'in' && h.st !== 'dead';
+			pw.hidden = ! able || ! ( S.opts.jump || S.opts.boost );
+			if ( ! pw.hidden ) { const [ j, q ] = pw.children, l = S.opts.jump > 1 ? 'Super jump' : 'Jump'; j.hidden = ! S.opts.jump; q.hidden = ! S.opts.boost; if ( j.firstChild.textContent !== l ) j.firstChild.textContent = l; q.style.setProperty( '--f', `${ Math.round( h.charge * 100 ) }%` ); q.classList.toggle( 'full', h.charge >= 1 ); }
+
+			// ---- leaving: who'd be host then
+			const heir = host && G.net ? G.net.session.member( G.net.session.heir() ) : null, lv = heir ? `Leave (${ heir.name } becomes host)` : 'Leave';
+			if ( $( '#menu [data-a=leave]' ).textContent !== lv ) $( '#menu [data-a=leave]' ).textContent = lv;
+			$( '#menu [data-a=end]' ).hidden = ! heir;
+
+			// ---- voice, and the mouse
+			const vc = on.voice(), vs = vc?.state ?? 'none', voiced = !! vc && vs !== 'none' && vs !== 'unavailable';
+			talk.hidden = title || ! voiced || vc.input === 'off';
+			if ( ! talk.hidden ) { const t = vs === 'denied' ? '🎤 Microphone blocked' : vs === 'asking' ? '🎤 Allow the microphone' : vc.input === 'open' ? '🎤 Mic on' : vc.transmitting ? '🎤 Talking' : '🎤 Hold T to talk'; if ( talk.textContent !== t ) talk.textContent = t; talk.classList.toggle( 'live', vc.transmitting ); talk.classList.toggle( 'loud', vc.speaking ); }
+			if ( ! $( '#menu' ).hidden ) { const mc = $( '#menu .code' ), cd = G.net?.session.code ?? ''; mc.hidden = ! cd; if ( mc.querySelector( 'b' ).textContent !== cd ) { mc.querySelector( 'b' ).textContent = cd; mc.querySelector( 'button' ).textContent = 'Copy invite link'; } const m = G.net ? peopleHtml( list, G.net.session, true ) : ''; if ( m !== menuHtml ) { menuHtml = m; $( '#mlist' ).innerHTML = m; } for ( const l of root.querySelectorAll( '#menu .voice' ) ) l.hidden = ! voiced; $( '#menu .mouse' ).hidden = ! G.input.offer && ! G.input.locked; }
+			$( '#hint' ).hidden = title || ! G.input.offer || ! [ 'ready', 'play' ].includes( h.phase ) || ! $( '#menu' ).hidden;
+			for ( const l of root.querySelectorAll( '.players li, .board li' ) ) l.classList.toggle( 'talking', speaking( l.dataset.id, G.myId ) );
 
 			// ---- in a stage
 			const inStage = h.phase === 'ready' || h.phase === 'play' || h.phase === 'results';
@@ -114,11 +168,11 @@ export function createUI( { me, on } ) {
 				c.hidden = h.phase === 'results';
 				if ( ! ( S.over && h.phase === 'play' ) ) { c.firstChild.textContent = String( t ).padStart( 2, '0' ); c.lastChild.textContent = '.' + String( Math.floor( ( l - t ) * 100 ) ).padStart( 2, '0' ); }
 				c.classList.toggle( 'low', h.phase === 'play' && h.left < 10 && h.st !== 'in' );
-				$( '#hud .stage' ).textContent = `${ COURSES[ S.course ].name } ${ S.idx + 1 } of ${ COURSES[ S.course ].stages.length }: ${ h.stage.name }`;
-				$( '#hud .fruit' ).textContent = `🍌 ${ mine?.b ?? 0 }`;
+				$( '#hud .stage' ).textContent = `${ S.pick === MIX ? 'Random mix' : COURSES[ S.course ].name } ${ S.at + 1 } of ${ S.list.length }: ${ h.stage.name }`;
+				$( '#hud .fruit' ).textContent = `${ S.opts.lives ? `❤️ ${ Math.max( 0, S.opts.lives - ( mine?.f ?? 0 ) ) }  ` : '' }🍌 ${ mine?.b ?? 0 }`;
 				$( '#hud .speed' ).textContent = `${ Math.round( h.speed * 3.6 ) } km/h`;
 				const rank = Object.entries( S.players ).filter( ( [ id ] ) => by.has( id ) ).sort( ( [ , a ], [ , b ] ) => b.s - a.s );
-				const html = list.length < 2 ? '' : rank.map( ( [ id, p ] ) => `<li style="--c:${ by.get( id ).color }" class="${ id === G.myId ? 'me' : '' }"><i></i><span>${ esc( by.get( id ).name ) }</span><b>${ p.s }</b>${ p.done !== null ? '<em>in</em>' : '' }</li>` ).join( '' );
+				const html = list.length < 2 ? '' : rank.map( ( [ id, p ] ) => `<li data-id="${ esc( id ) }" style="--c:${ by.get( id ).color }" class="${ id === G.myId ? 'me' : '' }"><i></i><span>${ esc( by.get( id ).name ) }</span><b>${ p.s }</b>${ p.done !== null ? '<em>in</em>' : p.out ? '<em>out</em>' : '' }</li>` ).join( '' );
 				if ( html !== boardHtml ) { boardHtml = html; $( '#hud .board' ).innerHTML = html; }
 
 			}
@@ -128,10 +182,11 @@ export function createUI( { me, on } ) {
 			if ( h.paused && ! title ) { w = 'Paused'; sub = 'Everyone is tabbed out'; }
 			else if ( h.phase === 'ready' ) { w = h.t < 1.9 ? h.stage.name : 'Ready'; }
 			else if ( h.phase === 'play' && h.t < 0.9 ) w = 'Go!';
-			else if ( h.phase === 'play' && h.st === 'out' ) w = 'Fall out!';
+			else if ( h.phase === 'play' && h.st === 'out' ) { w = 'Fall out!'; const n = S.opts.lives - ( mine?.f ?? 0 ); if ( S.opts.lives && n > 0 ) sub = n === 1 ? 'Last life' : `${ n } lives left`; }
+			else if ( h.phase === 'play' && h.st === 'dead' && h.stT < 2 ) { w = 'Out of lives!'; sub = h.watch ? `Watching ${ h.watch }` : ''; }
 			else if ( h.phase === 'play' && h.st === 'in' && h.stT < 2.6 ) { w = 'Goal!'; sub = mine?.done != null ? `${ secs( mine.done ) } s` : ''; }
 			else if ( h.phase === 'play' && h.watch ) sub = `Watching ${ h.watch }`;
-			else if ( h.phase === 'results' && h.t < 1.6 && mine?.done === null ) w = 'Time over!';
+			else if ( h.phase === 'results' && h.t < 1.6 && mine?.done === null ) w = mine.out ? 'Out of lives!' : 'Time over!';
 			const html2 = w || sub ? `<b>${ esc( w ) }</b><small>${ esc( sub ) }</small>` : '';
 			if ( html2 !== shout ) { shout = html2; const e = $( '#shout' ); e.innerHTML = html2; e.className = ''; void e.offsetWidth; e.className = 'pop'; }
 
@@ -142,8 +197,8 @@ export function createUI( { me, on } ) {
 
 				const rows = Object.entries( S.players ).filter( ( [ id ] ) => by.has( id ) ).sort( ( [ , a ], [ , b ] ) => ( fin ? b.s - a.s : ( a.done ?? 1e9 ) - ( b.done ?? 1e9 ) || b.pts - a.pts ) );
 				const html = `<div class="card"><h2>${ fin ? ( list.length > 1 ? `${ esc( by.get( rows[ 0 ]?.[ 0 ] )?.name ?? '' ) } wins!` : 'Course finished!' ) : esc( h.stage.name ) }</h2>
-				<table><thead><tr><th></th><th>Player</th>${ fin ? '' : '<th>Time</th><th>🍌</th><th>Falls</th><th>Points</th>' }<th>Total</th></tr></thead><tbody>${ rows.map( ( [ id, p ], i ) => `<tr class="${ id === G.myId ? 'me' : '' }" style="--c:${ by.get( id ).color }"><td>${ nth( i + 1 ) }</td><td><i></i>${ esc( by.get( id ).name ) }</td>${ fin ? '' : `<td>${ p.done === null ? 'Not in' : secs( p.done ) + ' s' }</td><td>${ p.b }</td><td>${ p.f }</td><td>+${ p.pts }</td>` }<td><b>${ p.s }</b></td></tr>` ).join( '' ) }</tbody></table>
-				${ fin ? ( host ? '<div class="go"><button class="big" data-a="again">Play again</button><button class="big alt" data-a="lobby">Back to the lobby</button></div>' : '<p>The host picks what\'s next.</p>' ) : `<p>${ S.idx + 1 < COURSES[ S.course ].stages.length ? `Next: ${ esc( COURSES[ S.course ].stages[ S.idx + 1 ].name ) }` : 'That was the last one' }, in ${ Math.max( 1, Math.ceil( RESULTS - h.t ) ) }</p>` }</div>`;
+				<table><thead><tr><th></th><th>Player</th>${ fin ? '' : '<th>Time</th><th>🍌</th><th>Falls</th><th>Points</th>' }<th>Total</th></tr></thead><tbody>${ rows.map( ( [ id, p ], i ) => `<tr class="${ id === G.myId ? 'me' : '' }" style="--c:${ by.get( id ).color }"><td>${ nth( i + 1 ) }</td><td><i></i>${ esc( by.get( id ).name ) }</td>${ fin ? '' : `<td>${ p.done === null ? ( p.out ? 'Out' : 'Not in' ) : secs( p.done ) + ' s' }</td><td>${ p.b }</td><td>${ p.f }</td><td>+${ p.pts }</td>` }<td><b>${ p.s }</b></td></tr>` ).join( '' ) }</tbody></table>
+				${ fin ? ( host ? '<div class="go"><button class="big" data-a="again">Play again</button><button class="big alt" data-a="lobby">Back to the lobby</button></div>' : '<p>The host picks what\'s next.</p>' ) : `<p>${ S.at + 1 < S.list.length ? `Next: ${ esc( COURSES[ S.list[ S.at + 1 ][ 0 ] ].stages[ S.list[ S.at + 1 ][ 1 ] ].name ) }` : 'That was the last one' }, in ${ Math.max( 1, Math.ceil( RESULTS - h.t ) ) }</p>` }</div>`;
 				if ( html !== resultsHtml ) { resultsHtml = html; res.innerHTML = html; }
 
 			}
@@ -161,7 +216,7 @@ export function createUI( { me, on } ) {
 				v.y += 0.85; v.project( G.camera );
 				e.hidden = v.z > 1 || d > 70 || Math.abs( v.x ) > 1.1 || Math.abs( v.y ) > 1.1;
 				if ( e.textContent !== o.name ) e.textContent = o.name;
-				e.style.borderColor = safe( o.color );
+				e.style.borderColor = safe( o.color ); e.classList.toggle( 'talking', speaking( o.id ) );
 				e.style.transform = `translate(${ ( v.x * 0.5 + 0.5 ) * innerWidth }px, ${ ( 0.5 - v.y * 0.5 ) * innerHeight }px) translate(-50%, -100%)`;
 
 			}

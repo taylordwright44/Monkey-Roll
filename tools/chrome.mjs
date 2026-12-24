@@ -4,10 +4,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 export const sleep = ( ms ) => new Promise( ( r ) => setTimeout( r, ms ) );
-export async function openChrome( { size = '1600,900', limit = 100 } = {} ) {
+export async function openChrome( { size = '1600,900', limit = 100, flags = [] } = {} ) {
 
 	const PORT = 9400 + Math.floor( Math.random() * 400 ), profile = mkdtempSync( join( tmpdir(), 'monkey-roll-chrome-' ) );
-	const chrome = spawn( process.env.CHROME ?? 'google-chrome', [ '--enable-unsafe-webgpu', '--ozone-platform=x11', '--use-angle=vulkan', '--enable-features=Vulkan,VulkanFromANGLE', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', `--remote-debugging-port=${ PORT }`, `--user-data-dir=${ profile }`, `--window-size=${ size }`, 'about:blank' ], { stdio: 'ignore' } );
+	const chrome = spawn( process.env.CHROME ?? 'google-chrome', [ '--enable-unsafe-webgpu', '--ozone-platform=x11', '--use-angle=vulkan', '--enable-features=Vulkan,VulkanFromANGLE', '--no-first-run', '--no-default-browser-check', '--mute-audio', ...flags, '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', `--remote-debugging-port=${ PORT }`, `--user-data-dir=${ profile }`, `--window-size=${ size }`, 'about:blank' ], { stdio: 'ignore' } );
 	const quit = async () => { if ( chrome.exitCode === null && ! chrome.signalCode ) { chrome.kill(); for ( let i = 0; i < 30 && chrome.exitCode === null && ! chrome.signalCode; i ++ ) await sleep( 100 ); if ( chrome.exitCode === null && ! chrome.signalCode ) chrome.kill( 'SIGKILL' ); await sleep( 300 ); } rmSync( profile, { recursive: true, force: true } ); };
 	for ( const s of [ 'SIGINT', 'SIGTERM' ] ) process.on( s, () => { chrome.kill( 'SIGKILL' ); process.exit( 130 ); } );
 	setTimeout( async () => { console.log( 'TIMED OUT' ); await quit(); process.exit( 2 ); }, limit * 1000 ).unref();
@@ -22,7 +22,7 @@ export async function openChrome( { size = '1600,900', limit = 100 } = {} ) {
 		const ev = async ( x ) => { const r = await send( 'Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true } ); if ( r.result?.exceptionDetails ) throw new Error( r.result.exceptionDetails.exception?.description ?? 'error in page' ); return r.result?.result?.value; };
 		await send( 'Runtime.enable' );
 		const until = async ( x, ms = 30000 ) => { const t0 = Date.now(); while ( ! await ev( x ) ) { if ( Date.now() - t0 > ms ) throw new Error( `never: ${ x }\n${ log.join( '\n' ) }` ); await sleep( 100 ); } return Date.now() - t0; };
-		return { ev, send, until, log, front: () => fetch( `http://127.0.0.1:${ PORT }/json/activate/${ t.id }` ), shot: async ( f ) => writeFileSync( f, Buffer.from( ( await send( 'Page.captureScreenshot', { format: 'png' } ) ).result.data, 'base64' ) ) };
+		return { close: () => fetch( `http://127.0.0.1:${ PORT }/json/close/${ t.id }` ), crash: () => ws.send( JSON.stringify( { id: ++ id, method: 'Page.crash' } ) ), ev, send, until, log, front: () => fetch( `http://127.0.0.1:${ PORT }/json/activate/${ t.id }` ), shot: async ( f ) => writeFileSync( f, Buffer.from( ( await send( 'Page.captureScreenshot', { format: 'png' } ) ).result.data, 'base64' ) ) };
 
 	};
 	const tab = async ( url ) => attach( await ( await fetch( `http://127.0.0.1:${ PORT }/json/new?${ encodeURIComponent( url ) }`, { method: 'PUT' } ) ).json() );

@@ -1,17 +1,33 @@
 // A stage drawn: its tiles, its moving parts, the bananas, the goal.
 import * as THREE from 'three/webgpu';
-import { attribute, uv, fract, abs, fwidth, smoothstep, mix, float, step, positionLocal, normalLocal, texture } from 'three/tsl';
+import { attribute, uv, vec2, vec3, vec4, fract, abs, fwidth, smoothstep, mix, float, step, max, sin, atan, positionLocal, positionWorld, normalLocal, normalView, texture, mrt, mx_noise_float, cameraPosition, modelWorldMatrixInverse } from 'three/tsl';
 import { U, toon } from './shade.js';
 import { poseOf, GOAL } from '../game/physics.js';
 
-const TILE = 1.25;
+const TILE = 1.25, NEARER = 0.0002; // (a layer: this much of the way to the camera)
 const tileMaterial = () => {
 
 	const k = attribute( 'kind', 'float' ), p = uv().div( TILE * 2 ), w = abs( fract( p ).sub( 0.5 ) ).mul( 2 ), f = fwidth( p ).mul( 2 ).max( 1e-4 );
 	const c = smoothstep( float( 0.5 ).sub( f ), float( 0.5 ).add( f ), w ), check = c.x.add( c.y ).sub( c.x.mul( c.y ).mul( 2 ) );
 	const is = ( n ) => step( n - 0.5, k ).mul( step( k, n + 0.5 ) );
 	const top = smoothstep( 0.4, 0.6, normalLocal.y ); // (a moving block's sides, not checked)
-	return toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( U.side.mul( is( 1 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) ) } );
+	// ice: scratches and a sheen; a trampoline: rings; a mushroom's cap: spots
+	const q = positionWorld.xz, scratch = smoothstep( 0.46, 0.5, abs( mx_noise_float( vec3( q.x.add( q.y ).mul( 0.35 ), q.x.sub( q.y ).mul( 1.6 ), 1 ) ) ) ), sheen = smoothstep( 0.1, 0.16, mx_noise_float( vec3( q.mul( 0.16 ), 4 ) ) );
+	const ice = mix( mix( U.ice, U.iceB, sheen.mul( 0.55 ) ), vec3( 1 ), scratch.mul( 0.7 ) );
+	const r = uv().length(), rings = smoothstep( 0.47, 0.5, abs( fract( r.mul( 0.62 ) ).sub( 0.5 ) ).mul( 2 ) );
+	let spots = smoothstep( 0.27, 0.25, r );
+	for ( let i = 0; i < 6; i ++ ) spots = max( spots, smoothstep( 0.19, 0.17, uv().sub( vec2( Math.sin( i * 1.047 ) * 0.66, Math.cos( i * 1.047 ) * 0.66 ) ).length() ) );
+	// checkered earth (the same colour twice, but in places that have two), a loop's track of it, a speed pad's arrows running on
+	const checks = ( v ) => { const g = fwidth( v ).mul( 2 ).max( 1e-4 ), d = smoothstep( float( 0.5 ).sub( g ), float( 0.5 ).add( g ), abs( fract( v ).sub( 0.5 ) ).mul( 2 ) ); return d.x.add( d.y ).sub( d.x.mul( d.y ).mul( 2 ) ); };
+	const earth = mix( U.side, U.sideB, checks( vec2( positionLocal.x.add( positionLocal.z ), positionLocal.y ).div( 2 ) ) ), track = mix( U.side, U.sideB, check );
+	const run = abs( fract( uv().y.add( abs( uv().x ).mul( 0.9 ) ).div( 1.3 ).sub( U.time.mul( 1.8 ) ) ).sub( 0.5 ) ).mul( 2 ), arrows = mix( U.boost, U.boostB, smoothstep( 0.46, 0.54, run ) );
+	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
+		.add( ice.mul( is( 6 ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ) } );
+	// (pieces lying in one another: each layer drawn nearer the camera along its own line of sight, so it covers the same
+	// pixels; the shadows see them where they are)
+	m.positionNode = mix( positionLocal, modelWorldMatrixInverse.mul( vec4( cameraPosition, 1 ) ).xyz, attribute( 'layer', 'float' ).mul( NEARER ) );
+	m.castShadowPositionNode = positionLocal;
+	return m;
 
 };
 
@@ -60,6 +76,14 @@ export function createStageView( scene ) {
 	goal.add( board, tape );
 	goal.traverse( ( o ) => { o.castShadow = true; } );
 	scene.add( goal );
+	// rings to roll into (blue) and out of (orange): a hoop, a whirl in it
+	const hoops = new THREE.InstancedMesh( new THREE.TorusGeometry( 1.32, 0.17, 10, 40 ), toon( { colorNode: attribute( 'tint', 'vec3' ), rim: 0.6 } ), 16 );
+	const wm = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, transparent: true, depthWrite: false } ), wp = uv().sub( 0.5 ).mul( 2 ), wr = wp.length(), arms = smoothstep( - 0.1, 0.25, sin( atan( wp.y, wp.x ).mul( 3 ).add( wr.mul( 9 ) ).add( U.time.mul( 5 ).mul( attribute( 'spin', 'float' ) ) ) ) );
+	wm.colorNode = vec4( mix( attribute( 'tint', 'vec3' ), vec3( 1 ), arms.mul( 0.65 ) ), mix( float( 0.92 ), float( 0.45 ), wr ) ); wm.mrtNode = mrt( { normal: vec4( normalView, 0 ) } );
+	const whirls = new THREE.InstancedMesh( new THREE.CircleGeometry( 1.25, 40 ), wm, 16 );
+	for ( const o of [ hoops, whirls ] ) { o.geometry.setAttribute( 'tint', new THREE.InstancedBufferAttribute( new Float32Array( 48 ), 3 ) ); o.frustumCulled = false; o.visible = false; scene.add( o ); }
+	whirls.geometry.setAttribute( 'spin', new THREE.InstancedBufferAttribute( new Float32Array( 16 ), 1 ) );
+	hoops.castShadow = true;
 
 	let stage = null, parts = [];
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
@@ -75,7 +99,7 @@ export function createStageView( scene ) {
 
 				const geo = new THREE.BufferGeometry();
 				geo.setAttribute( 'position', new THREE.BufferAttribute( g.pos, 3 ) ); geo.setAttribute( 'normal', new THREE.BufferAttribute( g.nrm, 3 ) );
-				geo.setAttribute( 'uv', new THREE.BufferAttribute( g.uv, 2 ) ); geo.setAttribute( 'kind', new THREE.BufferAttribute( g.kind, 1 ) );
+				geo.setAttribute( 'uv', new THREE.BufferAttribute( g.uv, 2 ) ); geo.setAttribute( 'kind', new THREE.BufferAttribute( g.kind, 1 ) ); geo.setAttribute( 'layer', new THREE.BufferAttribute( g.layer, 1 ) );
 				const mesh = new THREE.Mesh( geo, mat );
 				mesh.castShadow = mesh.receiveShadow = true;
 				mesh.matrixAutoUpdate = false;
@@ -85,10 +109,19 @@ export function createStageView( scene ) {
 			} );
 			goal.visible = !! st.goal; tape.visible = true;
 			if ( st.goal ) { goal.position.set( st.goal.x, st.goal.y, st.goal.z ); goal.rotation.y = st.goal.yaw; }
+			let n = 0;
+			for ( const w of st.warps ) for ( const [ o, c, spin ] of [ [ w, w.color ?? 0x2f7bff, 1 ], [ w.to, 0xff8a1f, - 1 ] ] ) {
+
+				m4.compose( v.set( o.x, o.y + 1.25, o.z ), q.setFromEuler( e.set( 0, o.yaw, 0 ) ), s.setScalar( 1 ) );
+				for ( const h of [ hoops, whirls ] ) { h.setMatrixAt( n, m4 ); new THREE.Color( c ).toArray( h.geometry.attributes.tint.array, n * 3 ); h.geometry.attributes.tint.needsUpdate = h.instanceMatrix.needsUpdate = true; }
+				whirls.geometry.attributes.spin.array[ n ++ ] = spin; whirls.geometry.attributes.spin.needsUpdate = true;
+
+			}
+			for ( const h of [ hoops, whirls ] ) { h.count = n; h.visible = n > 0; }
 			api.update( 0, 0, {}, true );
 
 		},
-		/** a bumper just hit (its group's number): it swells for a moment */
+		/** a bumper or a spring just hit (its group's number): it swells for a moment */
 		kick( i ) { if ( parts[ i ] ) parts[ i ].kick = 1; },
 		update( T, now, gone, all = false, dt = 0 ) {
 
@@ -96,9 +129,9 @@ export function createStageView( scene ) {
 			for ( const p of parts ) {
 
 				if ( p.still && ! all && ! p.kick ) continue;
-				const o = poseOf( p.g, T ), m = o.m, k = 1 + 0.18 * p.kick;
+				const o = poseOf( p.g, T ), m = o.m, k = 1 + 0.18 * p.kick, h = p.g.spring ? 1 - 0.3 * p.kick : 1; // (a spring: squashed)
 				p.kick = p.kick > 0.02 ? p.kick * Math.exp( - 9 * dt ) : 0;
-				p.mesh.matrix.set( m[ 0 ] * k, m[ 1 ], m[ 2 ] * k, o.x, m[ 3 ] * k, m[ 4 ], m[ 5 ] * k, o.y, m[ 6 ] * k, m[ 7 ], m[ 8 ] * k, o.z, 0, 0, 0, 1 );
+				p.mesh.matrix.set( m[ 0 ] * k, m[ 1 ] * h, m[ 2 ] * k, o.x, m[ 3 ] * k, m[ 4 ] * h, m[ 5 ] * k, o.y - ( 1 - h ) * 1.2, m[ 6 ] * k, m[ 7 ] * h, m[ 8 ] * k, o.z, 0, 0, 0, 1 );
 				p.mesh.matrixWorldNeedsUpdate = true;
 
 			}

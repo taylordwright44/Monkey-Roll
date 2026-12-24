@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, mrt, output, vec2, vec3, vec4, float, uniform, texture, screenUV, normalView, normalize, mix, select } from 'three/tsl';
 import { U, sky, outlineEdge, ink, grade, hazeFog } from './shade.js';
-import { THEMES } from './themes.js';
+import { THEMES, TILES } from './themes.js';
 
 export async function createEngine( { scale = 1 } = {} ) {
 
@@ -56,7 +56,7 @@ export async function createEngine( { scale = 1 } = {} ) {
 			const T = THEMES[ name ];
 			U.sunDir.value.set( ...T.sun ).normalize(); U.sunCol.value.set( T.sunCol ); U.zenith.value.set( T.zenith ); U.horizon.value.set( T.horizon );
 			U.golden.value = T.golden; U.cover.value = T.cover; U.haze.value = T.haze; U.mottle.value = T.mottle ?? 1;
-			for ( const [ k, c ] of Object.entries( T.tiles ) ) U[ k ].value.set( c );
+			for ( const [ k, c ] of Object.entries( { ...TILES, sideB: T.tiles.side, ...T.tiles } ) ) U[ k ].value.set( c );
 			sun.color.set( T.sunCol ); sun.intensity = T.strength;
 			hemi.color.set( T.fill[ 0 ] ); hemi.groundColor.set( T.fill[ 1 ] ); hemi.intensity = T.fill[ 2 ];
 			return T;

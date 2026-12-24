@@ -1,4 +1,5 @@
 // The places: light, sky, the land's colours and shapes, the stage's tiles.
+export const TILES = { ice: 0x9fdcff, iceB: 0xd9f3ff, pad: 0x3556e8, padB: 0x6fd0ff, cap: 0xa13be0, spot: 0xfff2fb, stem: 0xf3e3cf, boost: 0xe8362f, boostB: 0xffe14a }; // (unless a place has its own)
 export const THEMES = {
 	meadow: {
 		sun: [ 0.45, 0.72, 0.35 ], sunCol: 0xfff0d0, strength: 3, zenith: 0x2f7fdc, horizon: 0xcfeaf6, golden: 0, cover: 0.52, haze: 420, fill: [ 0xa8cff5, 0x58704a, 1.35 ],
@@ -17,5 +18,23 @@ export const THEMES = {
 		ground: 0xe4edf8, rock: 0x6f7c92, cap: 0xffffff, capAt: 30, grass: 0xd3e4f2, blades: 0.5, land: 'peaks',
 		trees: [ 'snowpine' ], leaves: [ 0xeaf3ff ], pines: [ 0x2f6652, 0x3a7560 ],
 		tiles: { tileA: 0x7a5cff, tileB: 0xece6ff, moveA: 0xff5fa2, moveB: 0xffd9ea, side: 0x3b2f8f, rail: 0x59e0ff, wall: 0x2f7fe0, bumper: 0xff8a2b }
+	},
+	jungle: {
+		sun: [ 0.35, 0.8, - 0.25 ], sunCol: 0xfff1b8, strength: 2.9, zenith: 0x2b8fc0, horizon: 0xd6f2c4, golden: 0.12, cover: 0.5, haze: 210, fill: [ 0xb9e6c0, 0x3f6a35, 1.4 ],
+		ground: 0x3f7d2c, rock: 0x6f7a5a, cap: 0x4d8c38, capAt: 60, grass: 0x4f9a2e, blades: 1, land: 'jungle', seed: 51,
+		trees: [ 'canopy', 'canopy', 'palm', 'fern', 'fern' ], near: [ 'fern', 'palm' ], thick: 0.55, leaves: [ 0x2f8a34, 0x4aa53a, 0x237a3c, 0x7bbf3a ], pines: [ 0x2c6a3c ],
+		tiles: { tileA: 0x2fa66a, tileB: 0xf3e7b0, moveA: 0xb5702c, moveB: 0xe6b56a, side: 0x6b4a2b, rail: 0x8fd14a, wall: 0x9aa184, bumper: 0xff5d3b, cap: 0xf0503c, stem: 0x8a6238, pad: 0x2f9e4a, padB: 0xc6ef6a }
+	},
+	shrooms: {
+		sun: [ - 0.5, 0.5, - 0.45 ], sunCol: 0xffd0f0, strength: 2.6, zenith: 0x4b2fa8, horizon: 0xf3b7e6, golden: 0.1, cover: 0.46, haze: 300, mottle: 0.35, fill: [ 0xcdb4ff, 0x5b3a78, 1.5 ],
+		ground: 0x7a4fa8, rock: 0x57408a, cap: 0xc48af0, capAt: 70, grass: 0x9a5fd0, blades: 0.9, land: 'hills', seed: 67,
+		trees: [ 'shroom', 'shroom', 'shroom', 'puffs' ], near: [ 'puffs', 'shroom' ], thick: 0.3, leaves: [ 0x9b3be0, 0xd94fc4, 0x5b4be8, 0x2fb7c9 ], pines: [ 0x9b3be0 ],
+		tiles: { tileA: 0x7b3fd1, tileB: 0xffd9f3, moveA: 0x22b8a6, moveB: 0xc6fff2, side: 0x3e2378, rail: 0xffb52e, wall: 0xe04fa8, bumper: 0x21c0e8, cap: 0xff3f8e, stem: 0xffeedd }
+	},
+	breezy: { // (sunny green hills over checkered earth)
+		sun: [ 0.4, 0.75, - 0.4 ], sunCol: 0xfff6d8, strength: 3.1, zenith: 0x1f6fe5, horizon: 0xbfe9ff, golden: 0, cover: 0.5, haze: 460, fill: [ 0xaedcff, 0x5d7a3a, 1.4 ],
+		ground: 0x4fae35, rock: 0xb0713a, cap: 0x6cc24a, capAt: 90, grass: 0x58c03a, blades: 1, land: 'hills', seed: 83,
+		trees: [ 'palm', 'palm', 'round', 'bloom', 'bloom' ], near: [ 'bloom', 'bloom', 'palm' ], thick: 0.2, leaves: [ 0x36a83a, 0x55c23f, 0x2b9440 ], pines: [ 0x2c6a3c ],
+		tiles: { tileA: 0x46b83c, tileB: 0xa6e05a, moveA: 0x2f7fe8, moveB: 0xcfe8ff, side: 0xa8602c, sideB: 0xe2a052, rail: 0xffd23f, wall: 0xc9803c, bumper: 0xff4d5e, pad: 0xe8362f, padB: 0xffe9d0 }
 	}
 };

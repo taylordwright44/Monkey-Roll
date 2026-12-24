@@ -233,10 +233,56 @@ test( 'kick, deny, and the host leaving', async () => {
 	hub.flush();
 	assert.match( E.denied, /said no/ );
 
-	// the host closes the tab
-	A.t.leave();
-	hub.flush();
-	for ( const p of ps.filter( ( p ) => p !== A && p !== C ) ) assert.match( p.ended, /host left/ );
+	// the host closes the tab: whoever joined first is host now, and the world goes on
+	const { B, D } = { B: ps[ 1 ], D: ps[ 3 ] }, v = B.sim.v;
+	A.t.leave(); A.s.ended = true; A.sim.running = false;
+	hub.flush(); run( hub, [ B, D ], 1500 );
+	for ( const p of [ B, D ] ) { assert.ok( ! p.ended ); assert.equal( p.s.ownerId, 'B' ); assert.equal( p.s.isOwner, p === B ); }
+	assert.equal( agree( [ B, D ] ), 'B' ); assert.ok( B.sim.v > v && Math.abs( B.sim.v - D.sim.v ) <= 1 );
+
+} );
+
+const joins = async ( hub, id, tag ) => { const p = player( hub, id ); p.wire( await Session.join( { transport: p.t, code: 'CODE', name: id, tag, now, visibility: p.visibility } ) ); hub.flush(); if ( p.s.admitted ) { p.s.setReady(); hub.flush(); } return p; };
+
+test( 'the host passed on: the new one has the powers, the old one doesn\'t; and back; leaving passes it on', async () => {
+
+	const { hub, ps, A, B, C, D } = await party();
+	B.s.passHost( 'C' ); hub.flush(); assert.equal( A.s.ownerId, 'A', 'only the host can' );
+	assert.ok( A.s.passHost( 'C' ) ); hub.flush(); run( hub, ps, 1500 );
+	for ( const p of ps ) assert.equal( p.s.ownerId, 'C' );
+	assert.equal( agree( ps ), 'C' );
+	A.s.kick( 'B' ); hub.flush(); assert.ok( ! B.ended ); C.s.kick( 'B' ); hub.flush(); assert.match( B.ended, /removed/ );
+	const E = await joins( hub, 'E' ); assert.ok( E.s.admitted ); assert.equal( E.s.ownerId, 'C' ); assert.equal( E.s.member( 'E' ).order, 4 );
+	C.s.passHost( 'A' ); hub.flush(); assert.ok( A.s.isOwner && ! C.s.isOwner );
+	A.s.leave( true ); hub.flush(); run( hub, [ C, D, E ], 1500 );
+	for ( const p of [ C, D, E ] ) assert.equal( p.s.ownerId, 'C', 'the first who joined' );
+	assert.equal( agree( [ C, D, E ] ), 'C' );
+
+} );
+
+test( 'a ban outlives the connection and the host; a kick alone doesn\'t; and it can be lifted', async () => {
+
+	const { hub, ps, A, B, C } = await party( 3 );
+	const E = await joins( hub, 'E', 'tag-e' ), F = await joins( hub, 'F', 'tag-f' );
+	A.s.kick( 'E', true ); A.s.kick( 'F' ); hub.flush(); assert.match( E.ended, /banned/ ); assert.match( F.ended, /removed/ );
+	const E2 = await joins( hub, 'E2', 'tag-e' ), F2 = await joins( hub, 'F2', 'tag-f' );
+	assert.ok( E2.denied && ! E2.s.admitted ); assert.ok( F2.s.admitted );
+	A.s.passHost( 'B' ); hub.flush(); run( hub, [ ...ps, F2 ], 600 );
+	const E3 = await joins( hub, 'E3', 'tag-e' ); assert.ok( E3.denied, 'the new host keeps the bans' );
+	assert.deepEqual( B.s.bans.map( ( b ) => b.name ), [ 'E' ] ); C.s.unban( 'tag-e' ); assert.equal( B.s.bans.length, 1 );
+	B.s.unban( 'tag-e' ); hub.flush(); const E4 = await joins( hub, 'E4', 'tag-e' ); assert.ok( E4.s.admitted );
+
+} );
+
+test( 'one player loses sight of the host: no second host; the host silent for all: exactly one heir', async () => {
+
+	const { hub, ps, A, B, C, D } = await party();
+	A.t.peers.delete( 'B' ); B.t.peers.delete( 'A' ); B.t.emit( 'disconnected', 'A' ); A.t.emit( 'disconnected', 'B' );
+	hub.flush(); run( hub, ps, 3000 );
+	assert.ok( ! B.s.isOwner && A.s.isOwner ); assert.equal( C.s.ownerId, 'A' );
+	run( hub, ps, 19000 ); assert.ok( B.ended, 'B is told after a while' );
+	A.t.leave(); A.s.ended = true; A.sim.running = false; hub.flush(); run( hub, [ C, D ], 2500 );
+	assert.equal( C.s.ownerId, 'C' ); assert.equal( D.s.ownerId, 'C' ); assert.equal( agree( [ C, D ] ), 'C' );
 
 } );
 

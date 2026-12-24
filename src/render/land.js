@@ -19,6 +19,14 @@ const KINDS = {
 	pine: ( snow = false ) => [ part( new THREE.CylinderGeometry( 0.22, 0.4, 2.4, 7 ).translate( 0, 1, 0 ), 0x6b4529, 0 ), ...[ [ 2.2, 3, 3.1 ], [ 1.75, 2.7, 4.7 ], [ 1.2, 2.4, 6.2 ] ].flatMap( ( [ r, h, y ] ) => [ part( new THREE.ConeGeometry( r, h, 9 ).translate( 0, y, 0 ), 0xffffff, 1 ), ...( snow ? [ part( new THREE.ConeGeometry( r * 0.66, h * 0.62, 9 ).translate( 0, y + h * 0.215, 0 ), 0xf4f9ff, 0 ) ] : [] ) ] ) ],
 	snowpine: () => KINDS.pine( true ),
 	cactus: () => [ part( new THREE.CapsuleGeometry( 0.55, 3.2, 4, 9 ).translate( 0, 2, 0 ), 0xffffff, 1 ), part( new THREE.CapsuleGeometry( 0.32, 1.2, 4, 8 ).translate( 1.25, 2.9, 0 ), 0xffffff, 1 ), part( new THREE.CapsuleGeometry( 0.28, 0.7, 4, 8 ).rotateZ( Math.PI / 2 ).translate( 0.8, 2.2, 0 ), 0xffffff, 1 ), part( new THREE.CapsuleGeometry( 0.28, 0.9, 4, 8 ).translate( - 1.1, 2.4, 0 ), 0xffffff, 1 ), part( new THREE.CapsuleGeometry( 0.25, 0.5, 4, 8 ).rotateZ( Math.PI / 2 ).translate( - 0.7, 1.9, 0 ), 0xffffff, 1 ) ],
+	// (a tall jungle tree: a bare trunk with a flared foot, flat crowns one over another)
+	canopy: () => [ part( new THREE.CylinderGeometry( 0.42, 0.62, 11, 8 ).translate( 0, 5, 0 ), 0x6d5233, 0 ), part( new THREE.ConeGeometry( 1.7, 2.6, 6 ).translate( 0, 0.9, 0 ), 0x6d5233, 0 ), ...[ [ 4.6, 0, 10.6, 0, 3 ], [ 3.2, 2.4, 8.7, 1, 7 ], [ 2.9, - 2.3, 9.2, - 1.2, 11 ], [ 2.6, 0.4, 12.4, - 0.3, 5 ] ].map( ( [ r, x, y, z, s ] ) => part( lump( r, s ).scale( 1, 0.42, 1 ).translate( x, y, z ), 0xffffff, 1 ) ) ],
+	palm: () => { const leaf = ( a ) => { const g = new THREE.PlaneGeometry( 1, 3.6, 2, 5 ), p = g.attributes.position; for ( let i = 0; i < p.count; i ++ ) { const t = p.getY( i ) / 3.6 + 0.5, w = p.getX( i ) * Math.sin( Math.PI * ( 0.12 + 0.88 * t ) ); p.setXYZ( i, w, 0.9 * t - 2.3 * t * t - Math.abs( w ) * 0.5, t * 3.4 ); } const b = g.clone(); b.setIndex( Array.from( g.index.array ).reverse() ); const m = mergeGeometries( [ g, b ] ); m.computeVertexNormals(); return part( m.rotateY( a ).translate( 0.9, 6.6, 0 ), 0xffffff, 1 ); }; const tr = new THREE.CylinderGeometry( 0.2, 0.36, 7, 7, 5 ).translate( 0, 3.2, 0 ), p = tr.attributes.position; for ( let i = 0; i < p.count; i ++ ) { const y = Math.max( 0, p.getY( i ) ) / 6.7; p.setX( i, p.getX( i ) + 0.9 * y * y ); } return [ part( tr, 0x9a7446, 0 ), ...[ 0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4 ].map( leaf ), part( new THREE.SphereGeometry( 0.42, 8, 6 ).translate( 0.95, 6.35, 0.2 ), 0x6b4529, 0 ) ]; },
+	fern: () => [ 0, 1.05, 2.1, 3.14, 4.19, 5.24 ].map( ( a ) => part( new THREE.ConeGeometry( 0.5, 2.8, 4 ).scale( 1, 1, 0.25 ).translate( 0, 1.4, 0 ).rotateX( 0.85 ).rotateY( a ), 0xffffff, 1 ) ).concat( part( lump( 0.8, 4, 1 ).translate( 0, 0.4, 0 ), 0xffffff, 1 ) ),
+	shroom: () => { const R = 3.1, spots = [ [ 0, 0.18, 0.75 ], ...[ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i * 1.047, 0.95, 0.5 ] ) ]; return [ part( new THREE.CylinderGeometry( 0.55, 0.95, 5.4, 10 ).translate( 0, 2.4, 0 ), 0xf6e6d6, 0 ), part( new THREE.SphereGeometry( R, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2 ).scale( 1, 0.72, 1 ).translate( 0, 4.7, 0 ), 0xffffff, 1 ), part( new THREE.ConeGeometry( R, 0.7, 18, 1 ).rotateX( Math.PI ).translate( 0, 4.36, 0 ), 0xe9c9dc, 0 ), ...spots.map( ( [ a, t, r ] ) => part( new THREE.SphereGeometry( r, 9, 6 ).scale( 1, 0.35, 1 ).rotateX( t ).translate( 0, Math.cos( t ) * R * 0.72, Math.sin( t ) * R * 0.98 ).rotateY( a ).translate( 0, 4.7, 0 ), 0xfff4fb, 0 ) ) ]; },
+	puffs: () => [ [ 0, 0, 1 ], [ 1.2, 0.4, 0.65 ], [ - 0.8, 1, 0.5 ] ].flatMap( ( [ x, z, k ] ) => [ part( new THREE.CylinderGeometry( 0.2 * k, 0.3 * k, 1.5 * k, 8 ).translate( x, 0.6 * k, z ), 0xf6e6d6, 0 ), part( new THREE.SphereGeometry( 1.05 * k, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2 ).translate( x, 1.25 * k, z ), 0xffffff, 1 ), part( new THREE.ConeGeometry( 1.05 * k, 0.2 * k, 12, 1 ).rotateX( Math.PI ).translate( x, 1.16 * k, z ), 0xe9c9dc, 0 ) ] ),
+	// (a sunflower, tall as a hut)
+	bloom: () => [ part( new THREE.CylinderGeometry( 0.09, 0.13, 3, 6 ).translate( 0, 1.4, 0 ), 0x2f9a35, 0 ), ...[ 0, 1, 2, 3, 4, 5, 6, 7, 8 ].map( ( i ) => part( new THREE.SphereGeometry( 0.42, 7, 5 ).scale( 0.62, 1.25, 0.3 ).translate( 0, 0.92, 0 ).rotateZ( i * 0.698 ).translate( 0, 3.1, 0 ), 0xffcf24, 0 ) ), part( new THREE.SphereGeometry( 0.58, 10, 7 ).scale( 1, 1, 0.45 ).translate( 0, 3.1, 0 ), 0x7a4a1e, 0 ), ...[ - 1, 1 ].map( ( k ) => part( new THREE.SphereGeometry( 0.6, 7, 5 ).scale( 1, 0.22, 0.5 ).rotateZ( k * 0.5 ).translate( k * 0.6, 0.9, 0 ), 0xffffff, 1 ) ) ],
 	rock: () => [ part( lump( 2.4, 12, 1 ).scale( 1, 1.5, 0.9 ).translate( 0, 1.6, 0 ), 0xffffff, 1 ), part( lump( 1.5, 7, 1 ).translate( 2.2, 0.6, 0.8 ), 0xffffff, 1 ) ]
 };
 
@@ -86,7 +94,7 @@ export function createLand( scene ) {
 
 			if ( theme === T ) return;
 			theme = T;
-			const seed = { hills: 11, mesas: 23, peaks: 37 }[ T.land ], n = createNoise3( seed ), r = mulberry32( seed );
+			const seed = T.seed ?? { hills: 11, mesas: 23, peaks: 37 }[ T.land ], n = createNoise3( seed ), r = mulberry32( seed );
 			heightAt = ( x, z ) => {
 
 				const d = Math.hypot( x, z ), roll = 2.2 * n( x * 0.03, 0.4, z * 0.03 ) + 0.7 * n( x * 0.09, 3, z * 0.09 );
@@ -131,10 +139,11 @@ export function createLand( scene ) {
 			const count = Object.fromEntries( Object.keys( trees ).map( ( k ) => [ k, 0 ] ) );
 			for ( let i = 0; i < 2600; i ++ ) {
 
-				const d = 26 + 430 * r() ** 1.5, a = r() * 6.283, x = Math.sin( a ) * d, z = Math.cos( a ) * d, kind = T.trees[ Math.floor( r() * T.trees.length ) ], big = 0.75 + r() * 0.6;
-				if ( n( x * 0.02, 20, z * 0.02 ) < 0.02 || count[ kind ] >= MAX ) continue;
+				const d = 26 + 430 * r() ** 1.5, a = r() * 6.283, x = Math.sin( a ) * d, z = Math.cos( a ) * d, by = T.near && Math.abs( x ) < 32 && Math.abs( z ) < 85 ? T.near : T.trees, kind = by[ Math.floor( r() * by.length ) ], big = 0.75 + r() * 0.6;
+				if ( n( x * 0.02, 20, z * 0.02 ) < 0.02 - ( T.thick ?? 0 ) || count[ kind ] >= MAX ) continue;
 				const y = heightAt( x, z );
-				if ( Math.abs( heightAt( x + 1.5, z ) - y ) > 1.4 || Math.abs( heightAt( x, z + 1.5 ) - y ) > 1.4 || ( T.land === 'hills' && y > 80 ) ) continue;
+				if ( Math.abs( heightAt( x + 1.5, z ) - y ) > 1.4 || Math.abs( heightAt( x, z + 1.5 ) - y ) > 1.4 || ( T.land !== 'mesas' && T.land !== 'peaks' && y > 80 ) ) continue;
+				if ( kind === 'shroom' && by === T.near && Math.abs( x ) < 20 ) continue; // (not up through the stage)
 				const m = trees[ kind ], c = count[ kind ] ++, tints = kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
 				m.setMatrixAt( c, m4.compose( v.set( x, y - 0.2, z ), q.setFromAxisAngle( up, r() * 6.283 ), s3.setScalar( big ) ) );
 				cc.set( tints[ Math.floor( r() * tints.length ) ] ).toArray( m.geometry.attributes.tint.array, c * 3 );

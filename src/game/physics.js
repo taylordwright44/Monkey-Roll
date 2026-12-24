@@ -11,9 +11,13 @@ export const DT = 1 / 120;
 const ROLL = 0.32, RIDE = 1.1; // 1/s: how fast rolling dies away; the same on a moving part, toward its own speed
 const BOUNCE = 0.42, SOFT = 1.6; // how much of a knock comes back; m/s: slower ones don't bounce
 const BUMPER = 13; // m/s: how fast a bumper sends the ball off
+const ICE = 0.5, ICE_ROLL = 0.03; // on ice: how much of the tipping is felt; how fast rolling dies away
+/** what a triangle is: how it's drawn, and for ice, trampolines (pad) and mushroom caps, how it feels */
+export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11 };
+export const JUMP = [ 0, 7.5, 12.5 ], BOOST = 9, BOOST_TOP = 20; // m/s: up, for a jump (1.3 m) and a super jump (3.7 m); on, for a boost; no faster than this with one
 const CELL = 2.5;
 
-export const newBall = ( x = 0, y = 0, z = 0 ) => ( { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, air: 0, on: - 1, hit: 0, bumped: 0 } );
+export const newBall = ( x = 0, y = 0, z = 0 ) => ( { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, air: 0, on: - 1, hit: 0, bumped: 0, sprung: 0, by: - 1, ice: false, loop: false, boosted: null, warped: null } );
 
 // ---- where a moving part is: { x, y, z, yaw, pitch, roll } at T; to and from its own space (turned: yaw, then pitch, then roll)
 export function poseOf( g, T ) {
@@ -30,12 +34,13 @@ export const toLocal = ( o, x, y, z ) => { const m = o.m, a = x - o.x, b = y - o
 
 export function createCollider( stage ) {
 
-	return stage.groups.map( ( g ) => {
+	const C = stage.groups.map( ( g ) => {
 
 		const P = g.pos, n = P.length / 9, cells = new Map(), bouncy = g.bouncy;
 		let r = 0;
 		for ( let t = 0; t < n; t ++ ) {
 
+			if ( g.kind[ t * 3 ] === KIND.boost ) continue; // (a pad is only drawn: its lip would trip a fast ball)
 			const o = t * 9, xs = [ P[ o ], P[ o + 3 ], P[ o + 6 ] ], zs = [ P[ o + 2 ], P[ o + 5 ], P[ o + 8 ] ];
 			for ( let k = 0; k < 9; k += 3 ) r = Math.max( r, Math.hypot( P[ o + k ], P[ o + k + 1 ], P[ o + k + 2 ] ) );
 			for ( let i = Math.floor( ( Math.min( ...xs ) - R ) / CELL ); i <= Math.floor( ( Math.max( ...xs ) + R ) / CELL ); i ++ )
@@ -48,9 +53,11 @@ export function createCollider( stage ) {
 				}
 
 		}
-		return { g, P, cells, r, bouncy, near: ( x, z ) => cells.get( Math.floor( x / CELL ) * 10007 + Math.floor( z / CELL ) ) };
+		return { g, P, K: g.kind, cells, r, bouncy, near: ( x, z ) => cells.get( Math.floor( x / CELL ) * 10007 + Math.floor( z / CELL ) ) };
 
 	} );
+	C.warps = stage.warps ?? []; C.boosts = stage.boosts ?? [];
+	return C;
 
 }
 
@@ -88,7 +95,7 @@ export function speedAt( g, x, y, z, T ) {
 
 export function stepBall( C, b, lean, T, dt = DT ) {
 
-	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) : 0;
+	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) * ( b.ice ? ICE : 1 ) : 0;
 	b.vx += G * s * lean.x * dt; b.vz += G * s * lean.z * dt; b.vy -= G * Math.cos( a ) * dt;
 	// (standing on a moving part: taken along by it)
 	if ( b.on >= 0 && C[ b.on ].g.move ) {
@@ -99,7 +106,7 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 
 	}
 	b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-	b.ground = false; b.hit = 0; b.bumped = 0;
+	b.ground = false; b.hit = 0; b.bumped = 0; b.sprung = 0; b.ice = false; b.loop = false; b.boosted = null; b.warped = null;
 	let on = - 1;
 	for ( let i = 0; i < C.length; i ++ ) {
 
@@ -126,11 +133,34 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 			vs ??= speedAt( g, b.x - nx * R, b.y - ny * R, b.z - nz * R, T + dt );
 			let rx = b.vx - vs[ 0 ], ry = b.vy - vs[ 1 ], rz = b.vz - vs[ 2 ];
 			const vn = rx * nx + ry * ny + rz * nz;
+			const kd = c.K[ tri * 3 ];
+			if ( ( kd === KIND.pad || kd === KIND.cap ) && ny > 0.15 && vn < 0.5 ) { // (always thrown as high, whatever it fell from)
+
+				rx *= 0.8; rz *= 0.8; // (up, more than out from a cap's edge; and a bit of the way it was going lost: so it can be steered)
+				const l = Math.hypot( nx, ny + 3, nz ), ux = nx / l, uy = ( ny + 3 ) / l, uz = nz / l, j = g.spring - ( rx * ux + ry * uy + rz * uz );
+				rx += ux * j; ry += uy * j; rz += uz * j; b.sprung = 1; b.by = i; on = i;
+				b.vx = rx + vs[ 0 ]; b.vy = ry + vs[ 1 ]; b.vz = rz + vs[ 2 ];
+				continue;
+
+			}
 			if ( c.bouncy ) {
 
 				const h = Math.hypot( nx, nz );
-				if ( h > 0.3 ) { rx += nx / h * ( BUMPER - vn ); rz += nz / h * ( BUMPER - vn ); ry = Math.max( ry, 1.5 ); b.bumped = 1; }
+				if ( h > 0.3 ) { rx += nx / h * ( BUMPER - vn ); rz += nz / h * ( BUMPER - vn ); ry = Math.max( ry, 1.5 ); b.bumped = 1; b.by = i; }
 				else if ( vn < 0 ) ry -= vn * 1.6;
+
+			} else if ( kd === KIND.loop ) { // (round a loop: turned with it, no speed lost, and kept to the middle of the way)
+
+				const P = c.P, t = tri * 9, sp = Math.hypot( rx, ry, rz ), ax = P[ t + 3 ] - P[ t ], ay = P[ t + 4 ] - P[ t + 1 ], az = P[ t + 5 ] - P[ t + 2 ], al = Math.hypot( ax, ay, az );
+				if ( vn < 0 ) { rx -= nx * vn; ry -= ny * vn; rz -= nz * vn; }
+				if ( sp > 5 && vn > - 0.4 * sp ) {
+
+					const go = ( rx * ax + ry * ay + rz * az ) / al, h = Math.min( 1, 10 * dt );
+					rx += ( ax / al * go - rx ) * h; ry += ( ay / al * go - ry ) * h; rz += ( az / al * go - rz ) * h;
+					const q = sp / ( Math.hypot( rx, ry, rz ) || 1 ); rx *= q; ry *= q; rz *= q;
+
+				}
+				b.loop = true;
 
 			} else if ( vn < 0 ) {
 
@@ -139,15 +169,76 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 				b.hit = Math.max( b.hit, - vn );
 
 			}
-			if ( ny > 0.5 ) { b.ground = true; on = i; const f = 1 - ( g.move ? RIDE : ROLL ) * dt; rx *= f; rz *= f; }
+			if ( ny > 0.5 ) { b.ground = true; on = i; b.ice = kd === KIND.ice; const f = 1 - ( b.ice ? ICE_ROLL : g.move ? RIDE : ROLL ) * dt; rx *= f; rz *= f; }
 			b.vx = rx + vs[ 0 ]; b.vy = ry + vs[ 1 ]; b.vz = rz + vs[ 2 ];
 
 		}
 
 	}
 	b.on = on;
-	b.air = b.ground ? 0 : b.air + dt;
+	if ( b.ground ) for ( const p of C.boosts ) { // (over a speed pad: off the way it points, at its speed or faster)
+
+		const s = Math.sin( p.yaw ), c = Math.cos( p.yaw ), x = b.x - p.x, z = b.z - p.z, k = Math.cos( p.pitch ), q = Math.sin( p.pitch );
+		if ( Math.abs( x * c - z * s ) > p.w / 2 || Math.abs( x * s + z * c ) > p.d / 2 * k || Math.abs( b.y - R - p.y + ( x * s + z * c ) * q / k ) > 0.5 ) continue;
+		const v = Math.max( p.v, b.vx * s + b.vz * c );
+		b.vx = s * k * v; b.vz = c * k * v; b.vy = - q * v; b.boosted = p;
+		break;
+
+	}
+	for ( const w of C.warps ) { // (into a ring, out of its other one, as fast, and at least at a trot)
+
+		const s = Math.sin( w.yaw ), c = Math.cos( w.yaw ), x = b.x - w.x, z = b.z - w.z, y = b.y - w.y;
+		if ( Math.abs( x * s + z * c ) > 0.35 || Math.abs( x * c - z * s ) > 1.15 || y < - 0.3 || y > 2.3 ) continue;
+		const o = w.to, v = Math.max( 5, Math.min( 12, Math.hypot( b.vx, b.vz ) ) );
+		b.x = o.x; b.y = o.y + R + 0.1; b.z = o.z; b.vx = Math.sin( o.yaw ) * v; b.vz = Math.cos( o.yaw ) * v; b.vy = 0; b.on = - 1; b.warped = w;
+		break;
+
+	}
+	b.air = b.ground ? 0 : b.sprung ? 1 : b.air + dt; // (thrown: no jumping on top of it)
 	return b;
+
+}
+
+/** up, if it's on something (or only just left it); how: 1 a jump, 2 a super jump. → did it? */
+export function jumpBall( b, how ) {
+
+	if ( ! JUMP[ how ] || ! ( b.ground || b.air < 0.1 ) ) return false;
+	b.vy = Math.max( 0, b.vy ) + JUMP[ how ]; b.ground = false; b.air = 1; b.on = - 1;
+	return true;
+
+}
+/** faster, the way ( x, z ) points */
+export function boostBall( b, x, z ) {
+
+	const l = Math.hypot( x, z ) || 1, top = Math.max( BOOST_TOP, Math.hypot( b.vx, b.vz ) );
+	b.vx += x / l * BOOST; b.vz += z / l * BOOST;
+	const v = Math.hypot( b.vx, b.vz ); if ( v > top ) { b.vx *= top / v; b.vz *= top / v; }
+
+}
+
+/** how much of the way from a to b is clear of the stage, 0 … 1 (for the camera; rails, bumpers and springs don't count) */
+export function clearWay( C, T, a, b, r = 0.2 ) {
+
+	const n = Math.max( 1, Math.ceil( Math.hypot( b.x - a.x, b.y - a.y, b.z - a.z ) / 0.2 ) );
+	const on = C.filter( ( c ) => ! c.bouncy && ! c.g.spring && ( ! c.g.move || Math.hypot( a.x - c.g.x, a.z - c.g.z ) < c.r + c.g.reach + n * 0.2 ) ).map( ( c ) => ( { c, o: c.g.move || c.g.x || c.g.y || c.g.z || c.g.yaw ? poseOf( c.g, T ) : null } ) );
+	for ( let i = 1; i <= n; i ++ ) {
+
+		const f = i / n, x = a.x + ( b.x - a.x ) * f, y = a.y + ( b.y - a.y ) * f, z = a.z + ( b.z - a.z ) * f;
+		for ( const { c, o } of on ) {
+
+			const p = o ? toLocal( o, x, y, z ) : [ x, y, z ];
+			for ( const t of c.near( p[ 0 ], p[ 2 ] ) ?? [] ) {
+
+				if ( c.K[ t * 3 ] === KIND.rail || c.K[ t * 3 ] === KIND.loop ) continue;
+				nearest( c.P, t * 9, p[ 0 ], p[ 1 ], p[ 2 ] );
+				if ( Math.hypot( p[ 0 ] - Q[ 0 ], p[ 1 ] - Q[ 1 ], p[ 2 ] - Q[ 2 ] ) < r ) return ( i - 1 ) / n;
+
+			}
+
+		}
+
+	}
+	return 1;
 
 }
 

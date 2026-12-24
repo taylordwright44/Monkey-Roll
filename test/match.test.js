@@ -2,7 +2,7 @@
 // through, with the host tabbing out and back in the middle of it
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, READY, RESULTS, PLACE, HURRY } from '../src/game/match.js';
+import { createMatch, READY, RESULTS, PLACE, HURRY, MIX } from '../src/game/match.js';
 import { Session } from '../src/net/session.js';
 import { link } from '../src/net/link.js';
 
@@ -39,6 +39,35 @@ test( 'someone tabbed out, or gone, is not waited for; someone new can play at o
 	here[ 1 ].active = false; act( 'a', { type: 'goal', t: 5 } ); go( 2.2 ); assert.equal( M.state.phase, 'results' );
 	go( RESULTS + READY + 0.2 ); here.splice( 1, 1 ); here.push( { id: 'c', active: true } ); go( 0.1 );
 	assert.deepEqual( Object.keys( M.state.players ), [ 'a', 'c' ] ); assert.ok( act( 'c', { type: 'banana', i: 0 } ) );
+
+} );
+test( 'a random mix: from every course, none twice, as many as asked; another time, others first; the host\'s options', () => {
+
+	const M = createMatch( { roster: () => [ { id: 'a', active: true } ], stage, stages: ( c ) => ( c >= 0 && c < 5 ? 7 : 0 ), courses: 5 } ), act = ( a, from = 'a' ) => M.act( from, a, { ownerId: 'a' } ); M.start( null );
+	assert.ok( act( { type: 'opts', opts: { count: 10, jump: 2, boost: true } } ) ); assert.ok( ! act( { type: 'opts', opts: { jump: 1 } }, 'b' ) );
+	assert.ok( act( { type: 'opts', opts: { limit: 30 } } ) ); assert.deepEqual( M.state.opts, { collide: true, limit: 30, jump: 2, boost: true, count: 10, lives: 0 }, 'one at a time' );
+	act( { type: 'opts', opts: { jump: 9, count: 3, boost: 'x' } } ); assert.deepEqual( M.state.opts, { collide: true, limit: 30, jump: 0, boost: false, count: 10, lives: 0 } );
+	act( { type: 'course', course: MIX } ); act( { type: 'start', course: MIX } );
+	const first = M.state.list.map( String ), seen = [];
+	assert.equal( new Set( first ).size, 10 ); assert.ok( new Set( M.state.list.map( ( l ) => l[ 0 ] ) ).size > 1 );
+	for ( let i = 0; i < 10; i ++ ) { seen.push( `${ M.state.course },${ M.state.idx }` ); for ( let k = 0; k < 60 * ( READY + 0.1 ); k ++ ) M.update( 1 / 60 ); act( { type: 'next' } ); act( { type: 'next' } ); M.update( 1 / 60 ); M.update( 1 / 60 ); }
+	assert.deepEqual( seen, first ); assert.equal( M.state.phase, 'final' );
+	act( { type: 'start', course: MIX } ); assert.ok( M.state.list.every( ( l ) => ! first.includes( String( l ) ) ), 'again: ten others' );
+	act( { type: 'lobby' } ); act( { type: 'opts', opts: { count: 0 } } ); act( { type: 'start', course: MIX } ); assert.equal( M.state.list.length, 35 );
+
+} );
+test( 'lives: no limit unless asked; the last one gone, out of that stage; everyone in or out: over; new ones each stage', () => {
+
+	const { M, here, go, act } = make( [ 'a', 'b' ] ), start = () => { act( 'a', { type: 'start', course: 0 } ); go( READY + 0.1 ); };
+	start(); for ( let i = 0; i < 50; i ++ ) assert.ok( act( 'b', { type: 'fall' } ) ); assert.ok( ! M.state.players.b.out );
+	act( 'a', { type: 'lobby' } ); act( 'a', { type: 'opts', opts: { lives: 2 } } ); start();
+	act( 'b', { type: 'banana', i: 1 } ); act( 'b', { type: 'fall' } ); assert.ok( ! M.state.players.b.out ); act( 'b', { type: 'fall' } ); assert.ok( M.state.players.b.out );
+	for ( const t of [ { type: 'fall' }, { type: 'goal', t: 3 }, { type: 'banana', i: 0 } ] ) assert.ok( ! act( 'b', t ), t.type );
+	assert.equal( M.state.players.b.pts, 100, 'the bananas are kept' );
+	go( 5 ); assert.equal( M.state.phase, 'play', 'a plays on' ); act( 'a', { type: 'goal', t: 5 } ); go( 2.2 ); assert.equal( M.state.phase, 'results' );
+	go( RESULTS + READY + 0.2 ); assert.equal( M.state.idx, 1 ); assert.ok( ! M.state.players.b.out && M.state.players.b.f === 0 );
+	for ( const p of [ 'a', 'a', 'b', 'b' ] ) act( p, { type: 'fall' } ); go( 2.2 ); assert.equal( M.state.phase, 'results', 'all out' );
+	here.splice( 1, 1 ); go( RESULTS + 0.1 ); assert.equal( M.state.phase, 'final' );
 
 } );
 test( 'a copy follows the clock without jumping back', () => {

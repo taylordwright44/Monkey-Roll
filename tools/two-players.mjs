@@ -2,7 +2,7 @@
 // a knock, bananas, the goal, the host tabbing out. node tools/two-players.mjs [--loop] [--out=prefix]   (needs npm run dev)
 import { openChrome, sleep } from './chrome.mjs';
 const T = process.argv.includes( '--loop' ) ? 't=loop&' : '', out = process.argv.find( ( a ) => a.startsWith( '--out=' ) )?.slice( 6 ), URL0 = 'http://localhost:5181/?' + T;
-const c = await openChrome( { size: '900,620', limit: 95 } ), bad = [];
+const c = await openChrome( { size: '900,620', limit: 95, flags: [ '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required' ] } ), bad = [];
 const ok = ( v, what ) => { console.log( ( v ? '  ok   ' : '  FAIL ' ) + what ); if ( ! v ) bad.push( what ); };
 try {
 
@@ -22,6 +22,23 @@ try {
 	await A.ev( `document.querySelector( '[data-a=collide]' ).click(), 1` ); await sleep( 700 ); ok( await B.ev( '__mr.G.M.state.opts.collide === false' ), 'bumping turned off, for both' );
 	await put( B, 3, - 4 ); await put( A, - 3, - 4 ); await sleep( 500 ); await put( A, - 3, - 4, 8 ); await sleep( 900 ); ok( Math.abs( await B.ev( '__mr.G.ball.x' ) - 3 ) < 0.3, 'and Ann rolls right through him' );
 	await A.ev( `document.querySelector( '[data-a=collide]' ).click(), 1` );
+	// voice (Chrome's fake microphone: a beep)
+	if ( ! T ) {
+
+		const level = ( t ) => t.ev( `( async () => { let m = -1; for ( let i = 0; i < 80; i ++ ) { const r = [ ...__mr.voice.remotes.values() ][ 0 ]; if ( r ) { r.analyser.getFloatTimeDomainData( r.buf ); let q = 0; for ( const v of r.buf ) q += v * v; m = Math.max( m, Math.sqrt( q / r.buf.length ) ); } await new Promise( ( f ) => setTimeout( f, 20 ) ); } return m; } )()` );
+		const key = ( t, d ) => t.ev( `dispatchEvent( new KeyboardEvent( '${ d ? 'keydown' : 'keyup' }', { code: 'KeyT' } ) ), 1` ).catch( () => {} );
+		await key( A, 1 ); await A.until( `__mr.voice.state === 'ready' && __mr.voice.transmitting`, 9000 ); await B.until( '__mr.voice.remotes.size > 0', 12000 ); await sleep( 500 );
+		const on = await level( B ); ok( on > 0.02, `T held: Ben hears Ann (${ on.toFixed( 3 ) })` );
+		await key( A, 1 ); await B.until( `!! document.querySelector( '#lobby .talking' ) && !! document.querySelector( '#tags .talking' )`, 5000 ); ok( true, 'and sees who is talking' );
+		if ( out ) await B.shot( out + '-voice.png' );
+		await key( A, 0 ); await sleep( 700 ); const off = await level( B ); ok( off >= 0 && off < 0.005, `let go: silence (${ off.toFixed( 4 ) })` );
+		await key( B, 1 ); await A.until( '__mr.voice.remotes.size > 0', 12000 ); await sleep( 500 ); const back = await level( A ); ok( back > 0.02, `Ann hears Ben (${ back.toFixed( 3 ) })` );
+		await A.ev( `document.querySelector( '#lobby [data-a=mute]' ).click(), 1` ); ok( await A.ev( '[ ...__mr.voice.remotes.values() ][ 0 ].gain.gain.value' ) === 0, 'Ann mutes him' );
+		await A.ev( `document.querySelector( '[data-a=voiceOn]' ).click(), 1` ); await sleep( 900 );
+		ok( await B.ev( `__mr.voice.state === 'none' && ! __mr.voice.transmitting && document.querySelector( '#talk' ).hidden` ), 'the host turns voice off, for both' );
+		await A.ev( `document.querySelector( '[data-a=voiceOn]' ).click(), 1` ); await key( B, 0 ); await sleep( 400 ); ok( await B.ev( `__mr.voice.state === 'ready' && __mr.G.net.others.size === 1` ), 'and on again; the game is still joined' );
+
+	}
 	// a stage
 	await A.ev( `document.querySelector( '[data-a=start]' ).click(), 1` ); await B.until( `__mr.G.M.state.phase === 'play'`, 9000 );
 	const clocks = async () => { const [ a, b ] = await Promise.all( [ A, B ].map( ( t ) => t.ev( '__mr.G.M.clock()' ) ) ); return Math.abs( a - b ); };

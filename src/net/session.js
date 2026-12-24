@@ -24,21 +24,28 @@
 //   chat( id, text )                       a chat message (from a member; mine are not echoed)
 //   action( id, act )                      (authority) a player asks for something to happen in the world
 //   left( id )                             a player is gone
-//   ended( reason )                        session over (host left, kicked, host ended it)
+//   owner( id, was )                       someone else is the host now (passHost, or the last one left)
+//   ended( reason )                        session over (kicked, host ended it, connection lost)
+//
+// The host: admits, kicks, bans, sets the rules. It can be handed on ( s.passHost( id ) ), and is when the host leaves
+// or vanishes: everyone knows the roster, so everyone picks the same heir (whoever joined first). The heir takes it only
+// once nobody else can see the old host either; one who alone lost sight of them has lost their own connection.
+// A ban goes by a tag kept in the player's browser (and their id): enough among friends, not against someone determined.
 
 import { elect, STALE_MS } from './election.js';
 import { MAX_PLAYERS } from '../game/name.js';
 
 const HEARTBEAT_MS = 500;
 const CLAIM_WAIT_MS = 1500; // the election names me but the current authority is alive: it should hand over by then
-const PROTOCOL = 1;
+const PROTOCOL = 2;
+const LOST_MS = 20000; // the host gone for me but not for others, this long: it's my connection
 export const CHAT_MAX = 200;
 // one line of plain text (shown with textContent, never as HTML), at most CHAT_MAX characters
 const cleanChat = ( t ) => ( typeof t === 'string' ? t.replace( /[\s\u0000-\u001f\u007f]+/g, ' ' ).trim().slice( 0, CHAT_MAX ) : '' );
 
 export class Session {
 
-	constructor( { transport, name, look = null, now = () => performance.now(), visibility = null } ) {
+	constructor( { transport, name, look = null, tag = null, now = () => performance.now(), visibility = null } ) {
 
 		this.t = transport;
 		this.name = name;
@@ -53,7 +60,13 @@ export class Session {
 		this.members = [];
 		this.status = new Map(); // id → { ready, active, seen }
 		this.pending = new Map(); // owner: id → { name, look } asking to join
-		this.banned = new Set();
+		this.banned = new Set(); // ids: kicked or banned (the same connection isn't let back in)
+		this.bans = []; // { tag, name }: not let in again however they come
+		this.tag = tag;
+		this.tags = new Map(); // id → its tag (each says it as it connects, to everyone: whoever becomes host has them)
+		this.strangers = new Map(); // id → its greeting, not let in yet (for whoever becomes host meanwhile)
+		this.era = 0; // how many times the host has changed
+		this.lost = null; // the host's gone: { id, at, others }
 		this.term = 0;
 		this.authority = null;
 		this.admitted = false;
@@ -121,15 +134,16 @@ export class Session {
 	connected( id ) {
 
 		// everyone greets a new connection; only the owner answers a stranger's greeting
-		this.sendTo( id, { t: 'hello', name: this.name, look: this.look, v: PROTOCOL } );
+		this.sendTo( id, { t: 'hello', name: this.name, look: this.look, v: PROTOCOL, tag: this.tag } );
 
 	}
 
 	disconnected( id ) {
 
 		if ( this.ended ) return;
-		if ( id === this.ownerId && ! this.isOwner ) { this.finish( 'the host left' ); return; }
-		this.pending.delete( id );
+		this.pending.delete( id ); this.strangers.delete( id ); this.tags.delete( id );
+		if ( ! this.admitted ) return;
+		if ( id === this.ownerId && ! this.isOwner ) { this.lost = { id, at: this.now(), others: this.members.length - 2 }; this.sendAll( { t: 'lost', id } ); }
 		if ( ! this.member( id ) ) return;
 		this.status.delete( id );
 		this.members = this.members.filter( ( m ) => m.id !== id );
@@ -137,6 +151,7 @@ export class Session {
 		if ( this.isOwner ) this.sendAll( { t: 'roster', members: this.members } );
 		this.emit( 'roster', this.members );
 		this.reconcile();
+		this.settleHost();
 
 	}
 
@@ -152,7 +167,9 @@ export class Session {
 		switch ( m.t ) {
 
 			case 'hello':
-				if ( this.isOwner && ! known ) this.request( from, m );
+				if ( typeof m.tag === 'string' ) this.tags.set( from, m.tag.slice( 0, 40 ) );
+				if ( known ) return;
+				if ( this.isOwner ) this.request( from, m ); else this.strangers.set( from, m );
 				return;
 
 			case 'welcome':
@@ -162,6 +179,7 @@ export class Session {
 				this.seed = m.seed;
 				this.config = m.config;
 				this.term = m.term;
+				this.era = m.era ?? 0; this.bans = m.bans ?? [];
 				this.authority = m.authority;
 				this.setMembers( m.members );
 				for ( const mem of m.members ) if ( mem.id !== this.me ) this.status.set( mem.id, { ...m.status?.[ mem.id ], seen: this.now() } );
@@ -186,14 +204,30 @@ export class Session {
 			case 'roster':
 				if ( ! fromOwner ) return;
 				this.setMembers( m.members );
+				for ( const mem of m.members ) this.strangers.delete( mem.id );
 				for ( const id of [ ...this.status.keys() ] ) if ( ! this.member( id ) ) { this.status.delete( id ); this.t.drop( id ); this.emit( 'left', id ); }
 				this.reconcile();
 				break;
 
 			case 'kick':
 				if ( ! fromOwner ) return;
-				if ( m.id === this.me ) this.finish( m.reason ?? 'the host removed you from the session', 'kicked' );
-				else this.t.drop( m.id );
+				if ( m.id === this.me ) { this.finish( m.ban ? 'the host banned you' : 'the host removed you from the session', 'kicked' ); return; }
+				this.banned.add( m.id );
+				this.t.drop( m.id );
+				break;
+
+			case 'bans':
+				if ( fromOwner && Array.isArray( m.bans ) ) this.bans = m.bans;
+				break;
+
+			case 'lost': // (someone else can't see the host either)
+				if ( st ) st.lost = m.id;
+				this.settleHost();
+				break;
+
+			case 'owner': // handed on by the host, or taken by the heir of one who's gone
+				if ( ! ( m.era > this.era ) || ! this.member( m.id ) || ! ( fromOwner || ( this.lost && from === m.id ) ) ) return;
+				this.newHost( m.id, m.era );
 				break;
 
 			case 'end':
@@ -282,7 +316,8 @@ export class Session {
 	// ---------------------------------------------------------------- admission (owner)
 	request( id, m ) {
 
-		if ( this.banned.has( id ) ) { this.sendTo( id, { t: 'deny', reason: 'you were removed from this session' } ); this.t.drop( id ); return; }
+		const tag = this.tags.get( id );
+		if ( this.banned.has( id ) || ( tag && this.bans.some( ( b ) => b.tag === tag ) ) ) { this.sendTo( id, { t: 'deny', reason: 'the host doesn\'t want you in this game' } ); this.t.drop( id ); return; }
 		if ( m.v !== PROTOCOL ) { this.sendTo( id, { t: 'deny', reason: 'a different version of the game: reload the page' } ); this.t.drop( id ); return; }
 		if ( this.members.length >= MAX_PLAYERS ) { this.sendTo( id, { t: 'deny', reason: 'the session is full' } ); this.t.drop( id ); return; }
 		this.pending.set( id, { name: String( m.name ?? 'player' ).slice( 0, 24 ), look: m.look ?? null } );
@@ -298,7 +333,7 @@ export class Session {
 		this.members = [ ...this.members, { id, name: p.name, look: p.look, order: this.nextOrder ++ } ];
 		this.status.set( id, { ready: false, active: false, seen: this.now() } );
 		const status = Object.fromEntries( [ ...this.status ].map( ( [ k, v ] ) => [ k, { ready: v.ready, active: v.active } ] ) );
-		this.sendTo( id, { t: 'welcome', seed: this.seed, config: this.config, members: this.members, status, term: this.term, authority: this.authority, snap: this.provider() } );
+		this.sendTo( id, { t: 'welcome', seed: this.seed, config: this.config, members: this.members, status, term: this.term, authority: this.authority, era: this.era, bans: this.bans, snap: this.provider() } );
 		this.sendAll( { t: 'roster', members: this.members } );
 		this.emit( 'roster', this.members );
 
@@ -312,11 +347,13 @@ export class Session {
 
 	}
 
-	kick( id ) {
+	/** out; ban: and not let in again */
+	kick( id, ban = false ) {
 
 		if ( ! this.isOwner || id === this.me || ! this.member( id ) ) return;
 		this.banned.add( id );
-		this.sendAll( { t: 'kick', id } );
+		if ( ban ) { const tag = this.tags.get( id ) ?? id; this.setBans( [ ...this.bans.filter( ( b ) => b.tag !== tag ), { tag, name: this.member( id ).name } ] ); }
+		this.sendAll( { t: 'kick', id, ban } );
 		this.members = this.members.filter( ( m ) => m.id !== id );
 		this.status.delete( id );
 		this.sendAll( { t: 'roster', members: this.members } );
@@ -324,6 +361,55 @@ export class Session {
 		this.emit( 'left', id );
 		setTimeout( () => this.t.drop( id ), 300 );
 		this.reconcile();
+
+	}
+
+	unban( tag ) { this.setBans( this.bans.filter( ( b ) => b.tag !== tag ) ); }
+	setBans( bans ) { if ( ! this.isOwner ) return; this.bans = bans; this.sendAll( { t: 'bans', bans } ); }
+
+	// ---------------------------------------------------------------- the host, handed on
+	/** the one everyone would pick: whoever joined first, of the others */
+	heir() { return this.members.filter( ( m ) => m.id !== this.ownerId ).sort( ( a, b ) => a.order - b.order )[ 0 ]?.id ?? null; }
+
+	passHost( id ) {
+
+		if ( ! this.isOwner || this.ended || id === this.me || ! this.member( id ) ) return false;
+		this.sendAll( { t: 'owner', id, era: this.era + 1 } );
+		this.newHost( id, this.era + 1 );
+		return true;
+
+	}
+
+	newHost( id, era ) {
+
+		const was = this.ownerId;
+		this.era = era; this.ownerId = id; this.lost = null;
+		for ( const s of this.status.values() ) s.lost = null;
+		this.isOwner = id === this.me;
+		if ( this.isOwner ) {
+
+			this.nextOrder = Math.max( ...this.members.map( ( m ) => m.order ) ) + 1;
+			this.autoAccept = ! this.config.ask;
+			this.sendAll( { t: 'roster', members: this.members } );
+			for ( const [ k, m ] of [ ...this.strangers ] ) { this.strangers.delete( k ); if ( ! this.member( k ) ) this.request( k, m ); }
+
+		} else { for ( const [ k, p ] of this.pending ) this.strangers.set( k, { ...p, v: PROTOCOL } ); this.pending.clear(); }
+		this.emit( 'owner', id, was );
+		this.reconcile();
+
+	}
+
+	// the host has gone from my sight: is it so for everyone? Then the heir is host
+	settleHost() {
+
+		if ( ! this.lost || this.ended ) return;
+		const now = this.now(), rest = this.members.filter( ( m ) => m.id !== this.me );
+		if ( this.lost.others > 0 && ! rest.length ) { this.finish( 'you lost the connection' ); return; } // (everyone gone at once: it's me)
+		const see = rest.some( ( m ) => { const s = this.status.get( m.id ); return s && s.lost !== this.lost.id && now - s.seen < STALE_MS; } );
+		if ( see ) { if ( now - this.lost.at > LOST_MS ) this.finish( 'you lost the connection to the host' ); return; }
+		if ( this.heir() !== this.me ) return;
+		this.sendAll( { t: 'owner', id: this.me, era: this.era + 1 } );
+		this.newHost( this.me, this.era + 1 );
 
 	}
 
@@ -337,7 +423,14 @@ export class Session {
 	}
 
 	end() { if ( this.isOwner ) this.sendAll( { t: 'end' } ); setTimeout( () => this.finish( 'you ended the session' ), 200 ); }
-	leave() { this.finish( 'you left' ); }
+	/** out; if I'm the host, someone else is from now on. now: the page is closing, no time to wait */
+	leave( now = false ) {
+
+		const id = this.isOwner ? this.heir() : null;
+		if ( id ) this.passHost( id );
+		if ( id && ! now ) setTimeout( () => this.finish( 'you left' ), 200 ); else this.finish( 'you left' );
+
+	}
 
 	finish( reason, kind = 'ended' ) {
 
@@ -385,6 +478,7 @@ export class Session {
 		s.seen = this.now();
 		// (hidden too: its timers still fire, ~1/s — so whoever sees it behind can tell it, and it stays current)
 		this.sendAll( { t: 'hb', active: s.active, ready: s.ready, term: this.term }, 'unreliable' );
+		if ( this.lost ) { this.sendAll( { t: 'lost', id: this.lost.id } ); this.settleHost(); if ( this.ended ) return; }
 		this.reconcile(); // (catches an authority that went silent)
 
 	}
