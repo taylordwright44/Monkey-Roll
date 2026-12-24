@@ -1,7 +1,5 @@
 // The places: light, sky, the land's colours and shapes, the stage's tiles.
 export const TILES = { ice: 0x9fdcff, iceB: 0xd9f3ff, pad: 0x3556e8, padB: 0x6fd0ff, cap: 0xa13be0, spot: 0xfff2fb, stem: 0xf3e3cf, solar: 0x1d3fb8, solarB: 0x8fc4ff, rock: 0x8d8496, rockB: 0x5c5468, boost: 0xe8362f, boostB: 0xffe14a }; // (unless a place has its own)
-/** the song that goes with a place: its own, or one it borrows */
-export const song = ( theme ) => THEMES[ theme ]?.song ?? theme ?? 'title';
 export const THEMES = {
 	meadow: {
 		sun: [ 0.45, 0.72, 0.35 ], sunCol: 0xfff0d0, strength: 3, zenith: 0x2f7fdc, horizon: 0xcfeaf6, golden: 0, cover: 0.52, haze: 420, fill: [ 0xa8cff5, 0x58704a, 1.35 ],
@@ -39,13 +37,13 @@ export const THEMES = {
 		trees: [ 'palm', 'palm', 'round', 'bloom', 'bloom' ], near: [ 'bloom', 'bloom', 'palm' ], thick: 0.2, leaves: [ 0x36a83a, 0x55c23f, 0x2b9440 ], pines: [ 0x2c6a3c ],
 		tiles: { tileA: 0x46b83c, tileB: 0xa6e05a, moveA: 0x2f7fe8, moveB: 0xcfe8ff, side: 0xa8602c, sideB: 0xe2a052, rail: 0xffd23f, wall: 0xc9803c, bumper: 0xff4d5e, pad: 0xe8362f, padB: 0xffe9d0 }
 	},
-	space: { // (no land: stars, a ringed planet, rocks afloat. song: whose it borrows)
-		sun: [ 0.5, 0.62, 0.3 ], sunCol: 0xfff3e2, strength: 3, zenith: 0x070a24, horizon: 0x2b1a55, golden: 0, cover: - 1, haze: 1500, stars: 1, song: 'shrooms', fill: [ 0x8f9cff, 0x5a3f9c, 1.7 ],
+	space: { // (no land: stars, a ringed planet, rocks afloat)
+		sun: [ 0.5, 0.62, 0.3 ], sunCol: 0xfff3e2, strength: 3, zenith: 0x070a24, horizon: 0x2b1a55, golden: 0, cover: - 1, haze: 1500, stars: 1, fill: [ 0x8f9cff, 0x5a3f9c, 1.7 ],
 		ground: 0x000000, rock: 0x8d8496, cap: 0x000000, capAt: 90, grass: 0x000000, blades: 0, land: 'space', trees: [], leaves: [ 0xffffff ], pines: [ 0xffffff ],
 		tiles: { tileA: 0x5a62d8, tileB: 0xdfe6ff, moveA: 0x6a35e0, moveB: 0x35d6e8, side: 0x2a2f78, rail: 0xff5fc8, wall: 0xd9dfee, bumper: 0xff8a2b }
 	},
 	carnival: { // (a fair at dusk)
-		sun: [ - 0.55, 0.42, 0.45 ], sunCol: 0xffc48a, strength: 3, zenith: 0x4a3fa8, horizon: 0xffb58f, golden: 0.45, cover: 0.44, haze: 480, song: 'title', fill: [ 0xcdb8ff, 0x7a5a68, 1.5 ],
+		sun: [ - 0.55, 0.42, 0.45 ], sunCol: 0xffc48a, strength: 3, zenith: 0x4a3fa8, horizon: 0xffb58f, golden: 0.45, cover: 0.44, haze: 480, fill: [ 0xcdb8ff, 0x7a5a68, 1.5 ],
 		ground: 0x5e9a48, rock: 0x8a7a86, cap: 0x7fb65a, capAt: 120, grass: 0x6aa84e, blades: 0.8, land: 'fair', seed: 91,
 		trees: [ 'tent', 'round', 'balloons', 'round', 'stall', 'round' ], near: [ 'stall', 'balloons', 'tent' ], thick: 0.15, leaves: [ 0x5f9e48, 0x7fb550, 0x4c8a4a ], pines: [ 0x2c6a3c ], bright: [ 0xe8362f, 0x2f7fe8, 0xffb52e, 0x8f4dff, 0x21b8a6, 0xff5fa2 ],
 		tiles: { tileA: 0xe5383b, tileB: 0xfff3dd, moveA: 0x2f6fe0, moveB: 0xffd23f, side: 0x8c2f39, rail: 0xffc53d, wall: 0x2f6fe0, bumper: 0xff4d8d, stem: 0xf7efe4 }

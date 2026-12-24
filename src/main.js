@@ -3,7 +3,6 @@
 // internet), lag= (ms), character=, course=, stage= (starts there), webgl (no WebGPU).
 import { createEngine } from './render/engine.js';
 import { loadModels } from './render/avatar.js';
-import { song } from './render/themes.js';
 import { createGame, COLORS } from './game/game.js';
 import { createInput } from './game/input.js';
 import { createUI } from './ui/ui.js';
@@ -132,7 +131,7 @@ try {
 		const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 );
 		last = now;
 		U.time.value = now / 1000;
-		G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.hud.stage?.theme ) );
+		G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : G.hud.stage?.theme ?? 'title' );
 		ui.update( G );
 		engine.render();
 

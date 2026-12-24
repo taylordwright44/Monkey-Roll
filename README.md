@@ -73,8 +73,8 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 | Jungle | Drum and Bass Jungle | echoes_of_lumen |
 | Mushroom Hollow | Lofi Midnight Club | alex-morgan |
 | Breezy Hills | Aurec House | not given |
-| Outer Space | Lofi Midnight Club (Mushroom Hollow's) | alex-morgan |
-| Carnival | Monkey Game (the title's) | danyvin |
+| Outer Space | Spaceship Arcade Shooter | serhii_kliets |
+| Carnival | Circus | music_for_videos |
 
 ## The models
 

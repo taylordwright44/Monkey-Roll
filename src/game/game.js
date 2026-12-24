@@ -36,7 +36,7 @@ export function createGame( { engine, models, input, me } ) {
 	let stage = null, C = null, at = '', st = 'wait', stT = 0, ghost = 0, acc = 0, asked = new Set(), playground = new Map(), wasPhase = '', beep = 9, face = 0;
 	const power = { hop: 0, wait: 0, on: 0, puff: 0, pad: 0, flung: 0 }; // s: a jump still wanted; till the next boost; boosting still; till the next puff; a pad's; thrown by a mine
 	const bumps = createBumps( { send: ( id, d ) => net?.session.sendDirect( id, d ) } );
-	const cam = { yaw: 0, y: 0, pitch: PITCH, clear: 1, wide: 0, up: new THREE.Vector3( 0, 1, 0 ), on: new THREE.Vector3( 0, 0, 1 ), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true, watch: null };
+	const cam = { yaw: 0, y: 0, pitch: PITCH, clear: 1, wide: 0, head: null, up: new THREE.Vector3( 0, 1, 0 ), on: new THREE.Vector3( 0, 0, 1 ), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true, watch: null };
 	const place = () => {
 
 		const order = net ? [ ...net.session.members ].sort( ( p, q ) => p.order - q.order ).findIndex( ( m ) => m.id === net.session.me ) : 0, s = startSpot( stage, Math.max( 0, order ) );
@@ -111,7 +111,8 @@ export function createGame( { engine, models, input, me } ) {
 		if ( ! input.wanted ) input.unlock();
 		// ---- tipping the floor
 		const inp = input.read( dt ), go = ! title && ( S.phase === 'lobby' || S.phase === 'play' ) && st === 'roll';
-		const s = Math.sin( cam.yaw ), c = Math.cos( cam.yaw ), ix = go ? inp.x : 0, iy = go ? inp.y : 0, k = Math.min( 1, dt * 12 );
+		// (held to a track: forward is on along it, wherever the camera has got to)
+		const ahead = b.ride ? Math.atan2( b.head[ 0 ], b.head[ 1 ] ) : cam.yaw, s = Math.sin( ahead ), c = Math.cos( ahead ), ix = go ? inp.x : 0, iy = go ? inp.y : 0, k = Math.min( 1, dt * 12 );
 		tip.x += ( ix - tip.x ) * k; tip.y += ( iy - tip.y ) * k;
 		lean.x = s * tip.y - c * tip.x; lean.z = c * tip.y + s * tip.x;
 
@@ -216,7 +217,7 @@ export function createGame( { engine, models, input, me } ) {
 
 			cam.yaw += inp.turn;
 			// (held to a track: it goes the way that goes, whoever turns it)
-			if ( b.ride && ! cam.watch ) { const w = Math.atan2( b.head[ 0 ], b.head[ 1 ] ); cam.yaw += Math.atan2( Math.sin( w - cam.yaw ), Math.cos( w - cam.yaw ) ) * Math.min( 1, dt * 4 ); }
+			if ( b.ride && ! cam.watch ) { const w = Math.atan2( b.head[ 0 ], b.head[ 1 ] ); if ( cam.head !== null ) cam.yaw += w - cam.head; cam.head = w; cam.yaw += Math.atan2( Math.sin( w - cam.yaw ), Math.cos( w - cam.yaw ) ) * Math.min( 1, dt * 4 ); } else cam.head = null;
 			// (looking with the mouse: only the mouse turns it. Else it comes round behind)
 			if ( v > 1.2 && ! inp.turn && ! input.locked && cam.wide < 0.2 && ! power.flung && ! b.ride ) { const d = Math.atan2( Math.sin( Math.atan2( vx, vz ) - cam.yaw ), Math.cos( Math.atan2( vx, vz ) - cam.yaw ) ); cam.yaw += d * Math.min( 1, dt * Math.min( 3, 0.5 + v * 0.22 ) * ( Math.abs( d ) > 2.5 ? 0.25 : 1 ) ); }
 

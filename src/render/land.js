@@ -121,6 +121,8 @@ export function createLand( scene ) {
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3( 0, 1, 0 ), v = new THREE.Vector3(), s3 = new THREE.Vector3(), cc = new THREE.Color();
 	const api = {
 		root,
+		/** what stands on it, for the tests: { kind: [ [ x, z, how big ], … ] } */
+		get standing() { return Object.fromEntries( Object.entries( trees ).filter( ( [ , m ] ) => m.count ).map( ( [ k, m ] ) => [ k, Array.from( { length: m.count }, ( _, i ) => { m.getMatrixAt( i, m4 ); return [ m4.elements[ 12 ], m4.elements[ 14 ], Math.hypot( m4.elements[ 0 ], m4.elements[ 2 ] ) ]; } ) ] ) ); },
 		get heightAt() { return ( x, z ) => heightAt( x - root.position.x, z - root.position.z ) + root.position.y; },
 		/** stage: for one longer than the valley, that's drawn out as far */
 		set( T, stage = null ) {
@@ -181,6 +183,8 @@ export function createLand( scene ) {
 			grass.count = g; grass.instanceMatrix.needsUpdate = true;
 
 			for ( const w of wheels.children ) w.position.y = heightAt( w.position.x, w.position.z ) + WR * 1.32;
+			// (at a fair everything has its own ground, tents most: nothing grows through a tent)
+			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3 }, put = [];
 			const count = Object.fromEntries( Object.keys( trees ).map( ( k ) => [ k, 0 ] ) );
 			for ( let i = 0; i < ( none ? 0 : 2600 ); i ++ ) {
 
@@ -190,6 +194,7 @@ export function createLand( scene ) {
 				if ( Math.abs( heightAt( x + 1.5, z ) - y ) > 1.4 || Math.abs( heightAt( x, z + 1.5 ) - y ) > 1.4 || ( T.land !== 'mesas' && T.land !== 'peaks' && y > 80 ) ) continue;
 				if ( kind === 'shroom' && by === T.near && Math.abs( x ) < 20 ) continue; // (not up through the stage)
 				if ( T.land === 'fair' && spots3.some( ( [ a, b ] ) => Math.hypot( x - a, z - b ) < 15 ) ) continue;
+				if ( T.land === 'fair' ) { const w = WIDE[ kind ] * big; if ( put.some( ( o ) => Math.hypot( x - o[ 0 ], z - o[ 1 ] ) < w + o[ 2 ] ) ) continue; put.push( [ x, z, w ] ); }
 				const m = trees[ kind ], c = count[ kind ] ++, tints = [ 'tent', 'stall', 'balloons' ].includes( kind ) ? T.bright : kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
 				m.setMatrixAt( c, m4.compose( v.set( x, y - 0.2, z ), q.setFromAxisAngle( up, r() * 6.283 ), s3.setScalar( big ) ) );
 				cc.set( tints[ Math.floor( r() * tints.length ) ] ).toArray( m.geometry.attributes.tint.array, c * 3 );

@@ -672,10 +672,11 @@ export const COURSES = [
 			S.path( [ [ 0, 6, 3.5 ], [ 0, 6, 15 ] ], { w: 6 } );
 			S.box( 0, 4, 25, 9, 11 ); S.box( 0, 2, 41, 9, 11 ); // (two small steps, down)
 			S.asteroid( - 7.5, 5.5, 20, 1.6, ( T ) => ( { yaw: T * 0.3, y: sin( T * 0.5 ) } ) ); S.asteroid( 8, 3.5, 34, 2.1, ( T ) => ( { yaw: - T * 0.25, y: sin( T * 0.4 + 2 ) } ) );
-			const t = S.track( 0, 2, 46.5, { kind: KIND.glide } );
+			S.path( [ [ 0, 2, 46.5, 9 ], [ 0, 2, 55, 4.6 ] ], { rail: 2 } );
+			const t = S.track( 0, 2, 55, { kind: KIND.glide } );
 			t.go( 10, { boost: true } ).go( 46, { turn: PI / 2, bank: 1.4, fruit: 5 } ).go( 8 ).go( 46, { turn: - PI / 2, bank: 1.4, fruit: 5, bunch: true } ).go( 8 );
 			S.bananas( [ 0, 6, 8 ], [ 0, 6, 14 ], 3 ); S.bananas( [ - 2, 4, 25 ], [ 2, 4, 25 ], 3 ); S.ring( 0, 2, 41, 2.6, 5 );
-			S.route( [ 0, 18, { v: 7, on: ( b ) => b.z > 16 } ], [ 0, 26 ], [ 0, 34, { v: 7, on: ( b ) => b.z > 32 } ], [ 0, 42 ], [ 0, 46, { v: 8, on: ( b ) => b.z > 45 } ] );
+			S.route( [ 0, 18, { v: 7, on: ( b ) => b.z > 16 } ], [ 0, 26 ], [ 0, 34, { v: 7, on: ( b ) => b.z > 32 } ], [ 0, 42 ], [ 0, 55, { v: 8, on: ( b ) => b.z > 54 } ] );
 			run( S, t );
 
 		} },
@@ -715,11 +716,12 @@ export const COURSES = [
 			for ( const [ x, y, z, r ] of [ [ - 13, 12, 12, 2.6 ], [ 13, 8, 26, 3.2 ], [ - 14, 7, 34, 2.2 ] ] ) S.asteroid( x, y, z, r, ( T ) => ( { yaw: T * 0.2 + z, y: sin( T * 0.3 + z ) } ) );
 			S.bananas( [ - 5, 10, 17.5 ], [ 5, 10, 17.5 ], 5 ); S.bananas( [ - 5, 10, 24.5 ], [ 5, 10, 24.5 ], 5 );
 			// and hang over the track beyond: round them
-			const t = S.track( 0, 10, 35.8, { kind: KIND.glide, w: 6 } );
+			S.path( [ [ 0, 10, 36, 13 ], [ 0, 10, 45, 6 ] ], { rail: 2 } );
+			const t = S.track( 0, 10, 45, { kind: KIND.glide, w: 6 } );
 			t.go( 14, { boost: true } ).go( 26, { by: 0.7, rocks: [ [ 0.7, - 0.45, 1.3 ] ], fruit: 3 } ).go( 30, { by: - 0.7, rocks: [ [ 0.75, 0.45, 1.3 ] ], fruit: 3 } )
 				.go( 54, { turn: 1.9, bank: 1.45, by: 0, rise: - 4, fruit: 4 } ).go( 28, { by: 0.7, rocks: [ [ 0.7, - 0.45, 1.3 ] ], fruit: 3 } ).go( 40, { roll: - 1, heart: 1, by: 0, fruit: 3, bunch: true } ).go( 10 );
 			const clear = ( z, s, w, ph ) => ( T, b ) => { const x = 6.4 * s * sin( ( T + 0.5 ) * w + ph ); return abs( x - b.x ) > 3.4; };
-			S.route( [ 0, 10.6, { v: 6, r: 0.6, wait: clear( 14, 1, 0.8, 0 ) } ], [ 0, 17.6, { v: 7, r: 0.7, wait: clear( 21, - 1, 0.7, 1 ) } ], [ 0, 24.5, { v: 7, r: 0.7, wait: clear( 28, 1, 0.9, 2 ) } ], [ 0, 32 ], [ 0, 37, { v: 8, on: ( b ) => b.z > 35 } ] );
+			S.route( [ 0, 10.6, { v: 6, r: 0.6, wait: clear( 14, 1, 0.8, 0 ) } ], [ 0, 17.6, { v: 7, r: 0.7, wait: clear( 21, - 1, 0.7, 1 ) } ], [ 0, 24.5, { v: 7, r: 0.7, wait: clear( 28, 1, 0.9, 2 ) } ], [ 0, 32 ], [ 0, 45, { v: 8, on: ( b ) => b.z > 44 } ] );
 			run( S, t );
 
 		} },
@@ -747,7 +749,7 @@ export const COURSES = [
 			pad( S, 0, 16, 0 );
 			const t = S.track( 0, 16, 3.4, { kind: KIND.glide, w: 5 } );
 			t.go( 14, { boost: true } ).go( 40, { roll: 1, heart: 1.4, fruit: 4 } ).go( 8 ).go( 60, { turn: PI, bank: 1.5, rise: - 3, fruit: 5 } ).go( 14, { boost: true } )
-				.go( 44, { loop: 1, shift: - 7, fruit: 4 } ).go( 10 ).go( 76, { turn: - PI, bank: 1.5, rise: - 3, by: 0.5, open: [ - 1, - 0.2, 0.35, 0.65 ], fruit: 5 } ).go( 14, { boost: true, by: - 0.55 } ).go( 24, { by: - 0.6, open: [ - 0.2, 1 ], fruit: 3 } )
+				.go( 44, { loop: 1, shift: - 7, fruit: 4 } ).go( 10 ).go( 76, { turn: - PI, bank: 1.5, rise: - 3, by: 0.5, open: [ - 1, - 0.2, 0.35, 0.65 ], fruit: 5 } ).go( 28, { boost: true, by: - 0.6 } ).go( 24, { by: - 0.6, open: [ - 0.2, 1 ], fruit: 3 } )
 				.go( 60, { roll: - 2, heart: 0.8, by: 0, fruit: 5, bunch: true } ).go( 30, { by: 0.7, rocks: [ [ 0.7, - 0.45, 1.2 ] ], fruit: 3 } ).go( 12, { by: 0 } );
 			S.route( [ 0, 0, { track: t, v: 30 } ] ); const e = t.end();
 			// off the end and over: it's a long way, but there's hardly any gravity
@@ -797,8 +799,8 @@ export const COURSES = [
 			pad( S, 0, 40, 0 );
 			const t = S.track( 0, 40, 3.4, { w: 5.2 } ), half = PI;
 			// round and round, down, with half the track gone now and then: first the outside, then the inside
-			t.go( 6 ).go( 30, { rise: - 12, fruit: 3 } ).go( 6 ).go( 64, { turn: half * 1.5, bank: 1.45, rise: - 6, ease: 0.2, fruit: 4 } ).go( 14, { by: 0.6 } ).go( 30, { by: 0.6, open: [ - 1, 0.1 ], fruit: 4 } )
-				.go( 64, { turn: half * 1.5, bank: 1.45, rise: - 6, ease: 0.2, by: - 0.6, fruit: 4 } ).go( 30, { by: - 0.6, open: [ - 0.1, 1 ], fruit: 4 } ).go( 12, { boost: true, by: 0 } ).go( 70, { turn: - half, bank: 1.45, rise: - 6, by: 0, fruit: 5, bunch: true } ).go( 10 );
+			t.go( 6 ).go( 30, { rise: - 12, fruit: 3 } ).go( 6 ).go( 64, { turn: half * 1.5, bank: 1.45, rise: - 6, ease: 0.2, fruit: 4 } ).go( 26, { by: 0.6 } ).go( 30, { by: 0.6, open: [ - 1, 0.1 ], fruit: 4 } )
+				.go( 64, { turn: half * 1.5, bank: 1.45, rise: - 6, ease: 0.2, by: 0, fruit: 4 } ).go( 26, { by: - 0.6 } ).go( 30, { by: - 0.6, open: [ - 0.1, 1 ], fruit: 4 } ).go( 12, { boost: true, by: 0 } ).go( 70, { turn: - half, bank: 1.45, rise: - 6, by: 0, fruit: 5, bunch: true } ).go( 10 );
 			S.route( [ 0, 0, { track: t, v: 30 } ] ); run( S, t, false );
 
 		} },
@@ -806,8 +808,8 @@ export const COURSES = [
 
 			pad( S, 0, 46, 0 );
 			const t = S.track( 0, 46, 3.4, { w: 5 } );
-			t.go( 7 ).go( 48, { rise: - 32, fruit: 5 } ).go( 8 ).go( 44, { loop: 1, shift: 7, fruit: 4 } ).go( 10, { boost: true } ).go( 22, { rise: 6 } ).go( 60, { turn: PI, bank: 1.5, fruit: 4 } ).go( 26, { rise: - 8 } ).go( 12, { by: 0.6 } )
-				.go( 26, { by: 0.6, open: [ - 1, 0.1 ], fruit: 3 } ).go( 50, { roll: 1, heart: 1.5, by: 0, fruit: 4 } ).go( 12, { boost: true } ).go( 64, { turn: - PI, bank: 1.5, rise: - 5, fruit: 4 } ).go( 14, { boost: true, by: - 0.6 } )
+			t.go( 7 ).go( 48, { rise: - 32, fruit: 5 } ).go( 8 ).go( 44, { loop: 1, shift: 7, fruit: 4 } ).go( 10, { boost: true } ).go( 22, { rise: 6 } ).go( 60, { turn: PI, bank: 1.5, fruit: 4 } ).go( 26, { rise: - 8 } ).go( 26, { by: 0.6 } )
+				.go( 26, { by: 0.6, open: [ - 1, 0.1 ], fruit: 3 } ).go( 50, { roll: 1, heart: 1.5, by: 0, fruit: 4 } ).go( 12, { boost: true } ).go( 80, { turn: - PI, bank: 1.45, rise: - 5, fruit: 4 } ).go( 28, { boost: true, by: - 0.6 } )
 				.go( 26, { by: - 0.6, open: [ - 0.1, 1 ], fruit: 3 } ).go( 44, { loop: 1, shift: - 7, by: 0, fruit: 4 } ).go( 12, { boost: true } ).go( 70, { roll: - 2, heart: 1, fruit: 5, bunch: true } ).go( 10 );
 			S.route( [ 0, 0, { track: t, v: 30 } ] ); run( S, t, false );
 

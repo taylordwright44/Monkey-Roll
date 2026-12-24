@@ -53,3 +53,15 @@ test( 'a satellite\'s wings sweep the ball away: lying flat, and upright', () =>
 	for ( const upright of [ false, true ] ) { const C = createCollider( made( ( S ) => { S.box( 0, 0, 0, 30, 30 ); S.satellite( 0, 0, 0, { reach: 6, speed: 1.5, upright } ); } ) ), b = newBall( 4, 0.5, upright ? 0 : 2.5 ), from = [ b.x, b.z ]; for ( let i = 0; i < 480; i ++ ) stepBall( C, b, { x: 0, z: 0 }, 0.35 + i / 120 ); assert.ok( Math.hypot( b.x - from[ 0 ], b.z - from[ 1 ] ) > 1.5, `${ upright }: ${ b.x } ${ b.z }` ); }
 
 } );
+test( 'a coaster keeps the ball on: over its hills and round its bends at full speed, whoever steers hard into the rails', async () => {
+
+	const { COURSES, getStage } = await import( '../src/game/levels.js' ), ci = COURSES.findIndex( ( c ) => c.name === 'Carnival' );
+	for ( const i of [ 0, 1 ] ) for ( const [ k, every ] of [ [ 1, 0 ], [ - 1, 0 ], [ 1, 0.4 ], [ 1, 0.9 ] ] ) { // (to one side all the way; from side to side)
+
+		const s = getStage( ci, i ), F = s.route[ 0 ][ 2 ].track.F, C = createCollider( s ), b = Object.assign( newBall( 0, F[ 6 ].p[ 1 ] + 0.5, F[ 6 ].p[ 2 ] ), { vz: 9 } ), end = F.at( - 3 ).p; let T = 0;
+		for ( ; T < 40 && Math.hypot( b.x - end[ 0 ], b.y - end[ 1 ], b.z - end[ 2 ] ) > 3; T += DT ) { const side = ! b.ride ? 0 : every && Math.floor( T / every ) % 2 ? - k : k, [ x, z ] = b.head; stepBall( C, b, { x: x * 0.7 + z * side * 0.7, z: z * 0.7 - x * side * 0.7 }, T ); assert.ok( b.y > s.low, `${ s.name }, ${ k } ${ every }: off at ${ T.toFixed( 1 ) } s` ); }
+		assert.ok( T < 40, `${ s.name }, ${ k } ${ every }: gets there` );
+
+	}
+
+} );
