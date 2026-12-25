@@ -125,31 +125,31 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 
 /* ---- phones and tablets: two sticks, the buttons by the right thumb, panels as wide as the screen */
 #chat-btn { position: absolute; width: 44px; height: 44px; padding: 0; background: var(--paper); box-shadow: none; font-size: 18px; right: 68px; top: 16px; }
-#unfold { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); }
-.stick { position: fixed; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .6); background: rgba(20, 33, 61, .22); pointer-events: none; opacity: .7; top: calc(100dvh - 84px - env(safe-area-inset-bottom)); }
-.stick.left { left: calc(80px + env(safe-area-inset-left)); } .stick.right { left: calc(100vw - 80px - env(safe-area-inset-right)); }
+#unfold { position: absolute; left: calc(12px + var(--safe-left, env(safe-area-inset-left))); top: calc(12px + var(--safe-top, env(safe-area-inset-top))); }
+.stick { position: fixed; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .6); background: rgba(20, 33, 61, .22); pointer-events: none; opacity: .7; top: calc(100dvh - 84px - var(--safe-bottom, env(safe-area-inset-bottom))); }
+.stick.left { left: calc(80px + var(--safe-left, env(safe-area-inset-left))); } .stick.right { left: calc(100vw - 80px - var(--safe-right, env(safe-area-inset-right))); }
 .stick.on { opacity: 1; }
 .stick i { position: absolute; left: 34px; top: 34px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 255, 255, .85); }
 .touch input, .touch select { font-size: 16px; } /* (smaller, and an iPhone zooms in on it) */
-.touch #menu-btn { right: calc(12px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); }
-.touch #reset-btn { right: calc(64px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); }
-.touch #chat-btn { right: calc(12px + env(safe-area-inset-right)); top: calc(114px + env(safe-area-inset-top)); }
-.touch #lobby:not([hidden]) ~ #chat-btn { right: calc(64px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); }
-@media (orientation: landscape) { .touch #chat-btn { right: calc(116px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); } }
-.touch #talk { right: calc(12px + env(safe-area-inset-right)); bottom: auto; top: calc(66px + env(safe-area-inset-top)); min-height: 40px; }
+.touch #menu-btn { right: calc(12px + var(--safe-right, env(safe-area-inset-right))); top: calc(12px + var(--safe-top, env(safe-area-inset-top))); }
+.touch #reset-btn { right: calc(64px + var(--safe-right, env(safe-area-inset-right))); top: calc(12px + var(--safe-top, env(safe-area-inset-top))); }
+.touch #chat-btn { right: calc(12px + var(--safe-right, env(safe-area-inset-right))); top: calc(114px + var(--safe-top, env(safe-area-inset-top))); }
+.touch #lobby:not([hidden]) ~ #chat-btn { right: calc(64px + var(--safe-right, env(safe-area-inset-right))); top: calc(12px + var(--safe-top, env(safe-area-inset-top))); }
+@media (orientation: landscape) { .touch #chat-btn { right: calc(116px + var(--safe-right, env(safe-area-inset-right))); top: calc(12px + var(--safe-top, env(safe-area-inset-top))); } }
+.touch #talk { right: calc(12px + var(--safe-right, env(safe-area-inset-right))); bottom: auto; top: calc(66px + var(--safe-top, env(safe-area-inset-top))); min-height: 40px; }
 .touch #powers { right: 0; bottom: 0; display: block; }
 .touch #powers button { position: absolute; width: 74px; height: 74px; padding: 0; border-radius: 50%; align-content: center; font-size: 15px; line-height: 1; } .touch #powers small { display: none; }
-.touch #powers [data-p=jump] { right: calc(152px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); }
-.touch #powers [data-p=boost] { right: calc(43px + env(safe-area-inset-right)); bottom: calc(158px + env(safe-area-inset-bottom)); background: linear-gradient(to top, #ff9d3c var(--f, 100%), var(--paper) 0); }
+.touch #powers [data-p=jump] { right: calc(152px + var(--safe-right, env(safe-area-inset-right))); bottom: calc(24px + var(--safe-bottom, env(safe-area-inset-bottom))); }
+.touch #powers [data-p=boost] { right: calc(43px + var(--safe-right, env(safe-area-inset-right))); bottom: calc(158px + var(--safe-bottom, env(safe-area-inset-bottom))); background: linear-gradient(to top, #ff9d3c var(--f, 100%), var(--paper) 0); }
 .touch #powers button:active { transform: scale(.93); }
 .touch #hud .speed { display: none; }
-.touch #hud .clock { top: calc(10px + env(safe-area-inset-top)); } .touch #hud .clock b { font-size: 40px; } .touch #hud .clock small { font-size: 20px; }
-.touch #hud .stage { left: 118px; right: 118px; bottom: auto; top: calc(54px + env(safe-area-inset-top)); text-align: center; font-size: 12px; padding: 0; }
-.touch #hud .fruit { right: auto; left: calc(14px + env(safe-area-inset-left)); top: calc(14px + env(safe-area-inset-top)); font-size: 18px; }
-.touch .board { top: calc(46px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); gap: 2px; } .touch .board li { font-size: 12px; padding: 2px 9px 2px 4px; gap: 6px; } .touch .board span { max-width: 74px; } .touch .board i { width: 12px; height: 12px; }
-.touch #chat { left: 12px; bottom: calc(160px + env(safe-area-inset-bottom)); width: min(300px, 62vw); font-size: 13px; } .touch #lobby:not([hidden]) ~ #chat { display: none; }
-.touch #chat input { position: fixed; left: 12px; right: 12px; top: calc(66px + env(safe-area-inset-top)); z-index: 6; } /* (over the keyboard) */
-.touch #lobby { left: 0; right: 0; margin: 0 auto; top: calc(8px + env(safe-area-inset-top)); width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); } .touch #lobby ~ #menu-btn { z-index: 2; }
+.touch #hud .clock { top: calc(10px + var(--safe-top, env(safe-area-inset-top))); } .touch #hud .clock b { font-size: 40px; } .touch #hud .clock small { font-size: 20px; }
+.touch #hud .stage { left: 118px; right: 118px; bottom: auto; top: calc(54px + var(--safe-top, env(safe-area-inset-top))); text-align: center; font-size: 12px; padding: 0; }
+.touch #hud .fruit { right: auto; left: calc(14px + var(--safe-left, env(safe-area-inset-left))); top: calc(14px + var(--safe-top, env(safe-area-inset-top))); font-size: 18px; }
+.touch .board { top: calc(46px + var(--safe-top, env(safe-area-inset-top))); left: calc(12px + var(--safe-left, env(safe-area-inset-left))); gap: 2px; } .touch .board li { font-size: 12px; padding: 2px 9px 2px 4px; gap: 6px; } .touch .board span { max-width: 74px; } .touch .board i { width: 12px; height: 12px; }
+.touch #chat { left: 12px; bottom: calc(160px + var(--safe-bottom, env(safe-area-inset-bottom))); width: min(300px, 62vw); font-size: 13px; } .touch #lobby:not([hidden]) ~ #chat { display: none; }
+.touch #chat input { position: fixed; left: 12px; right: 12px; top: calc(66px + var(--safe-top, env(safe-area-inset-top))); z-index: 6; } /* (over the keyboard) */
+.touch #lobby { left: 0; right: 0; margin: 0 auto; top: calc(8px + var(--safe-top, env(safe-area-inset-top))); width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 20px - var(--safe-top, env(safe-area-inset-top)) - var(--safe-bottom, env(safe-area-inset-bottom))); } .touch #lobby ~ #menu-btn { z-index: 2; }
 .touch #lobby .code, .touch #lobby h2 { padding-right: 104px; } .touch #lobby .code button { grid-column: 1 / -1; margin-top: 8px; }
 .touch .swatches { justify-content: space-between; } .touch .swatches button { width: 34px; height: 34px; }
 .touch .players .kick { min-width: 44px; min-height: 36px; } .touch .players .manage button { min-height: 40px; }
@@ -157,13 +157,13 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 .touch .card { padding: 18px; gap: 12px; }
 .touch #menu .card { width: min(420px, calc(100vw - 24px)); }
 .touch #menu input[type=range] { height: 34px; flex: 1; max-width: 190px; }
-.touch #results { padding-top: calc(12px + env(safe-area-inset-top)); z-index: 3; }
+.touch #results { padding-top: calc(12px + var(--safe-top, env(safe-area-inset-top))); z-index: 3; }
 @media (max-width: 560px) {
 	#results .card { padding: 14px 10px; width: calc(100vw - 16px); } #results table { font-size: 13px; width: 100%; } #results th, #results td { padding: 5px 4px; }
 	#results th:nth-child(5), #results td:nth-child(5) { display: none; } #results td:nth-child(2) { max-width: 110px; overflow: hidden; text-overflow: ellipsis; } #results td i { margin-right: 5px; width: 13px; height: 13px; }
 }
 @media (max-height: 480px) { /* (a phone on its side) */
-	#title { top: 50%; bottom: auto; transform: translateY(-50%); gap: 9px; left: calc(16px + env(safe-area-inset-left)); width: 330px; } #title h1 { font-size: 42px; -webkit-text-stroke-width: 7px; } #title h1 br { display: none; }
+	#title { top: 50%; bottom: auto; transform: translateY(-50%); gap: 9px; left: calc(16px + var(--safe-left, env(safe-area-inset-left))); width: 330px; } #title h1 { font-size: 42px; -webkit-text-stroke-width: 7px; } #title h1 br { display: none; }
 	#title .who { gap: 8px; } #title button.big { font-size: 16px; padding: 8px 12px; } #title input { padding: 6px 10px; } #title .status { min-height: 0; }
 	#shout { top: 20%; } #shout b { font-size: 48px; }
 	.touch #chat { left: 170px; bottom: 16px; width: 200px; }
@@ -171,9 +171,9 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 #title { grid-template-columns: minmax(0, 1fr); } #title .who, #title .go { min-width: 0; } #title input { min-width: 0; width: 100%; }
 @media (max-width: 385px) { /* (a small phone: the jump button between the sticks, or over them) */
 	#title .swatches { gap: 4px; } #title button.big { font-size: 17px; padding-left: 8px; padding-right: 8px; }
-	.touch #powers [data-p=jump] { width: 64px; height: 64px; font-size: 14px; right: calc(148px + env(safe-area-inset-right)); }
+	.touch #powers [data-p=jump] { width: 64px; height: 64px; font-size: 14px; right: calc(148px + var(--safe-right, env(safe-area-inset-right))); }
 }
-@media (max-width: 355px) { .touch .swatches button { width: 30px; height: 30px; } .touch #powers [data-p=jump] { right: 128px; bottom: calc(158px + env(safe-area-inset-bottom)); } }
+@media (max-width: 355px) { .touch .swatches button { width: 30px; height: 30px; } .touch #powers [data-p=jump] { right: 128px; bottom: calc(158px + var(--safe-bottom, env(safe-area-inset-bottom))); } }
 @media (max-height: 480px) { .touch #lobby [data-a=start] { padding: 7px 12px; font-size: 16px; } }
 
 /* a full house: results in closer rows, and scrolled where they don't fit; on a low screen the first six of the board, and me */
@@ -186,6 +186,6 @@ body:has(#results:not([hidden])) #tags { visibility: hidden; } /* (the names ove
 /* the chat: closed, its last few words; open, all of it, to scroll through */
 #chat .log { max-height: 170px; overflow: hidden; } #chat.open { z-index: 6; }
 #chat.open .log { max-height: min(40vh, 320px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto; touch-action: pan-y; padding: 8px 12px; border-radius: 14px; background: rgba(20, 33, 61, .88); } #chat.open .old { opacity: 1; }
-.touch #lobby:not([hidden]) ~ #chat.open { display: grid; } .touch #chat.open .log { position: fixed; left: 12px; right: 12px; top: calc(116px + env(safe-area-inset-top)); max-height: 28vh; }
+.touch #lobby:not([hidden]) ~ #chat.open { display: grid; } .touch #chat.open .log { position: fixed; left: 12px; right: 12px; top: calc(116px + var(--safe-top, env(safe-area-inset-top))); max-height: 28vh; }
 @media (max-width: 700px) { #lobby:not([hidden]) ~ #chat.open { display: grid; left: 20px; } }
 @media (max-height: 480px) { .touch #chat.open input { top: 8px; } .touch #chat.open .log { top: 58px; max-height: 38vh; } }

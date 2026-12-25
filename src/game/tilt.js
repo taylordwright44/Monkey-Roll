@@ -1,42 +1,49 @@
 // Turning by the phone itself, held like a steering wheel (or flat): its right edge dipped turns right, for as long as it is.
-//   const t = createTilt();   t.start( tapped ) (tapped: from a tap; an iPhone only lets us ask then), t.stop();   t.turn   − 1 (left) … 1 (right)
-//   t.state   'off' | 'asking' | 'on' | 'denied' | 'none' (no such sensor, or not on https)
+//   const t = createTilt();   t.start( tapped ) (tapped: from a tap on a button; an iPhone only lets us ask then), t.stop();   t.turn   − 1 (left) … 1 (right)
+//   t.state   'off' | 'asking' | 'tap' (an iPhone: at the next tap) | 'on' | 'denied' | 'none' (no such sensor, or not on https)
+import { outerPage } from '../ui/outer.js';
+
 const DEG = Math.PI / 180, DEAD = 3 * DEG, FULL = 30 * DEG;
 
-/** how far the picture's right edge is dipped (rad), from the sensor's angles and how the picture's turned on the phone (degrees) */
-export function lean( beta, gamma, angle = 0 ) {
-
-	const b = beta * DEG, g = gamma * DEG, a = angle * DEG; // (which way is up, along the phone's own right and top)
-	return Math.asin( Math.max( - 1, Math.min( 1, Math.sin( b ) * Math.sin( a ) + Math.cos( b ) * Math.sin( g ) * Math.cos( a ) ) ) );
-
-}
+/** how far the picture's right edge is dipped (rad), from which way is up along the phone's own right and top, and how the picture's turned on it (degrees) */
+export const dip = ( x, y, angle = 0 ) => Math.asin( Math.max( - 1, Math.min( 1, y * Math.sin( angle * DEG ) - x * Math.cos( angle * DEG ) ) ) );
+/** …the same from the orientation sensor's angles (degrees) */
+export const lean = ( beta, gamma, angle = 0 ) => dip( - Math.cos( beta * DEG ) * Math.sin( gamma * DEG ), Math.sin( beta * DEG ), angle );
 /** …and how hard that turns: not at all when nearly level, gently at first */
 export const turnOf = ( l ) => Math.sign( l ) * Math.min( 1, Math.max( 0, Math.abs( l ) - DEAD ) / ( FULL - DEAD ) ) ** 1.3;
 
 export function createTilt() {
 
-	let state = 'off', turn = 0, run = 0;
-	const heard = ( e ) => {
+	let state = 'off', turn = 0, run = 0, told = 0;
+	// (in the sideways frame the outer page may be the one that's told: both are asked)
+	const outer = outerPage(), pages = outer ? [ window, outer ] : [ window ];
+	const angle = () => ( ( outer ?? window ).screen.orientation?.angle ?? ( outer ?? window ).orientation ?? 0 ) + ( outer?.sideways.turned ? 90 : 0 );
+	const heard = () => { if ( state === 'asking' || state === 'none' ) state = 'on'; };
+	const onAngles = ( e ) => { if ( ! Number.isFinite( e.beta ) || ! Number.isFinite( e.gamma ) ) return; heard(); told = performance.now(); turn = turnOf( lean( e.beta, e.gamma, angle() ) ); };
+	// (a phone that has no angles to give may still feel which way is down. Not an iPhone: it has the angles, and this the other way round)
+	const onPull = ( e ) => {
 
-		if ( ! Number.isFinite( e.beta ) || ! Number.isFinite( e.gamma ) ) return;
-		if ( state === 'asking' || state === 'none' ) state = 'on';
-		turn = turnOf( lean( e.beta, e.gamma, screen.orientation?.angle ?? window.orientation ?? 0 ) );
+		const g = e.accelerationIncludingGravity; if ( ! g || ! Number.isFinite( g.x ) || performance.now() - told < 1000 ) return;
+		const l = Math.hypot( g.x, g.y, g.z ); if ( l < 4 ) return;
+		heard(); turn += ( turnOf( dip( g.x / l, g.y / l, angle() ) ) - turn ) * 0.3;
 
 	};
-	const stop = () => { run ++; state = 'off'; turn = 0; removeEventListener( 'deviceorientation', heard ); };
+	const later = () => { if ( state === 'tap' ) start( true ); };
+	const stop = () => { run ++; state = 'off'; turn = 0; told = 0; removeEventListener( 'click', later, true ); for ( const w of pages ) { w.removeEventListener( 'deviceorientation', onAngles ); w.removeEventListener( 'devicemotion', onPull ); } };
 	const start = async ( tapped ) => {
 
-		stop(); const me = run; state = 'asking';
-		const D = globalThis.DeviceOrientationEvent; if ( ! D ) { state = 'none'; return; }
-		if ( D.requestPermission ) {
+		stop(); const me = run, D = window.DeviceOrientationEvent, wait = () => { state = 'tap'; addEventListener( 'click', later, true ); };
+		state = 'asking';
+		if ( D?.requestPermission ) {
 
-			if ( ! tapped ) { addEventListener( 'click', () => { if ( me === run ) start( true ); }, { once: true } ); return; } // (it only lets us ask from a tap)
-			let r; try { r = await D.requestPermission(); } catch { r = 'denied'; }
+			if ( ! tapped ) { wait(); return; }
+			let r; try { r = await D.requestPermission(); } catch { r = 'tap'; } // (it didn't count that as a tap: at the next one)
 			if ( me !== run ) return;
+			if ( r === 'tap' ) { wait(); return; }
 			if ( r !== 'granted' ) { state = 'denied'; return; }
 
 		}
-		addEventListener( 'deviceorientation', heard );
+		for ( const w of pages ) { w.addEventListener( 'deviceorientation', onAngles ); if ( ! D?.requestPermission ) w.addEventListener( 'devicemotion', onPull ); }
 		setTimeout( () => { if ( me === run && state === 'asking' ) state = 'none'; }, 2000 );
 
 	};

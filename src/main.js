@@ -8,6 +8,7 @@ import { loadModels } from './render/avatar.js';
 import { createGame } from './game/game.js';
 import { COLORS, ownColor } from './game/colors.js';
 import { createInput } from './game/input.js';
+import { outerPage } from './ui/outer.js';
 import { createUI } from './ui/ui.js';
 import { Session } from './net/session.js';
 import { NetlibTransport, LoopbackTransport } from './net/transport.js';
@@ -41,7 +42,7 @@ try {
 	const music = createMusic(); music.volume = saved( 'music', MUSIC );
 	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );
 
-	const full = G.full = createFullscreen( { canvas: engine.renderer.domElement, isTouch: () => input.touch, saved, save } );
+	const full = G.full = createFullscreen( { isTouch: () => input.touch, saved, save } );
 
 	const state = () => G.M.state;
 	let online = null, voice = null;
@@ -105,7 +106,7 @@ try {
 		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); },
 		voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
 		talk( v ) { voice?.talk( v ); },
-		gyro( v ) { save( 'gyro', v ); if ( v ) input.gyro.start( true ); else input.gyro.stop(); },
+		gyro() { const v = input.gyro.state === 'off'; save( 'gyro', v ); if ( v ) input.gyro.start( true ); else input.gyro.stop(); },
 		mouse( v ) { input.speed = v; save( 'mouse', v ); },
 		auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
 		course( i ) { G.act( { type: 'course', course: + i } ); },
@@ -125,7 +126,7 @@ try {
 		resume() { ui.menu( false ); if ( ! G.title ) input.lock(); },
 		leave() { ui.menu( false ); if ( online ) online.leave(); else { G.stopped(); G.M.start( { ...G.M.full(), phase: 'lobby', players: {}, taken: {}, n: state().n + 1 } ); G.M.stop(); } },
 		end() { ui.menu( false ); online?.end(); },
-		title() { location.assign( location.pathname ); },
+		title() { location.assign( location.pathname + ( outerPage() ? '?in=1' : '' ) ); },
 		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },
 		leans( v ) { G.cam.leans = v; save( 'leans', v ); },
 		rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); },

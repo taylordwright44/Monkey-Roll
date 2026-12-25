@@ -1,0 +1,36 @@
+// A phone held upright: the game lies wide in it, thumbs land where they should, tilting turns the right way, and an iPhone's question is asked
+// from a real tap. No window: node tools/sideways.mjs [--out=prefix]   (needs npm run dev)
+import { openChrome, sleep } from './chrome.mjs';
+const out = process.argv.find( ( a ) => a.startsWith( '--out=' ) )?.slice( 6 ), bad = [], W = 390, H = 844;
+const ok = ( v, what ) => { console.log( ( v ? '  ok   ' : '  FAIL ' ) + what ); if ( ! v ) bad.push( what ); };
+const c = await openChrome( { size: '900,900', limit: 110, soft: true, flags: [ '--mute-audio' ] } );
+try {
+
+	const t = await c.tab( 'about:blank' ), size = ( w, h ) => t.send( 'Emulation.setDeviceMetricsOverride', { width: w, height: h, screenWidth: w, screenHeight: h, deviceScaleFactor: 1, mobile: true, screenOrientation: w < h ? { type: 'portraitPrimary', angle: 0 } : { type: 'landscapePrimary', angle: 90 } } );
+	await size( W, H ); await t.send( 'Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 } ); await t.send( 'Page.enable' );
+	// (as an iPhone does it: only from a tap that counts)
+	await t.send( 'Page.addScriptToEvaluateOnNewDocument', { source: `DeviceOrientationEvent.requestPermission = async () => { window.asked = ( window.asked ?? 0 ) + 1; if ( ! navigator.userActivation.isActive ) throw new Error( 'no tap' ); return 'granted'; };` } );
+	await t.send( 'Page.navigate', { url: 'http://localhost:5181/?webgl&t=loop&name=Monkey' } );
+	const F = `document.querySelector( 'iframe' ).contentWindow`; await t.until( `!! document.querySelector( 'iframe' ) && !! ${ F }.__mr`, 60000 );
+	const g = ( x ) => t.ev( `${ F }.eval( ${ JSON.stringify( x ) } )` ), shot = ( n ) => out && t.shot( `${ out }-${ n }.png` );
+	await g( `__mr.engine.scale = 0.4, __mr.engine.resize(), 1` );
+	let turned = true; const at = ( x, y, id = 1 ) => ( turned ? { x: W - y, y: x, id } : { x, y, id } ); // (a place in the game's picture → on the glass)
+	const touch = ( type, ...p ) => t.send( 'Input.dispatchTouchEvent', { type, touchPoints: p } );
+	const tap = async ( s ) => { await g( `document.querySelector( ${ JSON.stringify( s ) } ).scrollIntoView( { block: 'center' } ), 1` ); const [ x, y ] = await g( `( ( b ) => [ b.left + b.width / 2, b.top + b.height / 2 ] )( document.querySelector( ${ JSON.stringify( s ) } ).getBoundingClientRect() )` ); await touch( 'touchStart', at( x, y ) ); await touch( 'touchEnd' ); await sleep( 350 ); };
+	ok( await g( `innerWidth === ${ H } && innerHeight === ${ W } && document.body.classList.contains( 'touch' )` ), 'held upright: the game is wide' ); await shot( 'title' );
+	await tap( '#menu-btn' ); ok( await g( `! document.querySelector( '#menu' ).hidden` ), 'a tap lands on the button it\'s on' ); ok( await t.ev( '!! document.fullscreenElement' ), 'and the first one goes full screen' );
+	const tilt = ( beta, gamma ) => g( `dispatchEvent( new DeviceOrientationEvent( 'deviceorientation', { alpha: 0, beta: ${ beta }, gamma: ${ gamma } } ) ), __mr.G.input.gyro.turn + 0` );
+	await tap( '[data-a=gyro]' ); await tilt( 0, 0 ); await sleep( 200 ); ok( await g( `window.asked === 1 && __mr.G.input.gyro.state === 'on' && document.querySelector( '[data-a=gyro]' ).ariaChecked === 'true'` ), 'the tilt switch: asked from the tap, and on' ); await shot( 'menu' );
+	// (the picture's right is the phone's bottom: its top lifted, the picture's right edge dips)
+	ok( await tilt( 20, 0 ) > 0.3 && await tilt( - 20, 0 ) < - 0.3 && Math.abs( await tilt( 0, 0 ) ) < 1e-9 && Math.abs( await tilt( 0, - 40 ) ) < 1e-9, 'tilts right, left and not at all' );
+	await tap( '[data-a=resume]' ); await tap( '[data-a=solo]' ); await tap( '[data-a=start]' ); await g( '1' ); await t.until( `${ F }.__mr.G.M.state.phase === 'play'`, 30000 ); await sleep( 400 );
+	await touch( 'touchStart', at( 90, 300 ) ); await touch( 'touchMove', at( 90, 240 ) ); await sleep( 900 ); const v = await g( `( { z: __mr.G.ball.vz, x: __mr.G.ball.vx } )` ); await shot( 'stage' ); await touch( 'touchEnd' );
+	ok( v.z > 1.2 && Math.abs( v.x ) < 0.6, `left thumb up the picture: rolls ahead (${ v.z.toFixed( 1 ) }, ${ v.x.toFixed( 1 ) } m/s)` );
+	const yaw = () => g( '__mr.G.cam.yaw' ), a = await yaw(); await tilt( 30, 0 ); await sleep( 700 ); const b = await yaw(); ok( b < a - 0.1, `tilted right: turns right (${ ( b - a ).toFixed( 2 ) } rad)` ); await tilt( 0, 0 );
+	// the phone turned, or locked wide: the frame just fills it, the game going on
+	turned = false; await size( H, W ); await sleep( 600 ); ok( await t.ev( `! sideways.turned && document.querySelector( 'iframe' ).style.transform === 'none'` ) && await g( `innerWidth === ${ H } && innerHeight === ${ W } && __mr.G.M.state.phase === 'play'` ), 'held sideways: it fills the screen, the game goes on' );
+	ok( await tilt( 20, 0 ) > 0.3 && await tilt( - 20, 0 ) < - 0.3, 'and tilting is still the right way' );
+	const e = t.log.filter( ( l ) => ! /GPU stall|WebGPU is not available/i.test( l ) ); ok( ! e.length, 'no errors ' + e.slice( 0, 2 ).join( ' | ' ) );
+
+} catch ( e ) { bad.push( e.message ); console.log( 'FAILED', e.message ); } finally { await c.quit(); }
+console.log( bad.length ? `${ bad.length } failed` : 'all passed' ); process.exit( bad.length ? 1 : 0 );

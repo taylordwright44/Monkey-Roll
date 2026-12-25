@@ -15,11 +15,11 @@ layouts and sticks, without a window.
 ## Playing
 
 WASD or the arrows roll, the mouse looks: click the picture to give it the mouse, Esc to get it back. Or a gamepad's two
-sticks. On a phone or tablet two sticks appear on the screen (left rolls, right looks), with jump and boost by the right thumb
+sticks. A phone always shows the game wide, however it's held (`ui/sideways.js`: the game in a frame, turned a quarter; `tools/sideways.mjs` checks it), and locks it so where the browser can. On a phone or tablet two sticks appear on the screen (left rolls, right looks), with jump and boost by the right thumb
 if the host allows them. R starts over (on a phone ↺, at the top): alone the whole
 level, clock and all; with others you're back at the start, and it counts as a fall. A phone goes full screen with the first
-button (the menu has a switch; an iPhone only does from its Home Screen: Share, Add to Home Screen). The menu also has
-**Tilt the phone to turn**: tipped like a steering wheel (`game/tilt.js`; off to start with, and only on https). **View tilts as you steer** turns the leaning camera off, for whoever it makes sick. Hold T to talk, Enter to type, Esc for the menu.
+tap (the menu has a switch; an iPhone only does from its Home Screen: Share, Add to Home Screen). The menu also has
+**Tilt the phone to turn**: tipped like a steering wheel (`game/tilt.js`; off to start with, and only on https; an iPhone asks first). **View tilts as you steer** turns the leaning camera off, for whoever it makes sick. Hold T to talk, Enter to type, Esc for the menu.
 The chat is kept in the browser, for the last game, for 12 hours. Out of a stage or done with it, a left click watches the next player, a right click the one before (a tap on either side of a phone). **Host a game** gives a code and an invite link; everyone rolls about in the
 playground while the host picks the course (all of it, or just one level; or a random mix of stages from all of them), the time and lives a stage (no limit to start with), whether balls bump
 each other, whether there's voice chat, and the extras: a jump or super jump (Space, a pad's A) and a boost every 4 seconds

@@ -1,18 +1,18 @@
-// The game on a phone, upright and on its side: nothing off the screen or on top of something else, the sticks and buttons work.
+// The game on a phone or tablet, upright and on its side (?in=1: by itself, not in ui/sideways.js's frame: tools/sideways.mjs): nothing off the screen or on top of something else, the sticks and buttons work.
 // No window, and drawn without the graphics card (slow, WebGL): node tools/phone.mjs [--out=prefix]   (needs npm run dev)
 import { openChrome, sleep } from './chrome.mjs';
 const out = process.argv.find( ( a ) => a.startsWith( '--out=' ) )?.slice( 6 ), only = process.argv.find( ( a ) => a.startsWith( '--size=' ) )?.slice( 7 ), bad = [];
 const ok = ( v, what ) => { console.log( ( v ? '  ok   ' : '  FAIL ' ) + what ); if ( ! v ) bad.push( what ); };
-const c = await openChrome( { size: '900,900', limit: 280, soft: true, flags: [ '--mute-audio' ] } );
+const c = await openChrome( { size: '900,900', limit: 400, soft: true, flags: [ '--mute-audio' ] } );
 try {
 
-	for ( const [ w, h ] of [ [ 320, 568 ], [ 360, 640 ], [ 390, 844 ], [ 844, 390 ] ] ) {
+	for ( const [ w, h ] of [ [ 320, 568 ], [ 360, 640 ], [ 390, 844 ], [ 844, 390 ], [ 640, 360 ] ] ) {
 
 		if ( only && only !== `${ w }x${ h }` ) continue;
 		console.log( `${ w } × ${ h }` );
 		const t = await c.tab( 'about:blank' );
 		await t.send( 'Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true } ); await t.send( 'Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 } );
-		await t.send( 'Page.navigate', { url: 'http://localhost:5181/?webgl&t=loop&name=Monkey' } ); await t.until( '!!window.__mr', 60000 );
+		await t.send( 'Page.navigate', { url: 'http://localhost:5181/?webgl&in=1&t=loop&name=Monkey' } ); await t.until( '!!window.__mr', 60000 );
 		await t.ev( `__mr.engine.scale = 0.4, __mr.engine.resize(), 1` ); // (quicker without a graphics card)
 		const shot = ( n ) => out && t.shot( `${ out }-${ w }-${ n }.png` );
 		// what's shown and can be pressed: all of it on the screen (or in a panel that scrolls), none over another
