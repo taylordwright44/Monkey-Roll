@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { lean, turnOf, pitchOf, rollOf } from '../src/game/tilt.js';
 import { steer, meant } from '../src/game/steer.js';
 import { newBall } from '../src/game/physics.js';
+import { createAwake } from '../src/ui/awake.js';
 import { watched } from '../src/game/watch.js';
 import { createChatLog } from '../src/ui/chatlog.js';
 
@@ -69,5 +70,15 @@ test( 'steering a phone: which way is meant', () => {
 
 	assert.deepEqual( meant( 1, 0, 1, true ), { want: 1, push: 1 } ); assert.deepEqual( meant( 1, 0, - 0.5, true ), { want: 1, push: - 1 } ); assert.deepEqual( meant( 1, 0, 0, true ), { want: 1, push: 0 } );
 	assert.equal( meant( 1, 0, 0, false ), null ); near( meant( 0, 1, 0, false ).want, - Math.PI / 2 ); near( meant( 0, 1, 1, true ).want, - Math.PI / 4 );
+
+} );
+test( 'the screen kept on: while wanted, again once the page is back, at a tap if it wasn\'t let before', async () => {
+
+	const on = {}, locks = [], say = ( e ) => ( on[ e ] ?? [] ).forEach( ( f ) => f() ), hear = ( e, f ) => ( on[ e ] ??= [] ).push( f ), wait = () => new Promise( ( r ) => setTimeout( r ) ); let let_ = false;
+	const nav = { wakeLock: { request: async () => { if ( ! let_ ) throw new Error( 'no' ); const l = { h: [], addEventListener: ( _, f ) => l.h.push( f ), release() { l.gone = true; l.h.forEach( ( f ) => f() ); } }; locks.push( l ); return l; } } }, doc = { hidden: false, addEventListener: hear };
+	const a = createAwake( nav, doc, hear ); a.on = true; await wait(); assert.ok( ! a.held );
+	let_ = true; say( 'click' ); await wait(); assert.ok( a.held ); say( 'click' ); await wait(); assert.equal( locks.length, 1 );
+	doc.hidden = true; locks[ 0 ].release(); say( 'visibilitychange' ); await wait(); assert.ok( ! a.held ); doc.hidden = false; say( 'visibilitychange' ); await wait(); assert.ok( a.held );
+	a.on = false; assert.ok( ! a.held && locks[ 1 ].gone ); const none = createAwake( {}, doc, hear ); none.on = true; await wait(); assert.ok( ! none.held );
 
 } );

@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { GAME_NAME, MAX_PLAYERS, saved, save } from '../game/name.js';
 import { COURSES } from '../game/levels.js';
 import { CHARACTERS } from '../game/characters.js';
+import { USUAL } from '../game/tilt.js';
 import { createChatLog } from './chatlog.js';
 import { COLORS } from '../game/colors.js';
 import { MUSIC } from '../game/music.js';
@@ -58,12 +59,13 @@ export function createUI( { me, on } ) {
 		<button data-a="install" class="alt" hidden>Install as an app</button><p class="note install" hidden>To install it as an app: the browser's ⋮ menu, then Add to Home screen.</p>
 		<p class="note home" hidden>Full screen on an iPhone: Share, then Add to Home Screen, and open it from there.</p>
 		<label><span>View tilts as you steer</span> <input type="range" id="leans" min="0" max="1.5" step="0.1"></label>
+		<button data-a="usual" class="alt">Reset control sliders</button>
 		<label>Speed effects <select id="rush"><option value="1">On</option><option value="0">Off</option></select></label>
 		<button data-a="skip" class="alt host">Skip this stage</button><button data-a="lobby" class="alt host">Back to the lobby</button><button data-a="leave" class="alt">Leave</button><button data-a="end" class="alt">End the game for everyone</button></div></section>
 	<section id="over" hidden><div class="card"><h2>That's all</h2><p></p><button class="big" data-a="title">Back to the title</button></div></section>`;
 	document.body.append( root );
 	const $ = ( s ) => root.querySelector( s );
-	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( ! a || a.disabled ) return; if ( a.dataset.a === 'fold' ) folded = true; else if ( a.dataset.a === 'manage' ) managed = managed === a.dataset.v ? null : a.dataset.v; else { if ( [ 'kick', 'ban', 'pass' ].includes( a.dataset.a ) ) managed = null; on[ a.dataset.a ]?.( a.dataset.v, a ); } } );
+	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( ! a || a.disabled ) return; if ( a.dataset.a === 'usual' ) return; if ( a.dataset.a === 'fold' ) folded = true; else if ( a.dataset.a === 'manage' ) managed = managed === a.dataset.v ? null : a.dataset.v; else { if ( [ 'kick', 'ban', 'pass' ].includes( a.dataset.a ) ) managed = null; on[ a.dataset.a ]?.( a.dataset.v, a ); } } );
 	for ( const b of root.querySelectorAll( '#powers button' ) ) b.addEventListener( 'pointerdown', ( e ) => { e.preventDefault(); input?.press( b.dataset.p ); } );
 
 	const name = $( '#pname' ), code = $( '#code' );
@@ -78,10 +80,13 @@ export function createUI( { me, on } ) {
 	$( '#res' ).value = String( saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) ); $( '#res' ).addEventListener( 'change', ( e ) => on.scale( + e.target.value ) );
 
 	$( '#full' ).addEventListener( 'change', ( e ) => on.full( e.target.value === '1' ) );
-	$( '#leans' ).value = + saved( 'leans', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ); $( '#leans' ).addEventListener( 'input', ( e ) => on.leans( + e.target.value ) );
-	for ( const r of root.querySelectorAll( '[data-g]' ) ) { r.value = saved( 'gyroSet', {} )[ r.dataset.g ] ?? { turn: 1, roll: 1, tip: 30 }[ r.dataset.g ]; r.addEventListener( 'input', () => on.gyroSet( r.dataset.g, + r.value ) ); }
+	// (the controls' sliders, as they're kept)
+	const sliders = () => { $( '#mouse' ).value = saved( 'mouse', 1 ); $( '#leans' ).value = + saved( 'leans', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ); for ( const r of root.querySelectorAll( '[data-g]' ) ) r.value = saved( 'gyroSet', {} )[ r.dataset.g ] ?? USUAL[ r.dataset.g ]; };
+	sliders(); $( '[data-a=usual]' ).addEventListener( 'click', () => { on.usual(); sliders(); } );
+	$( '#leans' ).addEventListener( 'input', ( e ) => on.leans( + e.target.value ) );
+	for ( const r of root.querySelectorAll( '[data-g]' ) ) { r.addEventListener( 'input', () => on.gyroSet( r.dataset.g, + r.value ) ); }
 	$( '#rush' ).value = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) ? '1' : '0'; $( '#rush' ).addEventListener( 'change', ( e ) => on.rush( e.target.value === '1' ) );
-	$( '#mouse' ).value = saved( 'mouse', 1 ); $( '#mouse' ).addEventListener( 'input', ( e ) => on.mouse( + e.target.value ) );
+	$( '#mouse' ).addEventListener( 'input', ( e ) => on.mouse( + e.target.value ) );
 	$( '#mic' ).value = saved( 'mic', 'ptt' ); $( '#mic' ).addEventListener( 'change', ( e ) => { on.mic( e.target.value ); e.target.blur(); } );
 	$( '#voices' ).value = saved( 'voices', 1 ); $( '#voices' ).addEventListener( 'input', ( e ) => on.voices( + e.target.value ) );
 	// ---- push to talk: T, or the button held (a thumb)
@@ -194,6 +199,7 @@ export function createUI( { me, on } ) {
 			}
 
 			// ---- what the host allows: jump, boost
+			for ( const s of [ 'left', 'right' ] ) document.body.classList.toggle( `bare-${ s }`, G.input.away( s ) );
 			const pw = $( '#powers' ), able = [ 'lobby', 'ready', 'play' ].includes( h.phase ) && h.st !== 'in' && h.st !== 'dead';
 			pw.hidden = ! able || ( touch && h.phase === 'lobby' && ! folded ) || ! $( '#menu' ).hidden || ! ( S.opts.jump || S.opts.boost );
 			if ( ! pw.hidden ) { const [ j, q ] = pw.children, l = S.opts.jump > 1 ? 'Super jump' : 'Jump'; j.hidden = ! S.opts.jump; q.hidden = ! S.opts.boost; if ( j.firstChild.textContent !== l ) j.firstChild.textContent = l; q.style.setProperty( '--f', `${ Math.round( h.charge * 100 ) }%` ); q.classList.toggle( 'full', h.charge >= 1 ); }

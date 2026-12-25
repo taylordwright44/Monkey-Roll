@@ -189,3 +189,8 @@ body:has(#results:not([hidden])) #tags { visibility: hidden; } /* (the names ove
 .touch #lobby:not([hidden]) ~ #chat.open { display: grid; } .touch #chat.open .log { position: fixed; left: 12px; right: 12px; top: calc(116px + var(--safe-top, env(safe-area-inset-top))); max-height: 28vh; }
 @media (max-width: 700px) { #lobby:not([hidden]) ~ #chat.open { display: grid; left: 20px; } }
 @media (max-height: 480px) { .touch #chat.open input { top: 8px; } .touch #chat.open .log { top: 58px; max-height: 38vh; } }
+
+/* the sticks put away for tilting: jump where the right one was, and boost where the left one was, for the thumbs that are there anyway */
+.touch.bare-right #powers [data-p=jump], .touch.bare-left #powers [data-p=boost] { width: 112px; height: 112px; font-size: 19px; bottom: calc(28px + var(--safe-bottom, env(safe-area-inset-bottom))); }
+.touch.bare-right #powers [data-p=jump] { right: calc(24px + var(--safe-right, env(safe-area-inset-right))); }
+.touch.bare-left #powers [data-p=boost] { right: calc(100vw - 136px - var(--safe-left, env(safe-area-inset-left))); }

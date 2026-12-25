@@ -98,6 +98,8 @@ export function createInput( el ) {
 			for ( const [ side, s ] of Object.entries( pads ) ) { const h = ! v || bare && ( side === 'right' || gyro.rolls ); if ( h !== s.k.hidden ) { letGo( s ); s.k.hidden = h; } }
 
 		},
+		/** put away for tilting: 'left', 'right' (what else could go there: jump and boost) */
+		away( side ) { return shown && pads[ side ].k.hidden; },
 		/** just let go by Esc (the same press may arrive as a key too) */
 		get justFreed() { return performance.now() - freed < 250; },
 		unlock() { if ( document.pointerLockElement ) { mine = true; document.exitPointerLock(); } },

@@ -18,9 +18,11 @@ export const rollOf = ( pitch, level, tip = 30 ) => { const l = Math.atan2( Math
 /** …and how hard that turns: not at all when nearly level, gently at first */
 export const turnOf = ( l, tip = 30 ) => Math.sign( l ) * Math.min( 1, Math.max( 0, Math.abs( l ) - DEAD ) / ( tip * DEG - DEAD ) ) ** 1.3;
 
+export const USUAL = { turn: 1, roll: 1, tip: 30 };
+
 export function createTilt() {
 
-	let state = 'off', turn = 0, run = 0, told = 0, pitch = null, level = null; const set = { turn: 1, roll: 1, tip: 30 };
+	let state = 'off', turn = 0, run = 0, told = 0, pitch = null, level = null; const set = { ...USUAL };
 	// (in the sideways frame the outer page may be the one that's told: both are asked)
 	const outer = outerPage(), pages = outer ? [ window, outer ] : [ window ];
 	const angle = () => ( ( outer ?? window ).screen.orientation?.angle ?? ( outer ?? window ).orientation ?? 0 ) + ( outer?.sideways.turned ? 90 : 0 );

@@ -4,7 +4,7 @@
 //   window.sideways.turned   is it turned just now? (tilt.js)
 const frame = document.createElement( 'iframe' ), probe = document.createElement( 'div' ), SIDES = [ 'top', 'right', 'bottom', 'left' ];
 const url = new URL( location.href ); url.searchParams.set( 'in', '1' );
-frame.src = url.href; frame.title = document.title; frame.allow = 'fullscreen; microphone; accelerometer; gyroscope; magnetometer; clipboard-write; autoplay; gamepad';
+frame.src = url.href; frame.title = document.title; frame.allow = 'fullscreen; microphone; accelerometer; gyroscope; magnetometer; clipboard-write; autoplay; gamepad; screen-wake-lock';
 frame.style.cssText = 'position: fixed; left: 0; top: 0; border: 0; transform-origin: 0 0;';
 // (how far the notch and the corners reach in: only the outer page is told)
 probe.style.cssText = `position: fixed; visibility: hidden; pointer-events: none; ${ SIDES.map( ( s ) => `padding-${ s }: env(safe-area-inset-${ s })` ).join( ';' ) }`;

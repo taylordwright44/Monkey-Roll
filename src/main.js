@@ -8,6 +8,8 @@ import { loadModels } from './render/avatar.js';
 import { createGame } from './game/game.js';
 import { COLORS, ownColor } from './game/colors.js';
 import { createInput } from './game/input.js';
+import { createAwake } from './ui/awake.js';
+import { USUAL } from './game/tilt.js';
 import { outerPage } from './ui/outer.js';
 import { createUI } from './ui/ui.js';
 import { Session } from './net/session.js';
@@ -45,7 +47,7 @@ try {
 
 	const full = G.full = createFullscreen( { isTouch: () => input.touch, saved, save } );
 
-	const state = () => G.M.state;
+	const state = () => G.M.state, awake = createAwake();
 	let online = null, voice = null;
 	const transport = () => ( q.get( 't' ) === 'loop' ? new LoopbackTransport( { lag: + ( q.get( 'lag' ) ?? 0 ) } ) : new NetlibTransport() );
 	const enter = ( s ) => {
@@ -108,6 +110,12 @@ try {
 		voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
 		talk( v ) { voice?.talk( v ); },
 		gyroSet( k, v ) { input.gyro.set[ k ] = v; save( 'gyroSet', input.gyro.set ); },
+		usual() { // (the sliders as they were to start with; what's switched on stays on)
+
+			input.speed = 1; Object.assign( input.gyro.set, USUAL ); G.cam.leans = + ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+			save( 'mouse', 1 ); save( 'gyroSet', USUAL ); save( 'leans', G.cam.leans );
+
+		},
 		bare() { save( 'bare', input.bare = ! input.bare ); },
 		install() { full.add(); },
 		gyroRoll() { save( 'gyroRoll', input.gyro.rolls = ! input.gyro.rolls ); input.gyro.level(); },
@@ -152,11 +160,11 @@ try {
 		last = now;
 		U.time.value = now / 1000;
 		G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.hud.stage?.theme ) );
-		ui.update( G );
+		ui.update( G ); awake.on = input.touch && ! G.title;
 		engine.render();
 
 	} );
-	window.__mr = { G, engine, music, get session() { return online; }, get voice() { return voice; } };
+	window.__mr = { awake, G, engine, music, get session() { return online; }, get voice() { return voice; } };
 	load.remove();
 	if ( q.get( 'join' ) ) ui.code = q.get( 'join' );
 	if ( q.has( 'solo' ) ) { G.play( null ); if ( q.has( 'course' ) ) G.act( { type: 'start', course: + q.get( 'course' ), idx: + ( q.get( 'stage' ) ?? 0 ) } ); }
