@@ -2,7 +2,7 @@
 // short grass. Only to look at: nothing rolls on it. Made again when the theme changes; moved under each stage.
 import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mrt, vec2, vec3, vec4, float, mix, pow, dot, sin, smoothstep, uv, mx_noise_float, attribute, color, normalView, cameraPosition, positionLocal, positionGeometry, positionWorld, normalGeometry, cameraViewMatrix } from 'three/tsl';
+import { max, mrt, vec2, vec3, vec4, float, mix, pow, dot, sin, smoothstep, uv, mx_noise_float, attribute, color, normalView, cameraPosition, positionLocal, positionGeometry, positionWorld, normalGeometry, cameraViewMatrix } from 'three/tsl';
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { U, toon, mottled, sway } from './shade.js';
 
@@ -65,6 +65,16 @@ export function createLand( scene ) {
 	const ground = new THREE.Mesh( geo, toon( { colorNode: mottled( attribute( 'color', 'vec3' ) ), rim: 0.1 } ) );
 	ground.receiveShadow = true; ground.frustumCulled = false;
 	root.add( ground );
+	// ---- a sea to one side (a place's `sea`: how high), a river to the other, tables of checkered earth standing in it with water coming down them
+	const wq = positionWorld.xz, wave = mx_noise_float( vec3( wq.mul( 0.055 ), U.time.mul( 0.35 ) ) ).add( mx_noise_float( vec3( wq.mul( 0.17 ), U.time.mul( 0.6 ) ) ).mul( 0.45 ) );
+	const wet = new THREE.Mesh( new THREE.PlaneGeometry( 2 * FAR, 2 * FAR ).rotateX( - Math.PI / 2 ), toon( { rim: 0, colorNode: mix( mix( color( 0x1673d8 ), color( 0x2f9cf0 ), smoothstep( - 0.12, - 0.06, wave ) ), color( 0xd8f6ff ), smoothstep( 0.44, 0.47, wave ) ) } ) );
+	wet.frustumCulled = false; root.add( wet );
+	const box2 = ( v ) => { const d = sin( v.x ).mul( sin( v.y ) ); return smoothstep( - 0.05, 0.05, d ); };
+	const tableSide = toon( { rim: 0.1, colorNode: mix( color( 0x9a5526 ), color( 0xe2a052 ), box2( vec2( uv().x.mul( attribute( 'size', 'vec2' ).x ).mul( Math.PI * 2 / 6 ).mul( 0.5 ), positionWorld.y.mul( Math.PI / 5 ) ) ) ) } ), tableTop = toon( { color: 0x58c03a, rim: 0.2 } );
+	const TABLES = 14, earthy = new THREE.InstancedMesh( new THREE.CylinderGeometry( 1, 0.94, 1, 32, 1, true ).translate( 0, 0.5, 0 ), tableSide, TABLES ), turf = new THREE.InstancedMesh( new THREE.CylinderGeometry( 1.05, 1.02, 1, 32 ), tableTop, TABLES );
+	earthy.geometry.setAttribute( 'size', new THREE.InstancedBufferAttribute( new Float32Array( TABLES * 2 ), 2 ) );
+	const pour = uv().y.mul( 5 ).add( U.time.mul( 1.5 ) ), streak = mx_noise_float( vec3( uv().x.mul( 9 ), pour, 2 ) ), falls = new THREE.InstancedMesh( new THREE.CylinderGeometry( 1.035, 1.0, 1, 8, 1, true, - 0.27, 0.54 ).translate( 0, 0.5, 0 ), toon( { rim: 0, colorNode: mix( mix( color( 0x3aa5f2 ), color( 0xa8e4ff ), smoothstep( - 0.1, 0, streak ) ), color( 0xffffff ), max( smoothstep( 0.22, 0.27, streak ), smoothstep( 0.09, 0.05, uv().y ) ) ) } ), TABLES );
+	for ( const m of [ earthy, turf, falls ] ) { m.frustumCulled = false; root.add( m ); }
 	// ---- grass: low, a few wide blades a patch
 	const blades = ( () => {
 
@@ -166,7 +176,7 @@ export function createLand( scene ) {
 		/** stage: for one longer than the valley, that's drawn out as far */
 		set( T, stage = null ) {
 
-			const more = stage ? Math.max( 0, Math.ceil( ( ( stage.box.z1 - stage.box.z0 ) / 2 - 110 ) / 10 ) * 10 ) : 0;
+			const more = stage ? Math.max( 0, Math.ceil( ( ( stage.box.z1 - stage.box.z0 ) / 2 - ( T.land === 'mesas' ? 50 : 110 ) ) / 10 ) * 10 ) : 0; // (mesas stand nearer)
 			// (a fair's wheels: each further out, till no track is near it)
 			const wide = [];
 			if ( T.land === 'fair' ) for ( const [ x, z ] of spots3 ) {
@@ -225,6 +235,12 @@ export function createLand( scene ) {
 				if ( T.land === 'mesas' ) { const m = fbm( n, x * 0.0075, 4, z * 0.0075, { octaves: 3 } ) + step( 200, 700, d ) * 0.35, k = step( 60, 130, d ); return roll + k * ( 30 * step( 0.02, 0.09, m ) + 34 * step( 0.2, 0.27, m ) + 40 * step( 0.38, 0.45, m ) + 6 * Math.max( 0, m ) ); }
 				if ( T.land === 'fair' ) return roll * 0.5 + hills * 0.55 * step( 120, 300, d );
 				const mt = ridged( n, x * 0.0035, 7, z * 0.0035, { octaves: 5 } );
+				if ( T.sea !== undefined ) { // (down to the sea on one side, from about 40 m out; hills on the other, a river before them)
+
+					const shore = x - 42 - 14 * n( z * 0.012, 5, 2 ), out = step( 0, 34, shore ), bank = Math.abs( x + 62 + 20 * Math.sin( z * 0.013 ) + 8 * n( z * 0.02, 8, 1 ) ), land = 1.2 + roll * 0.7 + hills * step( 10, 60, bank ) + step( 300, 850, d ) * 210 * mt * mt, low = T.sea - 5;
+					return ( land + ( low - land ) * step( 13, 6, bank ) ) * ( 1 - out ) + low * out;
+
+				}
 				return roll + ( T.land === 'peaks' ? hills * 0.7 + step( 110, 520, d ) * ( 60 + 260 * mt * mt ) : hills + step( 300, 850, d ) * 210 * mt * mt );
 
 			};
@@ -243,6 +259,7 @@ export function createLand( scene ) {
 
 				const y = pos[ i * 3 + 1 ], steep = step( 0.86, 0.68, nr.getY( i ) ), cap = step( T.capAt - 10, T.capAt + 12, y + 14 * n( pos[ i * 3 ] * 0.03, 9, pos[ i * 3 + 2 ] * 0.03 ) );
 				cc.copy( G ).lerp( K, steep ).lerp( S, cap * ( 1 - steep * 0.75 ) ).toArray( col, i * 3 );
+				if ( T.sea !== undefined ) cc.set( 0xf2d98a ).lerp( cc.clone().fromArray( col, i * 3 ), step( T.sea + 1.6, T.sea + 2.6, y ) ).toArray( col, i * 3 ); // (sand by the water)
 				if ( T.land === 'mesas' && steep > 0.3 ) { const band = 0.88 + 0.16 * Math.sin( y * 0.75 ); for ( let k = 0; k < 3; k ++ ) col[ i * 3 + k ] *= band; }
 
 			}
@@ -253,6 +270,7 @@ export function createLand( scene ) {
 			for ( const [ x, z ] of spots ) {
 
 				if ( r() > T.blades ) continue;
+				if ( T.sea !== undefined && heightAt( x, z ) < T.sea + 2.2 ) continue;
 				const dx = heightAt( x + 0.5, z ) - heightAt( x - 0.5, z ), dz = heightAt( x, z + 0.5 ) - heightAt( x, z - 0.5 );
 				m4.set( 1, 0, 0, x, dx, 0.62, dz, heightAt( x, z ) - 0.02, 0, 0, 1, z, 0, 0, 0, 1 );
 				grass.setMatrixAt( g ++, m4 );
@@ -260,6 +278,20 @@ export function createLand( scene ) {
 			}
 			grass.count = g; grass.instanceMatrix.needsUpdate = true;
 
+			wet.visible = earthy.visible = turf.visible = falls.visible = T.sea !== undefined;
+			if ( wet.visible ) {
+
+				wet.position.y = T.sea; const o = mulberry32( 5 );
+				for ( let i = 0; i < TABLES; i ++ ) {
+
+					const near = i < 8, R = ( near ? 13 : 24 ) + 13 * o(), tall = ( near ? 17 : 34 ) + 16 * o(), x = ( near ? 125 : 230 ) + 55 * o(), z = ( ( near ? i + 0.5 : i - 7.5 ) / ( near ? 8 : 6 ) * 2 - 1 ) * ( 170 + more ) + 16 * o(), turn = q.setFromAxisAngle( up, Math.atan2( - x, - z * 0.4 ) );
+					earthy.setMatrixAt( i, m4.compose( v.set( x, T.sea - 2, z ), turn, s3.set( R, tall, R ) ) ); turf.setMatrixAt( i, m4.compose( v.set( x, T.sea - 2 + tall, z ), turn, s3.set( R, 2.2, R ) ) ); falls.setMatrixAt( i, m4.compose( v.set( x, T.sea - 2, z ), turn, s3.set( R, tall + 1.2, R ) ) );
+					earthy.geometry.attributes.size.setXY( i, Math.round( R * 2.2 / 2 ) * 2, tall );
+
+				}
+				for ( const m of [ earthy, turf, falls ] ) m.instanceMatrix.needsUpdate = true; earthy.geometry.attributes.size.needsUpdate = true;
+
+			}
 			for ( const w of wheels.children ) w.position.y = heightAt( w.position.x, w.position.z ) + WR * 1.32;
 			// (at a fair everything has its own ground, tents most: nothing grows through a tent)
 			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3, lolly: 2.1, cane: 2.4, gumdrops: 2.5, floss: 2.4, cupcake: 2.6, bare: 3.4, grave: 2.6, pumpkin: 1.5, manor: 6.5, fence: 2.4 }, put = [];
@@ -268,7 +300,7 @@ export function createLand( scene ) {
 
 				const d = 26 + 430 * r() ** 1.5, a = r() * 6.283, x = Math.sin( a ) * d, z = Math.cos( a ) * d, by = T.near && Math.abs( x ) < 32 && Math.abs( z ) < 85 + more ? T.near : T.trees, kind = by[ Math.floor( r() * by.length ) ], big = 0.75 + r() * 0.6;
 				if ( n( x * 0.02, 20, z * 0.02 ) < 0.02 - ( T.thick ?? 0 ) || count[ kind ] >= MAX ) continue;
-				const y = heightAt( x, z );
+				const y = heightAt( x, z ); if ( T.sea !== undefined && y < T.sea + 1.4 ) continue;
 				if ( Math.abs( heightAt( x + 1.5, z ) - y ) > 1.4 || Math.abs( heightAt( x, z + 1.5 ) - y ) > 1.4 || ( T.land !== 'mesas' && T.land !== 'peaks' && y > 80 ) ) continue;
 				if ( kind === 'shroom' && by === T.near && Math.abs( x ) < 20 ) continue; // (not up through the stage)
 				if ( T.land === 'fair' && wide.some( ( [ a, b ] ) => Math.hypot( x - a, z - b ) < 15 ) ) continue;

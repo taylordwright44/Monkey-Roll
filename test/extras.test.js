@@ -5,6 +5,7 @@ import { lean, turnOf, pitchOf, rollOf } from '../src/game/tilt.js';
 import { steer, meant } from '../src/game/steer.js';
 import { newBall } from '../src/game/physics.js';
 import { createAwake } from '../src/ui/awake.js';
+import { controlsIcon } from '../src/ui/controls.js';
 import { watched } from '../src/game/watch.js';
 import { createChatLog } from '../src/ui/chatlog.js';
 
@@ -80,5 +81,11 @@ test( 'the screen kept on: while wanted, again once the page is back, at a tap i
 	let_ = true; say( 'click' ); await wait(); assert.ok( a.held ); say( 'click' ); await wait(); assert.equal( locks.length, 1 );
 	doc.hidden = true; locks[ 0 ].release(); say( 'visibilitychange' ); await wait(); assert.ok( ! a.held ); doc.hidden = false; say( 'visibilitychange' ); await wait(); assert.ok( a.held );
 	a.on = false; assert.ok( ! a.held && locks[ 1 ].gone ); const none = createAwake( {}, doc, hear ); none.on = true; await wait(); assert.ok( ! none.held );
+
+} );
+test( 'what they play with: a picture each, and nothing for anything else', () => {
+
+	const all = [ 'pad', 'keys', 'touch', 'tilt' ].map( controlsIcon ); assert.equal( new Set( all ).size, 4 ); assert.ok( all.every( ( s ) => s.startsWith( '<svg' ) ) );
+	for ( const k of [ undefined, null, '', 'constructor', '__proto__', '<b>', 3, {} ] ) assert.equal( controlsIcon( k ), '' );
 
 } );

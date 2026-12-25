@@ -19,7 +19,7 @@ sticks. A phone always shows the game wide, however it's held (`ui/sideways.js`:
 if the host allows them. R starts over (on a phone ↺, at the top): alone the whole
 level, clock and all; with others you're back at the start, and it counts as a fall. A phone goes full screen with the first
 tap (the menu has a switch; an iPhone only does from its Home Screen: Share, Add to Home Screen). The menu also has
-**Tilt the phone to turn**: tipped like a steering wheel (`game/tilt.js`; on to start with, where the phone gives it, and only on https; an iPhone asks first), and with it **Tilt to roll forward and back**: the phone is the floor, level being however it's held as a stage starts; its sliders set how strongly, and how far to tip for all of it, and the sticks can be put away (jump and boost go in their place). The screen stays on meanwhile (`ui/awake.js`). On a phone the ball turns with the view, as in Fall Guys (`game/steer.js`), instead of sliding on the old way. The menu can install the game as an app where the browser offers it. **View tilts as you steer** makes the camera lean less, or (all the way left) not at all, for whoever it makes sick. Hold T to talk, Enter to type, Esc for the menu.
+**Tilt the phone to turn**: tipped like a steering wheel (`game/tilt.js`; on to start with, where the phone gives it, and only on https; an iPhone asks first), and with it **Tilt to roll forward and back**: the phone is the floor, level being however it's held as a stage starts; its sliders set how strongly, and how far to tip for all of it, and the sticks can be put away (jump and boost go in their place). The screen stays on meanwhile (`ui/awake.js`). On a phone the ball turns with the view, as in Fall Guys (`game/steer.js`), instead of sliding on the old way. The menu can install the game as an app where the browser offers it. **View tilts as you steer** makes the camera lean less, or (all the way left) not at all, for whoever it makes sick. A small picture by each name shows what they play with. Hold T to talk, Enter to type, Esc for the menu.
 The chat is kept in the browser, for the last game, for 12 hours. Out of a stage or done with it, a left click watches the next player, a right click the one before (a tap on either side of a phone). **Host a game** gives a code and an invite link; everyone rolls about in the
 playground while the host picks the course (all of it, or just one level; or a random mix of stages from all of them), the time and lives a stage (no limit to start with), whether balls bump
 each other, whether there's voice chat, and the extras: a jump or super jump (Space, a pad's A) and a boost every 4 seconds
@@ -81,7 +81,7 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 | --- | --- | --- |
 | Title, lobby | Monkey Game | danyvin |
 | Meadow | The Mountain (Retro Game) | not given |
-| Canyon | Tranquil Fields (Eastern) | nakaradaalexander |
+| Canyon | El Frontier Desperado | turning_pages |
 | Snowy Peaks | Castle in the Mist (Magical Orchestral) | geoffharvey |
 | Jungle | Drum and Bass Jungle | echoes_of_lumen |
 | Mushroom Hollow | Lofi Midnight Club | alex-morgan |

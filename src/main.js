@@ -26,7 +26,8 @@ const q = new URLSearchParams( location.search ), load = document.querySelector(
 document.title = GAME_NAME;
 const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ), color: saved( 'color' ) ?? COLORS[ Math.floor( Math.random() * COLORS.length ) ] };
 if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ 0 ];
-const look = () => ( { color: me.color, character: me.character } );
+let controls = null, using = null, since = 0; // (what they play with: told to the others once it's been that for a second)
+const look = () => ( { color: me.color, character: me.character, controls } );
 const myName = () => ( me.name || 'Monkey' ).slice( 0, 18 );
 // (what a ban goes by: made up here, says nothing about anyone)
 let tag = saved( 'tag' );
@@ -162,7 +163,9 @@ try {
 		const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 );
 		last = now;
 		U.time.value = now / 1000;
-		G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.hud.stage?.theme ) );
+		G.frame( dt, now );
+		if ( input.using !== using ) { using = input.using; since = now; } if ( using !== controls && ( ! controls || now - since > 1000 ) ) { controls = using; online?.setLook( look() ); }
+	 voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.hud.stage?.theme ) );
 		ui.update( G ); awake.on = input.touch && ! G.title;
 		engine.render();
 

@@ -35,6 +35,17 @@ export const sound = {
 	spring( v ) { tone( 150, 150 + v * 38, 0.24, { type: 'sine', gain: 0.34 } ); tone( 300, 300 + v * 60, 0.18, { gain: 0.1, at: 0.02 } ); },
 	jump( big ) { tone( big ? 200 : 260, big ? 820 : 560, big ? 0.26 : 0.15, { type: 'sine', gain: 0.26 } ); },
 	boost() { tone( 140, 620, 0.42, { type: 'sawtooth', gain: 0.1 } ); tone( 420, 1240, 0.3, { gain: 0.1, at: 0.03 } ); },
+	/** a boost pad: a rush of air and a bright climb, over the ball's rumble (and heard from a phone) */
+	pad() {
+
+		if ( ! ctx || ctx.state !== 'running' ) return;
+		const s = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+		src.buffer = noise; f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime( 500, s ); f.frequency.exponentialRampToValueAtTime( 4200, s + 0.22 ); f.frequency.exponentialRampToValueAtTime( 900, s + 0.6 );
+		g.gain.setValueAtTime( 0, s ); g.gain.linearRampToValueAtTime( 1.6, s + 0.05 ); g.gain.exponentialRampToValueAtTime( 0.001, s + 0.6 );
+		src.connect( f ).connect( g ).connect( out ); src.start( s, Math.random() ); src.stop( s + 0.62 );
+		tone( 330, 990, 0.26, { type: 'sawtooth', gain: 0.16 } ); [ 660, 880, 1320 ].forEach( ( h, i ) => tone( h, h * 1.12, 0.16, { type: 'square', gain: 0.09, at: i * 0.055 } ) );
+
+	},
 	charged() { tone( 1175, 1175, 0.08, { type: 'sine', gain: 0.07 } ); },
 	warp() { tone( 240, 1500, 0.4, { type: 'sine', gain: 0.22 } ); tone( 1500, 500, 0.35, { gain: 0.1, at: 0.12 } ); },
 	banana( big ) { tone( 880, 1320, 0.09, { gain: 0.18 } ); tone( 1320, 1760, 0.14, { gain: 0.16, at: 0.07 } ); if ( big ) { tone( 1760, 2217, 0.14, { gain: 0.16, at: 0.15 } ); tone( 2217, 2637, 0.22, { gain: 0.14, at: 0.23 } ); } },

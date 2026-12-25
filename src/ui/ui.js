@@ -4,6 +4,7 @@ import { GAME_NAME, MAX_PLAYERS, saved, save } from '../game/name.js';
 import { COURSES } from '../game/levels.js';
 import { CHARACTERS } from '../game/characters.js';
 import { USUAL } from '../game/tilt.js';
+import { controlsIcon } from './controls.js';
 import { createChatLog } from './chatlog.js';
 import { COLORS } from '../game/colors.js';
 import { MUSIC } from '../game/music.js';
@@ -134,12 +135,12 @@ export function createUI( { me, on } ) {
 	const v = new THREE.Vector3(), tags = new Map();
 	let listed = false; // (a course's levels are shown: scrolled to when they open)
 	let lobbyHtml = '', resultsHtml = '', boardHtml = '', shout = '', titleOn = null;
-	const people = ( G ) => { const s = G.net?.session; return s ? s.members.map( ( m ) => ( { id: m.id, name: m.name, color: safe( m.id === s.me ? me.color : G.net.others.get( m.id )?.color ), me: m.id === s.me, host: m.id === s.ownerId, away: m.id !== s.me && ! s.status.get( m.id )?.active } ) ) : [ { id: 'me', name: me.name || 'You', color: me.color, me: true, host: true, away: false } ]; };
+	const people = ( G ) => { const s = G.net?.session; return s ? s.members.map( ( m ) => ( { id: m.id, name: m.name, color: safe( m.id === s.me ? me.color : G.net.others.get( m.id )?.color ), controls: m.id === s.me ? G.input.using : G.net.others.get( m.id )?.controls, me: m.id === s.me, host: m.id === s.ownerId, away: m.id !== s.me && ! s.status.get( m.id )?.active } ) ) : [ { id: 'me', name: me.name || 'You', color: me.color, me: true, host: true, away: false } ]; };
 	const isHost = ( G ) => ! G.net || G.net.session.isOwner;
 
 	// everyone here; with voice on, a way to mute each (their own machine isn't told). Who's talking is marked apart, so a
 	// voice doesn't take a button away from under a click
-	const peopleHtml = ( list, s, kick ) => { const vc = on.voice(), hear = vc && vc.state !== 'none' && vc.state !== 'unavailable'; return list.map( ( p ) => `<li data-id="${ esc( p.id ) }" style="--c:${ p.color }"><i></i><span>${ esc( p.name ) }${ p.me ? ' <em>you</em>' : '' }${ p.host ? ' <em>host</em>' : '' }${ p.away ? ' <em>away</em>' : '' }</span>${ hear && ! p.me ? `<button class="kick" data-a="mute" data-v="${ esc( p.id ) }" aria-pressed="${ vc.muted( p.id ) }" aria-label="${ vc.muted( p.id ) ? 'Unmute' : 'Mute' } ${ esc( p.name ) }">${ vc.muted( p.id ) ? '🔇' : '🔊' }</button>` : '' }${ kick && s.isOwner && ! p.me ? `<button class="kick" data-a="manage" data-v="${ esc( p.id ) }" aria-expanded="${ managed === p.id }" aria-label="Host's options for ${ esc( p.name ) }">•••</button>` : '' }</li>${ kick && s.isOwner && ! p.me && managed === p.id ? `<li class="manage"><button data-a="pass" data-v="${ esc( p.id ) }">Make host</button><button data-a="kick" data-v="${ esc( p.id ) }">Kick</button><button data-a="ban" data-v="${ esc( p.id ) }">Ban</button></li>` : '' }` ).join( '' ) + ( kick && s.isOwner ? s.bans.map( ( b ) => `<li class="banned"><span>${ esc( b.name ) } <em>banned</em></span><button class="kick" data-a="unban" data-v="${ esc( b.tag ) }">Let back in</button></li>` ).join( '' ) : '' ); };
+	const peopleHtml = ( list, s, kick ) => { const vc = on.voice(), hear = vc && vc.state !== 'none' && vc.state !== 'unavailable'; return list.map( ( p ) => `<li data-id="${ esc( p.id ) }" style="--c:${ p.color }"><i></i>${ controlsIcon( p.controls ) }<span>${ esc( p.name ) }${ p.me ? ' <em>you</em>' : '' }${ p.host ? ' <em>host</em>' : '' }${ p.away ? ' <em>away</em>' : '' }</span>${ hear && ! p.me ? `<button class="kick" data-a="mute" data-v="${ esc( p.id ) }" aria-pressed="${ vc.muted( p.id ) }" aria-label="${ vc.muted( p.id ) ? 'Unmute' : 'Mute' } ${ esc( p.name ) }">${ vc.muted( p.id ) ? '🔇' : '🔊' }</button>` : '' }${ kick && s.isOwner && ! p.me ? `<button class="kick" data-a="manage" data-v="${ esc( p.id ) }" aria-expanded="${ managed === p.id }" aria-label="Host's options for ${ esc( p.name ) }">•••</button>` : '' }</li>${ kick && s.isOwner && ! p.me && managed === p.id ? `<li class="manage"><button data-a="pass" data-v="${ esc( p.id ) }">Make host</button><button data-a="kick" data-v="${ esc( p.id ) }">Kick</button><button data-a="ban" data-v="${ esc( p.id ) }">Ban</button></li>` : '' }` ).join( '' ) + ( kick && s.isOwner ? s.bans.map( ( b ) => `<li class="banned"><span>${ esc( b.name ) } <em>banned</em></span><button class="kick" data-a="unban" data-v="${ esc( b.tag ) }">Let back in</button></li>` ).join( '' ) : '' ); };
 	let menuHtml = '', resets = false; // (resets: it can be started over just now)
 	const speaking = ( id, my ) => { const vc = on.voice(); return !! vc && ( id === my ? vc.speaking : vc.talking( id ) ); };
 
@@ -232,7 +233,7 @@ export function createUI( { me, on } ) {
 				$( '#hud .fruit' ).textContent = `${ S.opts.lives ? `❤️ ${ Math.max( 0, S.opts.lives - ( mine?.f ?? 0 ) ) }  ` : '' }🍌 ${ mine?.b ?? 0 }`;
 				$( '#hud .speed' ).textContent = `${ Math.round( h.speed * 3.6 ) } km/h`;
 				const rank = Object.entries( S.players ).filter( ( [ id ] ) => by.has( id ) ).sort( ( [ , a ], [ , b ] ) => b.s - a.s );
-				const html = list.length < 2 ? '' : rank.map( ( [ id, p ] ) => `<li data-id="${ esc( id ) }" style="--c:${ by.get( id ).color }" class="${ id === G.myId ? 'me' : '' }"><i></i><span>${ esc( by.get( id ).name ) }</span><b>${ p.s }</b>${ p.done !== null ? '<em>in</em>' : p.out ? '<em>out</em>' : '' }</li>` ).join( '' );
+				const html = list.length < 2 ? '' : rank.map( ( [ id, p ] ) => `<li data-id="${ esc( id ) }" style="--c:${ by.get( id ).color }" class="${ id === G.myId ? 'me' : '' }"><i></i>${ controlsIcon( by.get( id ).controls ) }<span>${ esc( by.get( id ).name ) }</span><b>${ p.s }</b>${ p.done !== null ? '<em>in</em>' : p.out ? '<em>out</em>' : '' }</li>` ).join( '' );
 				if ( html !== boardHtml ) { boardHtml = html; $( '#hud .board' ).innerHTML = html; }
 
 			}
@@ -276,7 +277,7 @@ export function createUI( { me, on } ) {
 				const d = v.copy( a.root.position ).distanceTo( G.camera.position );
 				v.y += 0.85; v.project( G.camera );
 				e.hidden = v.z > 1 || d > 70 || Math.abs( v.x ) > 1.1 || Math.abs( v.y ) > 1.1;
-				if ( e.textContent !== o.name ) e.textContent = o.name;
+				const as = `${ o.controls }|${ o.name }`; if ( e.dataset.as !== as ) { e.dataset.as = as; e.innerHTML = controlsIcon( o.controls ); e.append( o.name ); }
 				e.style.borderColor = safe( o.color ); e.classList.toggle( 'talking', speaking( o.id ) );
 				e.style.transform = `translate(${ ( v.x * 0.5 + 0.5 ) * innerWidth }px, ${ ( 0.5 - v.y * 0.5 ) * innerHeight }px) translate(-50%, -100%)`;
 

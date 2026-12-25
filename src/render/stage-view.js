@@ -39,7 +39,7 @@ const tileMaterial = () => {
 	const gore = step( 0.5, fract( uv().x.mul( 6 ) ) ), belt = smoothstep( 0.05, 0.045, abs( uv().y.sub( 0.62 ) ) ), gores = mix( mix( U.wall, U.stem, gore ), U.rail, belt );
 	const pics = texture( faces(), uv() ).rgb;
 	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( rideway.mul( is( 12 ).add( is( 16 ) ) ) ).add( planks.mul( is( 13 ) ) ).add( cells.mul( is( 14 ) ) ).add( rocky.mul( is( 15 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
-		.add( ice.mul( is( 6 ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ).add( gores.mul( is( 22 ) ) ).add( pics.mul( is( 23 ) ) ) } );
+		.add( ice.mul( is( 6 ).add( is( 24 ) ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ).add( gores.mul( is( 22 ) ) ).add( pics.mul( is( 23 ) ) ) } );
 	m.emissiveNode = m.emissiveNode.add( haunted.mul( is( 20 ) ).add( ghostly.mul( is( 21 ) ) ).mul( 0.42 ) ).add( pics.mul( is( 23 ) ).mul( 0.16 ) ); // (its own light: walls and ceilings are out of the moon's)
 	// (pieces lying in one another: each layer drawn nearer the camera along its own line of sight, so it covers the same
 	// pixels; the shadows see them where they are)
@@ -117,8 +117,8 @@ export function createStageView( scene ) {
 	for ( const m of [ bananas, bunches ] ) { m.frustumCulled = false; m.castShadow = true; scene.add( m ); }
 	// the goal: a sign over two posts (the posts: the stage's), a tape across
 	const goal = new THREE.Group(), white = toon( { color: 0xffffff } ), tex = sign();
-	const board = new THREE.Mesh( new THREE.BoxGeometry( 4.1, 0.95, 0.3 ), [ white, white, white, white, toon( { colorNode: texture( tex, uv() ).rgb } ), toon( { colorNode: texture( tex, uv() ).rgb } ) ] );
-	board.position.y = 3.3;
+	const board = new THREE.Mesh( new THREE.BoxGeometry( GOAL.w + 1.1, 1.35, 0.3 ), [ white, white, white, white, toon( { colorNode: texture( tex, uv() ).rgb } ), toon( { colorNode: texture( tex, uv() ).rgb } ) ] );
+	board.position.y = GOAL.h + 0.7;
 	const tape = new THREE.Mesh( new THREE.BoxGeometry( GOAL.w + 0.1, 0.2, 0.05 ), toon( { colorNode: mix( float( 1 ), float( 0.05 ), step( 0.5, fract( uv().x.mul( 9 ) ) ) ).toVec3() } ) );
 	tape.position.y = 0.95;
 	goal.add( board, tape );

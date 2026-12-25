@@ -77,7 +77,7 @@ export function createGame( { engine, models, input, me } ) {
 		prev.x = b.x; prev.y = b.y; prev.z = b.z;
 		if ( st === 'in' ) { // (through the goal: on a little, then up and away)
 
-			const k = Math.exp( - 2.2 * DT ); b.vx *= k; b.vz *= k;
+			const k = Math.exp( - 6 * DT ); b.vx *= k; b.vz *= k; if ( b.vy > 0 && stT < 0.8 ) b.vy *= k; // (stopped just past it, however fast it came)
 			if ( stT < 0.8 ) stepBall( C, b, { x: 0, z: 0 }, T ); else { b.vy += ( 9 - b.vy ) * DT * 2; b.x += b.vx * DT; b.y = Math.min( b.y + b.vy * DT, stage.goal.y + 90 ); b.z += b.vz * DT; b.ground = false; }
 			return;
 
@@ -93,7 +93,7 @@ export function createGame( { engine, models, input, me } ) {
 		if ( b.hit > 2.2 ) sound.knock( b.hit );
 		if ( b.bumped ) { sound.bumper(); fx.burst( b.x, b.y, b.z, { n: 8, speed: 5 } ); view.kick( b.by ); }
 		if ( b.sprung ) { sound.spring( stage.groups[ b.by ].spring ); fx.burst( b.x, b.y - 0.3, b.z, { n: 7, speed: 4, up: 1 } ); view.kick( b.by ); }
-		if ( b.boosted ) { if ( ! power.pad ) { sound.boost(); fx.burst( b.x, b.y, b.z, { n: 10, speed: 5, colors: [ 0xff8a1f, 0xffe27a, 0xffffff ] } ); } power.pad = 0.35; power.on = Math.max( power.on, 0.5 ); }
+		if ( b.boosted ) { if ( ! power.pad ) { sound.pad(); fx.burst( b.x, b.y, b.z, { n: 10, speed: 5, colors: [ 0xff8a1f, 0xffe27a, 0xffffff ] } ); } power.pad = 0.18; power.on = Math.max( power.on, 0.5 ); }
 		if ( b.warped ) { const o = b.warped.to; prev.x = b.x; prev.y = b.y; prev.z = b.z; sound.warp(); fx.burst( b.x, b.y, b.z, { n: 20, speed: 5, colors: [ 0xff8a1f, 0xffffff ] } ); face = cam.yaw = o.yaw; cam.snap = true; cam.turn.identity(); return; }
 		if ( others.length ) { const h = bumps.step( b, others, now ); if ( h ) knocked( h ); }
 		if ( mines.count && st === 'roll' && ! ghost && ! title && ( M.state.phase === 'play' || M.state.phase === 'lobby' ) ) {

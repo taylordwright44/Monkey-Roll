@@ -11,7 +11,7 @@ export const THEMES = {
 		sun: [ - 0.6, 0.36, 0.5 ], sunCol: 0xffc98a, strength: 3.1, zenith: 0x4a7fc4, horizon: 0xffdcb0, golden: 0.75, mottle: 0.7, cover: 0.42, haze: 460, fill: [ 0xd8c0c8, 0x8a5a3a, 1.35 ],
 		ground: 0xc98a4e, rock: 0xb0563a, cap: 0xdf9a5e, capAt: 60, grass: 0xb9a04a, blades: 0.35, land: 'mesas',
 		trees: [ 'cactus', 'rock', 'cactus' ], leaves: [ 0x5d8a45, 0x6f9950 ], pines: [ 0xb0563a, 0xc26a44 ],
-		tiles: { tileA: 0xe8623c, tileB: 0xffe2b8, moveA: 0x2fb5a8, moveB: 0xc9fff3, side: 0x8e3626, rail: 0xffc53d, wall: 0x3a6ea5, bumper: 0x8f4dff }
+		tiles: { tileA: 0xe8623c, tileB: 0xffe2b8, moveA: 0x2fb5a8, moveB: 0xc9fff3, side: 0x8e3626, stem: 0xc79a4e, rail: 0xffc53d, wall: 0x3a6ea5, bumper: 0x8f4dff }
 	},
 	peaks: {
 		sun: [ 0.3, 0.5, - 0.6 ], sunCol: 0xfff4e4, strength: 2.7, zenith: 0x2a5fb8, horizon: 0xe3eefc, golden: 0, cover: 0.44, mottle: 0.12, haze: 380, fill: [ 0xb8d2ff, 0x8fa4c4, 1.5 ],
@@ -33,7 +33,7 @@ export const THEMES = {
 	},
 	breezy: { // (sunny green hills over checkered earth)
 		sun: [ 0.4, 0.75, - 0.4 ], sunCol: 0xfff6d8, strength: 3.1, zenith: 0x1f6fe5, horizon: 0xbfe9ff, golden: 0, cover: 0.5, haze: 460, fill: [ 0xaedcff, 0x5d7a3a, 1.4 ],
-		ground: 0x4fae35, rock: 0xb0713a, cap: 0x6cc24a, capAt: 90, grass: 0x58c03a, blades: 1, land: 'hills', seed: 83,
+		ground: 0x4fae35, rock: 0xb0713a, cap: 0x6cc24a, capAt: 90, grass: 0x58c03a, blades: 1, land: 'hills', seed: 83, sea: - 3.4,
 		trees: [ 'palm', 'palm', 'round', 'bloom', 'bloom' ], near: [ 'bloom', 'bloom', 'palm' ], thick: 0.2, leaves: [ 0x36a83a, 0x55c23f, 0x2b9440 ], pines: [ 0x2c6a3c ],
 		tiles: { tileA: 0x46b83c, tileB: 0xa6e05a, moveA: 0x2f7fe8, moveB: 0xcfe8ff, side: 0xa8602c, sideB: 0xe2a052, rail: 0xffd23f, wall: 0xc9803c, bumper: 0xff4d5e, pad: 0xe8362f, padB: 0xffe9d0 }
 	},

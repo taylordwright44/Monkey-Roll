@@ -13,7 +13,7 @@ const BOUNCE = 0.42, SOFT = 1.6; // how much of a knock comes back; m/s: slower 
 const BUMPER = 13; // m/s: how fast a bumper sends the ball off
 const ICE = 0.5, ICE_ROLL = 0.03; // on ice: how much of the tipping is felt; how fast rolling dies away
 /** what a triangle is: how it's drawn, and for ice, trampolines (pad) and mushroom caps, how it feels */
-export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19, spook: 20, spookpad: 21, balloon: 22, face: 23 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different. spook: haunted floor: down is into it, whichever way it faces; spookpad: a trampoline of it)
+export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19, spook: 20, spookpad: 21, balloon: 22, face: 23, iceloop: 24 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different. spook: haunted floor: down is into it, whichever way it faces; spookpad: a trampoline of it)
 export const JUMP = [ 0, 7.5, 12.5 ], BOOST = 9, BOOST_TOP = 20; // m/s: up, for a jump (1.3 m) and a super jump (3.7 m); on, for a boost; no faster than this with one
 // track to ride (KIND.ride): fast enough, the ball holds to it, up a wall or over a ceiling. m/s: from how fast, and no faster than;
 // m/s²: how hard it's held, and how hard it steers across; 1/s: how fast going sideways dies away, and going on
@@ -344,7 +344,7 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 				if ( h > 0.3 ) { rx += nx / h * ( BUMPER - vn ); rz += nz / h * ( BUMPER - vn ); ry = Math.max( ry, 1.5 ); b.bumped = 1; b.by = i; }
 				else if ( vn < 0 ) ry -= vn * 1.6;
 
-			} else if ( kd === KIND.loop ) { // (round a loop: turned with it, no speed lost, and kept to the middle of the way)
+			} else if ( kd === KIND.loop || kd === KIND.iceloop ) { // (round a loop: turned with it, no speed lost, and kept to the middle of the way)
 
 				const P = c.P, t = tri * 9, sp = Math.hypot( rx, ry, rz ), ax = P[ t + 3 ] - P[ t ], ay = P[ t + 4 ] - P[ t + 1 ], az = P[ t + 5 ] - P[ t + 2 ], al = Math.hypot( ax, ay, az );
 				if ( vn < 0 ) { rx -= nx * vn; ry -= ny * vn; rz -= nz * vn; }
@@ -489,7 +489,7 @@ export function clearWay( C, T, a, b, open = 0, r = 0.2 ) {
 			const p = o ? toLocal( o, x, y, z ) : [ x, y, z ];
 			for ( const t of c.near( p[ 0 ], p[ 2 ] ) ?? [] ) {
 
-				if ( c.K[ t * 3 ] === KIND.rail || c.K[ t * 3 ] === KIND.loop || c.K[ t * 3 ] === KIND.ride || c.K[ t * 3 ] === KIND.coaster || c.K[ t * 3 ] === KIND.glide ) continue;
+				if ( c.K[ t * 3 ] === KIND.rail || c.K[ t * 3 ] === KIND.loop || c.K[ t * 3 ] === KIND.iceloop || c.K[ t * 3 ] === KIND.ride || c.K[ t * 3 ] === KIND.coaster || c.K[ t * 3 ] === KIND.glide ) continue;
 				nearest( c.P, t * 9, p[ 0 ], p[ 1 ], p[ 2 ] );
 				if ( Math.hypot( p[ 0 ] - Q[ 0 ], p[ 1 ] - Q[ 1 ], p[ 2 ] - Q[ 2 ] ) < r ) return ( i - 1 ) / n;
 
@@ -508,7 +508,7 @@ export function throughGoal( g, ax, ay, az, bx, by, bz ) {
 	const s = Math.sin( g.yaw ), c = Math.cos( g.yaw ), da = ( ax - g.x ) * s + ( az - g.z ) * c, db = ( bx - g.x ) * s + ( bz - g.z ) * c;
 	if ( da * db > 0 || da === db ) return false;
 	const f = da / ( da - db ), x = ax + ( bx - ax ) * f - g.x, y = ay + ( by - ay ) * f - g.y, z = az + ( bz - az ) * f - g.z;
-	return Math.abs( x * c - z * s ) < GOAL.w / 2 && y > - 0.2 && y < GOAL.h;
+	return Math.abs( x * c - z * s ) < GOAL.w / 2 + GOAL.by && y > - 0.6 && y < GOAL.over;
 
 }
-export const GOAL = { w: 3, h: 2.7 }; // m, inside the gate
+export const GOAL = { w: 4.6, h: 3.4, by: 0.8, over: 9 }; // m: inside the gate; and what counts too: so far beside it, so high over it (come in fast, or off a bounce)

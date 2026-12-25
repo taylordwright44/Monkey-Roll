@@ -17,6 +17,8 @@
 //   S.donut( x, y, z, { R, r, speed } )   a ring to fly through (+z), its middle there
 //   S.warp( x, y, z, yaw, X, Y, Z, YAW )   a ring to roll into, and the one it comes out of
 //   S.loop( x, y, z, yaw, { r, w, shift, bananas } )   a loop: in at x, y, z, out `shift` m to its +x side of there; it takes ~20 m/s (r 4)
+//        (ice: made of it, to look at)
+//   S.tumbleweed( x, y, z, { a, w, phase, r, hop, yaw } )   blown to and fro across the way there, a m to each side, bouncing hop m; knocks you along
 //   S.boost( x, y, z, { yaw, w, d, v, pitch } )   a pad that sends the ball off at v m/s, the way it points
 //   S.mine( x, y, z )   a landmine, set down on the floor there; of a moving part: goes with it (mines.js)
 //   S.pipe( …, { outside: true } )   the same line, but its top, of a tube to ride on the outside of
@@ -45,7 +47,7 @@
 //   S.ghost( ( T ) => [ x, y, z ] )   floats about; to be rolled through
 //   S.banana( x, y, z )   S.bananas( [ x, y, z ], [ x, y, z ], n )   S.bunch( x, y, z )   (worth 10)
 
-import { KIND, G, poseOf, toWorld } from './physics.js';
+import { KIND, G, GOAL, poseOf, toWorld } from './physics.js';
 import { cutOut } from './cut.js';
 import { createTrack } from './track.js';
 export { KIND };
@@ -181,7 +183,7 @@ export function buildStage( level ) {
 
 				stage.goal = { x, y, z, yaw };
 				const c = Math.cos( yaw ), s = Math.sin( yaw );
-				for ( const k of [ - 1, 1 ] ) S.wall( x + c * k * 1.7, y, z - s * k * 1.7, 0.36, 0.36, 2.9, yaw );
+				for ( const k of [ - 1, 1 ] ) S.wall( x + c * k * ( GOAL.w / 2 + 0.2 ), y, z - s * k * ( GOAL.w / 2 + 0.2 ), 0.36, 0.36, GOAL.h + 0.2, yaw );
 
 			},
 			route( ...p ) { stage.route.push( ...p ); },
@@ -427,7 +429,7 @@ export function buildStage( level ) {
 				return S;
 
 			},
-			loop( x, y, z, yaw = 0, { r = 4, w = 3.6, shift = 4.6, n = 120, bananas: fruit = 0 } = {} ) {
+			loop( x, y, z, yaw = 0, { r = 4, w = 3.6, shift = 4.6, n = 120, bananas: fruit = 0, ice = false } = {} ) {
 
 				const s = Math.sin( yaw ), c = Math.cos( yaw ), H = 0.34;
 				// (round once, sideways a little: least at the bottom, where it meets the way in and the way out)
@@ -438,7 +440,8 @@ export function buildStage( level ) {
 
 					const A = F[ i ], B = F[ i + 1 ], h = w / 2, a = A.at( - h, 0 ), b = B.at( - h, 0 ), d = B.at( h, 0 ), e = A.at( h, 0 );
 					// (each triangle's first edge along the way: the physics follows it)
-					g.tri( a, b, d, KIND.loop, [ [ - h, A.far ], [ - h, B.far ], [ h, B.far ] ], [ A.up, B.up, B.up ] ); g.tri( d, e, a, KIND.loop, [ [ h, B.far ], [ h, A.far ], [ - h, A.far ] ], [ B.up, A.up, A.up ] );
+					const kind = ice ? KIND.iceloop : KIND.loop;
+					g.tri( a, b, d, kind, [ [ - h, A.far ], [ - h, B.far ], [ h, B.far ] ], [ A.up, B.up, B.up ] ); g.tri( d, e, a, kind, [ [ h, B.far ], [ h, A.far ], [ - h, A.far ] ], [ B.up, A.up, A.up ] );
 					g.quad( A.at( - h, - H ), A.at( h, - H ), B.at( h, - H ), B.at( - h, - H ), KIND.side );
 					for ( const k of [ - 1, 1 ] ) { // (edges, a bit up)
 
@@ -459,6 +462,22 @@ export function buildStage( level ) {
 				const p = ( i, j ) => { const a = i / A * Math.PI, t = ( j % B ) / B * Math.PI * 2, d = [ Math.sin( a ) * Math.sin( t ), Math.cos( a ), Math.sin( a ) * Math.cos( t ) ], q = r * ( 1 + 0.13 * Math.sin( d[ 0 ] * 3.1 + k ) + 0.11 * Math.sin( d[ 1 ] * 4.3 + k * 2 ) + 0.1 * Math.sin( d[ 2 ] * 3.7 - k ) ); return d.map( ( v ) => v * q ); };
 				m.pieces.push( 0 );
 				for ( let i = 0; i < A; i ++ ) for ( let j = 0; j < B; j ++ ) { const a = p( i, j ), b = p( i + 1, j ), c = p( i + 1, j + 1 ), d = p( i, j + 1 ); if ( i < A - 1 ) m.tri( a, b, c, KIND.rock ); if ( i ) m.tri( a, c, d, KIND.rock ); }
+				return S;
+
+			},
+			tumbleweed( x, y, z, { a = 4, w = 1, phase = 0, r = 0.85, hop = 0.5, yaw = 0 } = {} ) {
+
+				const c = Math.cos( yaw ), s = Math.sin( yaw ), move = ( T ) => { const u = a * Math.sin( T * w + phase ); return { x: u * c, z: - u * s, y: r + hop * Math.abs( Math.sin( u * 1.1 ) ), roll: - u / r }; };
+				const B = S.moving( x, y, z, move, yaw ); B.unseen( () => B.orb( r * 0.92 ) );
+				// (what's seen: twigs wound about it every way)
+				const D = S.moving( x, y, z, move, yaw ).group; D.deco = true;
+				for ( let k = 0; k < 11; k ++ ) {
+
+					const p = Math.acos( 1 - 2 * ( k + 0.5 ) / 11 ), t = k * 2.4, n = [ Math.sin( p ) * Math.cos( t ), Math.cos( p ), Math.sin( p ) * Math.sin( t ) ], u = unit( cross( n, Math.abs( n[ 1 ] ) > 0.9 ? [ 1, 0, 0 ] : [ 0, 1, 0 ] ) ), v = cross( n, u ), M = 11;
+					const at = ( j ) => { const q = j / M * Math.PI * 2, R = r * ( 0.9 + 0.12 * Math.sin( j * 2.3 + k * 1.7 ) ), o = r * 0.22 * Math.sin( ( j % M ) * 1.9 + k ); return [ 0, 1, 2 ].map( ( i ) => ( u[ i ] * Math.cos( q ) + v[ i ] * Math.sin( q ) ) * R + n[ i ] * o ); };
+					for ( let j = 0; j < M; j ++ ) beam( D, at( j ), at( ( j + 1 ) % M ), 0.075, k % 3 ? KIND.stem : KIND.side );
+
+				}
 				return S;
 
 			},

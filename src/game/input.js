@@ -6,6 +6,7 @@
 //   input.touch   played with thumbs?   input.sticks = true while the two sticks should be there (if it is)
 //   input.wanted = true while a click on the picture should take the mouse;  input.lock(), input.unlock()
 //   input.gyro   turning, and rolling, by tipping the phone (tilt.js)
+//   input.using   what it's played with just now: 'keys' (and the mouse), 'pad', 'touch' (the sticks) or 'tilt'
 //   input.bare = true   no sticks on the screen for what tilting does
 //   read().steer   how hard the phone's tipped to a side (it's in .turn already)
 //   read().pick   while watching others: a left click (or a tap on the right half) is one on, a right click (the left half) one back
@@ -18,6 +19,8 @@ const REACH = 60, SEE = 0.0023; // px: a thumb's full tilt; rad a pixel of mouse
 export function createInput( el ) {
 
 	const keys = new Set(), asked = { jump: false, boost: false }, gyro = createTilt(), padWas = { jump: false, boost: false };
+	let onPad = false; // (a pad was touched last)
+	for ( const e of [ 'keydown', 'pointerdown' ] ) addEventListener( e, () => { onPad = false; }, true );
 	const typing = ( e ) => e.target?.closest?.( 'input, textarea, select' );
 	addEventListener( 'keydown', ( e ) => { if ( typing( e ) || e.ctrlKey || e.metaKey || e.altKey ) return; keys.add( e.code ); if ( e.code === 'Space' && e.target?.closest?.( 'button' ) ) return; if ( ! e.repeat ) { if ( e.code === 'Space' ) asked.jump = true; if ( /^Shift/.test( e.code ) ) asked.boost = true; } if ( /^(Arrow|Space|Tab)/.test( e.code ) ) e.preventDefault(); } );
 	addEventListener( 'keyup', ( e ) => keys.delete( e.code ) );
@@ -88,6 +91,7 @@ export function createInput( el ) {
 	const api = {
 		keys, lock, gyro, bare: false, wanted: false, speed: 1, onFree: null,
 		get locked() { return held; },
+		get using() { return onPad ? 'pad' : ! api.touch ? 'keys' : gyro.state === 'on' ? 'tilt' : 'touch'; },
 		/** worth telling them to click? */
 		get offer() { return canLock && ! held && ! api.touch; },
 		get touch() { return phone.matches || touched; },
@@ -114,7 +118,7 @@ export function createInput( el ) {
 			const lx = dead( pads.right.x ), ly = dead( pads.right.y ); // (gently near the middle)
 			turn -= lx * Math.abs( lx ) ** 0.6 * 2.9 * dt * api.speed; tilt -= ly * Math.abs( ly ) ** 0.6 * 1.5 * dt * api.speed;
 			if ( shown ) { turn -= gyro.turn * TURN * dt; y += gyro.roll; }
-			for ( const p of navigator.getGamepads?.() ?? [] ) if ( p?.connected && p.axes.length > 1 ) { x += dead( p.axes[ 0 ] ); y -= dead( p.axes[ 1 ] ); turn -= dead( p.axes[ 2 ] ?? 0 ) * 2.6 * dt; tilt += dead( p.axes[ 3 ] ?? 0 ) * 1.6 * dt; const now = { jump: !! p.buttons[ 0 ]?.pressed, boost: !! ( p.buttons[ 1 ]?.pressed || p.buttons[ 2 ]?.pressed ) }; for ( const q in now ) { if ( now[ q ] && ! padWas[ q ] ) asked[ q ] = true; padWas[ q ] = now[ q ]; } }
+			for ( const p of navigator.getGamepads?.() ?? [] ) if ( p?.connected && p.axes.length > 1 ) { if ( p.buttons.some( ( q ) => q.pressed ) || p.axes.slice( 0, 4 ).some( ( q ) => Math.abs( q ) > 0.35 && Math.abs( q ) < 1.01 ) ) onPad = true; x += dead( p.axes[ 0 ] ); y -= dead( p.axes[ 1 ] ); turn -= dead( p.axes[ 2 ] ?? 0 ) * 2.6 * dt; tilt += dead( p.axes[ 3 ] ?? 0 ) * 1.6 * dt; const now = { jump: !! p.buttons[ 0 ]?.pressed, boost: !! ( p.buttons[ 1 ]?.pressed || p.buttons[ 2 ]?.pressed ) }; for ( const q in now ) { if ( now[ q ] && ! padWas[ q ] ) asked[ q ] = true; padWas[ q ] = now[ q ]; } }
 			const l = Math.max( 1, Math.hypot( x, y ) );
 			const { jump, boost } = asked; asked.jump = asked.boost = false; const pick = picked; picked = 0;
 			return { x: x / l, y: y / l, turn, tilt, jump, boost, pick, steer: shown ? Math.max( - 1, Math.min( 1, gyro.turn ) ) : 0 };

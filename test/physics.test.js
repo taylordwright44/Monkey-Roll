@@ -40,7 +40,7 @@ test( 'the goal: through it either way, not over or beside it', () => {
 
 	const g = { x: 1, y: 2, z: 3, yaw: 0.7 }, s = Math.sin( 0.7 ), c = Math.cos( 0.7 ), at = ( u, v, h ) => [ 1 + c * u + s * v, 2 + h, 3 - s * u + c * v ];
 	assert.ok( throughGoal( g, ...at( 0, - 0.2, 0.5 ), ...at( 0, 0.2, 0.5 ) ) ); assert.ok( throughGoal( g, ...at( 1, 0.2, 0.5 ), ...at( 1, - 0.2, 0.5 ) ) );
-	assert.ok( ! throughGoal( g, ...at( 2, - 0.2, 0.5 ), ...at( 2, 0.2, 0.5 ) ) ); assert.ok( ! throughGoal( g, ...at( 0, - 0.2, 4 ), ...at( 0, 0.2, 4 ) ) ); assert.ok( ! throughGoal( g, ...at( 0, 0.2, 0.5 ), ...at( 0, 0.4, 0.5 ) ) );
+	assert.ok( throughGoal( g, ...at( 0, - 0.2, 5 ), ...at( 0, 0.2, 5 ) ), 'flown over it: in' ); assert.ok( ! throughGoal( g, ...at( 3.6, - 0.2, 0.5 ), ...at( 3.6, 0.2, 0.5 ) ) ); assert.ok( ! throughGoal( g, ...at( 0, - 0.2, 12 ), ...at( 0, 0.2, 12 ) ) ); assert.ok( ! throughGoal( g, ...at( 0, 0.2, 0.5 ), ...at( 0, 0.4, 0.5 ) ) );
 
 } );
 

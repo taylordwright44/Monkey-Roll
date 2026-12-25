@@ -1,0 +1,9 @@
+// What someone plays with, as a small picture by their name: a controller, a mouse and keyboard, thumbs on the sticks, or a phone that's tilted.
+const DRAWN = {
+	pad: [ 'Controller', '<path d="M7 6h10a5 5 0 0 1 4.9 4.1l.9 5.2a2.8 2.8 0 0 1-4.9 2.2L16 15.5H8l-1.9 2a2.8 2.8 0 0 1-4.9-2.2l.9-5.2A5 5 0 0 1 7 6z" fill="currentColor"/><path d="M8 8.5v4M6 10.5h4" stroke="var(--cut)" stroke-width="1.6"/><circle cx="15" cy="11.8" r="1.1" fill="var(--cut)"/><circle cx="17.5" cy="9.3" r="1.1" fill="var(--cut)"/>' ],
+	keys: [ 'Mouse and keyboard', '<rect x="1" y="8" width="14" height="10" rx="2" fill="currentColor"/><path d="M3.5 11h1.5M7.2 11h1.5M11 11h1.5M4.5 15h7" stroke="var(--cut)" stroke-width="1.6"/><rect x="16.8" y="7" width="6.4" height="11" rx="3.2" fill="currentColor"/><path d="M20 9v2.5" stroke="var(--cut)" stroke-width="1.5"/>' ],
+	touch: [ 'Thumb sticks', '<rect x="1" y="5" width="22" height="14" rx="3" fill="currentColor"/><circle cx="7" cy="12" r="3.2" fill="var(--cut)"/><circle cx="17" cy="12" r="3.2" fill="var(--cut)"/><circle cx="7" cy="11" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/>' ],
+	tilt: [ 'Tilting the phone', '<g transform="rotate(-24 12 12)"><rect x="3.5" y="7" width="17" height="10" rx="2" fill="currentColor"/><rect x="6.5" y="9" width="11" height="6" fill="var(--cut)"/></g><path d="M2 17.5a10 10 0 0 0 5 4.3M22 6.5a10 10 0 0 0-5-4.3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>' ]
+};
+/** its picture, as HTML; nothing for what isn't one (it comes from other players) */
+export const controlsIcon = ( k ) => ( Object.hasOwn( DRAWN, k ?? '' ) ? `<svg class="with" viewBox="0 0 24 24" role="img" aria-label="${ DRAWN[ k ][ 0 ] }"><title>${ DRAWN[ k ][ 0 ] }</title>${ DRAWN[ k ][ 1 ] }</svg>` : '' );
