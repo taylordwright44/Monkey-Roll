@@ -28,6 +28,11 @@ test( 'tilt to roll: the top tipped away rolls ahead, from however it\'s held', 
 	for ( const held of [ 0, 45, 90, 175 ] ) { const r = ( d ) => rollOf( ( held + d ) * D, held * D ); assert.equal( Math.abs( r( 2 ) ), 0 ); near( r( - 20 ), 1 ); near( r( 20 ), - 1 ); near( r( - 60 ), 1 ); assert.ok( r( - 10 ) > 0.3 && r( - 10 ) < 0.5 ); }
 
 } );
+test( 'tilt: tipped as far as is set for all of it, and rolling two thirds of that', () => {
+
+	for ( const tip of [ 10, 30, 60 ] ) { near( turnOf( tip * D, tip ), 1 ); assert.ok( turnOf( tip * 0.8 * D, tip ) < 0.95 ); near( rollOf( 0, tip * 2 / 3 * D, tip ), 1 ); assert.ok( rollOf( 0, tip * 0.5 * D, tip ) < 0.95 ); }
+
+} );
 test( 'watching: on and back, round at the ends; stays with who it was; the first when they\'re gone', () => {
 
 	const on = [ 'a', 'b', 'c' ].map( ( id ) => ( { id } ) ), w = ( id, step ) => watched( on, id, step )?.id;

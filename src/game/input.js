@@ -6,6 +6,7 @@
 //   input.touch   played with thumbs?   input.sticks = true while the two sticks should be there (if it is)
 //   input.wanted = true while a click on the picture should take the mouse;  input.lock(), input.unlock()
 //   input.gyro   turning, and rolling, by tipping the phone (tilt.js)
+//   input.bare = true   no sticks on the screen for what tilting does
 //   read().pick   while watching others: a left click (or a tap on the right half) is one on, a right click (the left half) one back
 //   input.onFree()   the player let the mouse go (Esc)
 import { createTilt } from './tilt.js';
@@ -63,7 +64,7 @@ export function createInput( el ) {
 		if ( e.pointerType === 'mouse' ) { touched = false; picked += e.button === 0 ? 1 : e.button === 2 ? - 1 : 0; if ( api.wanted && e.button === 0 ) lock(); return; }
 		touched = true; Object.assign( tap, { id: e.pointerId, t: e.timeStamp, x: e.clientX, y: e.clientY } );
 		const s = pads[ e.clientX < innerWidth / 2 ? 'left' : 'right' ];
-		if ( ! shown || s.id !== null ) return;
+		if ( ! shown || s.k.hidden || s.id !== null ) return;
 		// (not so near an edge that the thumb runs out of glass)
 		s.id = e.pointerId; s.x0 = Math.max( REACH, Math.min( innerWidth - REACH, e.clientX ) ); s.y0 = Math.max( REACH, Math.min( innerHeight - REACH, e.clientY ) );
 		s.k.classList.add( 'on' ); s.k.style.left = s.x0 + 'px'; s.k.style.top = s.y0 + 'px'; moved( s, e );
@@ -83,12 +84,19 @@ export function createInput( el ) {
 	const dead = ( v ) => ( Math.abs( v ) < 0.14 ? 0 : v );
 
 	const api = {
-		keys, lock, gyro, wanted: false, speed: 1, onFree: null,
+		keys, lock, gyro, bare: false, wanted: false, speed: 1, onFree: null,
 		get locked() { return held; },
 		/** worth telling them to click? */
 		get offer() { return canLock && ! held && ! api.touch; },
 		get touch() { return phone.matches || touched; },
-		set sticks( v ) { v &&= api.touch; if ( v === shown ) return; shown = v; if ( v ) gyro.level(); for ( const s of Object.values( pads ) ) { letGo( s ); s.k.hidden = ! v; } },
+		set sticks( v ) {
+
+			v &&= api.touch; if ( v && ! shown ) gyro.level(); shown = v;
+			// (put away, only while tilting really does what the stick would)
+			const bare = api.bare && gyro.state === 'on';
+			for ( const [ side, s ] of Object.entries( pads ) ) { const h = ! v || bare && ( side === 'right' || gyro.rolls ); if ( h !== s.k.hidden ) { letGo( s ); s.k.hidden = h; } }
+
+		},
 		/** just let go by Esc (the same press may arrive as a key too) */
 		get justFreed() { return performance.now() - freed < 250; },
 		unlock() { if ( document.pointerLockElement ) { mine = true; document.exitPointerLock(); } },
@@ -101,7 +109,7 @@ export function createInput( el ) {
 			x += dead( pads.left.x ); y += dead( pads.left.y );
 			const lx = dead( pads.right.x ), ly = dead( pads.right.y ); // (gently near the middle)
 			turn -= lx * Math.abs( lx ) ** 0.6 * 2.9 * dt * api.speed; tilt -= ly * Math.abs( ly ) ** 0.6 * 1.5 * dt * api.speed;
-			if ( shown ) { turn -= gyro.turn * 2.9 * dt * api.speed; y += gyro.roll; }
+			if ( shown ) { turn -= gyro.turn * 2.9 * dt; y += gyro.roll; }
 			for ( const p of navigator.getGamepads?.() ?? [] ) if ( p?.connected && p.axes.length > 1 ) { x += dead( p.axes[ 0 ] ); y -= dead( p.axes[ 1 ] ); turn -= dead( p.axes[ 2 ] ?? 0 ) * 2.6 * dt; tilt += dead( p.axes[ 3 ] ?? 0 ) * 1.6 * dt; const now = { jump: !! p.buttons[ 0 ]?.pressed, boost: !! ( p.buttons[ 1 ]?.pressed || p.buttons[ 2 ]?.pressed ) }; for ( const q in now ) { if ( now[ q ] && ! padWas[ q ] ) asked[ q ] = true; padWas[ q ] = now[ q ]; } }
 			const l = Math.max( 1, Math.hypot( x, y ) );
 			const { jump, boost } = asked; asked.jump = asked.boost = false; const pick = picked; picked = 0;

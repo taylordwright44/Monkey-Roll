@@ -41,7 +41,7 @@ export function createGame( { engine, models, input, me } ) {
 	let stage = null, C = null, at = '', st = 'wait', stT = 0, ghost = 0, acc = 0, asked = new Set(), playground = new Map(), wasPhase = '', beep = 9, face = 0;
 	const power = { hop: 0, wait: 0, on: 0, puff: 0, pad: 0, flung: 0 }; // s: a jump still wanted; till the next boost; boosting still; till the next puff; a pad's; thrown by a mine
 	const bumps = createBumps( { send: ( id, d ) => net?.session.sendDirect( id, d ) } );
-	const cam = { leans: true /* (the view tips as she steers: a setting, it makes some people sick) */, yaw: 0, y: 0, pitch: PITCH, clear: 1, wide: 0, head: null, turn: new THREE.Quaternion(), up: new THREE.Vector3( 0, 1, 0 ), on: new THREE.Vector3( 0, 0, 1 ), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true, watch: null };
+	const cam = { leans: 1 /* (how much the view tips as she steers: a setting, it makes some people sick) */, yaw: 0, y: 0, pitch: PITCH, clear: 1, wide: 0, head: null, turn: new THREE.Quaternion(), up: new THREE.Vector3( 0, 1, 0 ), on: new THREE.Vector3( 0, 0, 1 ), pos: new THREE.Vector3(), look: new THREE.Vector3(), snap: true, watch: null };
 	const place = () => {
 
 		const order = net ? [ ...net.session.members ].sort( ( p, q ) => p.order - q.order ).findIndex( ( m ) => m.id === net.session.me ) : 0, s = startSpot( stage, Math.max( 0, order ) );
@@ -265,7 +265,7 @@ export function createGame( { engine, models, input, me } ) {
 		// (on a wall or a ceiling it leans over with the ball: its up is the track's)
 		cam.up.lerp( v3.fromArray( b.ride && ! cam.watch && ! drop ? b.up : [ 0, 1, 0 ] ), Math.min( 1, dt * ( b.ride ? 10 : 4 ) ) ); if ( cam.up.lengthSq() < 0.02 ) cam.up.set( 0.3, 0.1, 0 ); cam.up.normalize();
 		if ( over ) cam.up.copy( Y ).applyQuaternion( cam.turn );
-		const pk = pitch - ( cam.watch || ! cam.leans ? 0 : tip.y * 0.1 ), cy = Math.cos( cam.yaw ), sy = Math.sin( cam.yaw ), U = cam.up;
+		const pk = pitch - ( cam.watch ? 0 : tip.y * 0.1 * cam.leans ), cy = Math.cos( cam.yaw ), sy = Math.sin( cam.yaw ), U = cam.up;
 		// (forward: the way it's turned to; on a track, that far round from the way the track goes, over the top of a loop too)
 		if ( b.ride && ! cam.watch && ! drop ) fwd.fromArray( b.way ).applyAxisAngle( v3.fromArray( b.up ), Math.atan2( Math.sin( cam.yaw - Math.atan2( b.head[ 0 ], b.head[ 1 ] ) ), Math.cos( cam.yaw - Math.atan2( b.head[ 0 ], b.head[ 1 ] ) ) ) ); else fwd.set( sy, 0, cy );
 		if ( over ) { fwd.applyQuaternion( cam.turn ); cam.off = 0; }
@@ -281,7 +281,7 @@ export function createGame( { engine, models, input, me } ) {
 			camera.position.set( eye.x + ( to.x - eye.x ) * cam.clear, eye.y + ( to.y - eye.y ) * cam.clear, eye.z + ( to.z - eye.z ) * cam.clear );
 
 		}
-		upv.copy( U ).applyAxisAngle( on, cam.watch || ! cam.leans ? 0 : tip.x * 0.15 );
+		upv.copy( U ).applyAxisAngle( on, cam.watch ? 0 : tip.x * 0.15 * cam.leans );
 		camera.up.copy( upv );
 		if ( ! still ) { const k = title ? 0.28 : 0.75; camera.lookAt( v3.set( tx + U.x * k, ( drop ? y : cam.y ) + U.y * k, tz + U.z * k ) ); }
 		// (going fast, or whoever's watched is: speedfx.js)

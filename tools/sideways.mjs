@@ -3,7 +3,7 @@
 import { openChrome, sleep } from './chrome.mjs';
 const out = process.argv.find( ( a ) => a.startsWith( '--out=' ) )?.slice( 6 ), bad = [], W = 390, H = 844;
 const ok = ( v, what ) => { console.log( ( v ? '  ok   ' : '  FAIL ' ) + what ); if ( ! v ) bad.push( what ); };
-const c = await openChrome( { size: '900,900', limit: 110, soft: true, flags: [ '--mute-audio' ] } );
+const c = await openChrome( { size: '900,900', limit: 140, soft: true, flags: [ '--mute-audio' ] } );
 try {
 
 	const t = await c.tab( 'about:blank' ), size = ( w, h ) => t.send( 'Emulation.setDeviceMetricsOverride', { width: w, height: h, screenWidth: w, screenHeight: h, deviceScaleFactor: 1, mobile: true, screenOrientation: w < h ? { type: 'portraitPrimary', angle: 0 } : { type: 'landscapePrimary', angle: 90 } } );
@@ -31,8 +31,19 @@ try {
 	await tap( '#menu-btn' ); await tap( '[data-a=gyroRoll]' ); await shot( 'rolls' ); await tilt( 0, - 45 ); await tap( '[data-a=resume]' ); await sleep( 200 );
 	const rolled = async ( gamma ) => { await tilt( 0, gamma ); await sleep( 500 ); await g( `Object.assign( __mr.G.ball, { vx: 0, vz: 0 }, __mr.G.hud.stage.start, { y: __mr.G.hud.stage.start.y + 0.5 } ), __mr.G.cam.yaw = 0, 1` ); await sleep( 600 ); return g( '__mr.G.ball.vz' ); };
 	const f = await rolled( - 25 ), l = await rolled( - 45 ), r = await rolled( - 65 ); ok( f > 0.8 && Math.abs( l ) < 0.1 && r < - 0.8, `tipped away, level, towards you: ${ [ f, l, r ].map( ( q ) => q.toFixed( 1 ) ) } m/s` ); await tilt( 0, - 45 );
+	// the settings: all of it in the menu, on the screen, and doing what they say
+	const range = ( k, v ) => g( `( ( r ) => { r.value = ${ v }; r.dispatchEvent( new Event( 'input' ) ); } )( document.querySelector( '[data-g=${ k }]' ) ), 1` );
+	await tap( '#menu-btn' ); await tap( '[data-a=bare]' ); await g( `document.querySelector( '[data-g=turn]' ).scrollIntoView(), 1` ); await shot( 'sliders' );
+	ok( await g( `[ ...document.querySelectorAll( '.gyro-on' ) ].every( ( e ) => ! e.hidden && e.scrollWidth <= e.clientWidth + 1 )` ), 'the sliders are there, and fit' );
+	await range( 'turn', 0.5 ); await range( 'tip', 60 ); ok( await tilt( 60, 0 ) === 0.5 && await tilt( 30, 0 ) < 0.3, 'half as strong, and tipped twice as far for it' ); await range( 'turn', 1 ); await range( 'tip', 30 );
+	await tilt( 0, - 45 ); await tap( '[data-a=resume]' ); await range( 'roll', 0.4 ); const weak = await rolled( - 25 ); ok( weak > 0.3 && weak < f * 0.6, `forward and back weaker: ${ weak.toFixed( 1 ) } m/s` ); await tilt( 0, - 45 ); await range( 'roll', 1 );
+	const sticks = () => g( `[ 'left', 'right' ].map( ( s ) => ! document.querySelector( '.stick.' + s ).hidden ).join()` ); ok( await sticks() === 'false,false', 'the sticks put away' ); await shot( 'bare' );
+	await g( `__mr.G.input.gyro.rolls = false, 1` ); await sleep( 200 ); ok( await sticks() === 'true,false', 'turning only: the left one is back' ); await g( `__mr.G.input.gyro.rolls = true, __mr.G.input.gyro.stop(), 1` ); await sleep( 200 ); ok( await sticks() === 'true,true', 'no tilt: both are' ); await g( `void __mr.G.input.gyro.start( true ), 1` ).catch( () => {} );
+	ok( await t.ev( `( () => { const e = new Event( 'beforeinstallprompt', { cancelable: true } ); e.prompt = async () => { window.prompted = true; }; dispatchEvent( e ); return e.defaultPrevented; } )()` ), 'the browser\'s offer to install is kept' );
+	await g( `__mr.G.full.install === 'ask' && document.querySelector( '[data-a=install]' ).click(), 1` ); ok( await t.ev( 'window.prompted === true' ), 'and the menu\'s button asks it' );
 	// the phone turned, or locked wide: the frame just fills it, the game going on
 	turned = false; await size( H, W ); await sleep( 600 ); ok( await t.ev( `! sideways.turned && document.querySelector( 'iframe' ).style.transform === 'none'` ) && await g( `innerWidth === ${ H } && innerHeight === ${ W } && __mr.G.M.state.phase === 'play'` ), 'held sideways: it fills the screen, the game goes on' );
+	await tap( '#menu-btn' ); await tap( '[data-a=gyro]' ); if ( await g( `__mr.G.input.gyro.state === 'off'` ) ) await tap( '[data-a=gyro]' ); await tilt( 0, 0 );
 	ok( await tilt( 20, 0 ) > 0.3 && await tilt( - 20, 0 ) < - 0.3, 'and tilting is still the right way' );
 	const e = t.log.filter( ( l ) => ! /GPU stall|WebGPU is not available/i.test( l ) ); ok( ! e.length, 'no errors ' + e.slice( 0, 2 ).join( ' | ' ) );
 

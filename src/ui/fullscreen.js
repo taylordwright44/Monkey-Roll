@@ -2,6 +2,7 @@
 // first one anywhere does it, and the buttons that start things; whoever leaves it (a swipe) isn't pulled back in by just playing on. An iPhone's
 // Safari has none for a page: there it opens without bars from the Home Screen (index.html, manifest.webmanifest), and sideways.js alone makes it wide.
 //   full.can     could it go full screen here?   full.home   an iPhone that isn't running it from there: worth a word
+//   full.install   'ask' (the browser would put it on the phone: full.add(), from a tap), 'menu' (only its own menu can), or null (it's there, or no phone)
 //   full.wanted = v   the player's own say, kept
 import { outerPage } from './outer.js';
 
@@ -19,6 +20,8 @@ export function createFullscreen( { isTouch, saved, save } ) {
 	const full = {
 		can: !! ask && ! app,
 		home: ! ask && ! app && /iPhone|iPod/.test( navigator.userAgent ),
+		get install() { return app || outer.installed ? null : outer.installer ? 'ask' : /Android/.test( navigator.userAgent ) ? 'menu' : null; },
+		async add() { const e = outer.installer; if ( ! e ) return; outer.installer = null; try { await e.prompt(); } catch { /* (it can be asked just once: the browser hands out another) */ } },
 		get on() { return on(); },
 		get wanted() { return wanted; },
 		set wanted( v ) { wanted = v; save( 'full', v ); if ( v ) go(); else if ( on() ) Promise.resolve( leave.call( doc ) ).catch( () => {} ); }
