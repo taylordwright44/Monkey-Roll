@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lean, turnOf, pitchOf, rollOf } from '../src/game/tilt.js';
+import { steer, meant } from '../src/game/steer.js';
+import { newBall } from '../src/game/physics.js';
 import { watched } from '../src/game/watch.js';
 import { createChatLog } from '../src/ui/chatlog.js';
 
@@ -49,5 +51,23 @@ test( 'chat: kept for the same game, not another; capped; dropped after a day; r
 	for ( let i = 0; i < 250; i ++ ) a.add( 'Ann', 'n' + i, '#fff' ); const l = make().open( 'AB12' ); assert.equal( l.length, a.KEPT ); assert.equal( l.at( - 1 )[ 1 ], 'n249' );
 	t += 24 * 3600e3; assert.deepEqual( make().open( 'AB12' ), [] );
 	box.chat = JSON.stringify( { code: 'AB12', at: t, lines: [ 1, [ 'a' ], [ 'a', 'b', {} ], [ 'a', 'b', 'c' ] ] } ); assert.deepEqual( make().open( 'AB12' ), [ [ 'a', 'b', 'c' ] ] );
+
+} );
+test( 'steering a phone: the ball comes round to the way it\'s meant to go as fast as it was; not when that\'s braking', () => {
+
+	const go = ( want, push, sec, o = {}, C = [] ) => { const b = Object.assign( newBall(), { vz: 8 }, o ); for ( let i = 0; i < sec * 120; i ++ ) steer( C, b, want, i / 120, 1 / 120, push ); return b; }, way = ( b ) => Math.atan2( b.vx, b.vz ), v = ( b ) => Math.hypot( b.vx, b.vz );
+	const b = go( 1, 1, 0.5 ); assert.ok( Math.abs( way( b ) - 1 ) < 0.05 ); near( v( b ), 8 );
+	const q = go( 1, 0, 0.5 ); assert.ok( Math.abs( way( q ) - 1 ) < 0.05, 'just rolling, too' );
+	near( way( go( Math.PI, 1, 1 ) ), 0 ); near( go( 0, - 1, 1 ).vz, 8 ); // (against it: that slows it, the floor does that)
+	const r = go( 0.5, - 1, 1, { vz: - 8 } ); assert.ok( Math.abs( Math.atan2( - r.vx, - r.vz ) - 0.5 ) < 0.05, 'backwards: straight back' );
+	assert.ok( Math.abs( way( go( 1, 1, 0.1, { vz: 25 } ) ) ) < 0.2, 'very fast: only so hard' );
+	for ( const o of [ { ride: 1 }, { loop: true } ] ) near( go( 1, 1, 1, o ).vz, 8 );
+	const C = [ { g: { move: ( T ) => ( { x: 3 * T, y: 0, z: 0 } ), x: 0, y: 0, z: 0, yaw: 0 } } ], p = go( 1, 1, 1, { vx: 3, vz: 0, on: 0 }, C ); assert.ok( Math.abs( p.vx - 3 ) < 0.1 && Math.abs( p.vz ) < 0.1, 'standing on something that moves: not off it' );
+
+} );
+test( 'steering a phone: which way is meant', () => {
+
+	assert.deepEqual( meant( 1, 0, 1, true ), { want: 1, push: 1 } ); assert.deepEqual( meant( 1, 0, - 0.5, true ), { want: 1, push: - 1 } ); assert.deepEqual( meant( 1, 0, 0, true ), { want: 1, push: 0 } );
+	assert.equal( meant( 1, 0, 0, false ), null ); near( meant( 0, 1, 0, false ).want, - Math.PI / 2 ); near( meant( 0, 1, 1, true ).want, - Math.PI / 4 );
 
 } );

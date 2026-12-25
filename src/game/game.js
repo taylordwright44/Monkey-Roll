@@ -9,6 +9,7 @@ import { createFx } from '../render/fx.js';
 import { COURSES, getStage } from './levels.js';
 import { startSpot } from './stage.js';
 import { COLORS } from './colors.js';
+import { steer, meant } from './steer.js';
 import { watched } from './watch.js';
 import { createCollider, newBall, stepBall, throughGoal, clearWay, jumpBall, boostBall, toFrame, fallen, R, DT } from './physics.js';
 import { createMatch, READY } from './match.js';
@@ -81,7 +82,7 @@ export function createGame( { engine, models, input, me } ) {
 			return;
 
 		}
-		const turned = !! b.frame; stepBall( C, b, lean, T );
+		const turned = !! b.frame; if ( way ) steer( C, b, way.want, T, DT, way.push ); stepBall( C, b, lean, T );
 		if ( b.spun ) { // (down is down again, but its frame had turned about: the same way on, as the world has it)
 
 			face += b.spun; cam.yaw += b.spun; mine.yaw += b.spun; cam.turn.multiply( quat.setFromAxisAngle( Y, - b.spun ) ); b.spun = 0;
@@ -111,7 +112,7 @@ export function createGame( { engine, models, input, me } ) {
 
 	}
 	// (what my monkey just did, for the others to see: a number that's new each time, the act its last two bits)
-	let deed = 0;
+	let deed = 0, way = null; // (way: where a phone's player means to go)
 	const does = ( act ) => { mine.play( act ); deed = ( ( deed >> 2 ) + 1 & 1023 ) << 2 | act; };
 	const knocked = ( h ) => { if ( h > 2.5 ) does( ACT.hit ); sound.knock( h + 3 ); fx.burst( b.x, b.y + 0.3, b.z, { n: 10, speed: 5, colors: [ me.color, 0xffffff ] } ); };
 
@@ -153,6 +154,8 @@ export function createGame( { engine, models, input, me } ) {
 
 		}
 
+		// (on a phone the ball goes round with the view, as in Fall Guys: steer.js. Not while thrown about, or round a loop)
+		way = go && input.touch && ! power.flung && cam.wide < 0.2 ? meant( cam.yaw, ix, iy, input.gyro.state === 'on' ) : null;
 		// ---- the ball, 120 steps a second
 		const free = S.phase !== 'ready' || title, solid = [];
 		if ( net && S.opts.collide && st === 'roll' && ! ghost && ( S.phase === 'lobby' || S.phase === 'play' ) ) for ( const o of net.others.values() ) if ( o.st?.s === 0 && o.st.n === S.n && o.shown && ! o.away ) solid.push( { id: o.id, ...o.shown } );

@@ -31,6 +31,9 @@ try {
 	await tap( '#menu-btn' ); await tap( '[data-a=gyroRoll]' ); await shot( 'rolls' ); await tilt( 0, - 45 ); await tap( '[data-a=resume]' ); await sleep( 200 );
 	const rolled = async ( gamma ) => { await tilt( 0, gamma ); await sleep( 500 ); await g( `Object.assign( __mr.G.ball, { vx: 0, vz: 0 }, __mr.G.hud.stage.start, { y: __mr.G.hud.stage.start.y + 0.5 } ), __mr.G.cam.yaw = 0, 1` ); await sleep( 600 ); return g( '__mr.G.ball.vz' ); };
 	const f = await rolled( - 25 ), l = await rolled( - 45 ), r = await rolled( - 65 ); ok( f > 0.8 && Math.abs( l ) < 0.1 && r < - 0.8, `tipped away, level, towards you: ${ [ f, l, r ].map( ( q ) => q.toFixed( 1 ) ) } m/s` ); await tilt( 0, - 45 );
+	// (rolling, and turned: the ball goes round with the view, not on the old way)
+	await tilt( 0, - 45 ); await g( `Object.assign( __mr.G.ball, { vx: 0, vz: 6 }, __mr.G.hud.stage.start, { y: __mr.G.hud.stage.start.y + 0.5 } ), __mr.G.cam.yaw = 0, 1` ); await tilt( 14, - 45 ); await sleep( 500 );
+	const w = await g( `( { v: Math.hypot( __mr.G.ball.vx, __mr.G.ball.vz ), way: Math.atan2( __mr.G.ball.vx, __mr.G.ball.vz ), yaw: __mr.G.cam.yaw } )` ); ok( w.yaw < - 0.1 && Math.abs( w.way - w.yaw ) < 0.35 && w.v > 3.5, `tilted while rolling: the ball turns too (view ${ w.yaw.toFixed( 2 ) }, ball ${ w.way.toFixed( 2 ) } rad, ${ w.v.toFixed( 1 ) } m/s)` ); await tilt( 0, - 45 );
 	// the settings: all of it in the menu, on the screen, and doing what they say
 	const range = ( k, v ) => g( `( ( r ) => { r.value = ${ v }; r.dispatchEvent( new Event( 'input' ) ); } )( document.querySelector( '[data-g=${ k }]' ) ), 1` );
 	await tap( '#menu-btn' ); await tap( '[data-a=bare]' ); await g( `document.querySelector( '[data-g=turn]' ).scrollIntoView(), 1` ); await shot( 'sliders' );
