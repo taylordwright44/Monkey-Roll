@@ -18,12 +18,16 @@ try {
 	const touch = ( type, ...p ) => t.send( 'Input.dispatchTouchEvent', { type, touchPoints: p } );
 	const tap = async ( s ) => { await g( `document.querySelector( ${ JSON.stringify( s ) } ).scrollIntoView( { block: 'center' } ), 1` ); const [ x, y ] = await g( `( ( b ) => [ b.left + b.width / 2, b.top + b.height / 2 ] )( document.querySelector( ${ JSON.stringify( s ) } ).getBoundingClientRect() )` ); await touch( 'touchStart', at( x, y ) ); await touch( 'touchEnd' ); await sleep( 350 ); };
 	ok( await g( `innerWidth === ${ H } && innerHeight === ${ W } && document.body.classList.contains( 'touch' )` ), 'held upright: the game is wide' ); await shot( 'title' );
+	ok( await g( `! window.asked && __mr.G.input.gyro.state === 'tap'` ), 'tilting is the usual, but nothing\'s asked before a tap' );
 	await tap( '#menu-btn' ); ok( await g( `! document.querySelector( '#menu' ).hidden` ), 'a tap lands on the button it\'s on' ); ok( await t.ev( '!! document.fullscreenElement' ), 'and the first one goes full screen' );
 	const tilt = ( beta, gamma ) => g( `dispatchEvent( new DeviceOrientationEvent( 'deviceorientation', { alpha: 0, beta: ${ beta }, gamma: ${ gamma } } ) ), __mr.G.input.gyro.turn + 0` );
-	await tap( '[data-a=gyro]' ); await tilt( 0, 0 ); await sleep( 200 ); ok( await g( `window.asked === 1 && __mr.G.input.gyro.state === 'on' && document.querySelector( '[data-a=gyro]' ).ariaChecked === 'true'` ), 'the tilt switch: asked from the tap, and on' ); await shot( 'menu' );
+	await tilt( 0, 0 ); await sleep( 200 ); ok( await g( `window.asked === 1 && __mr.G.input.gyro.state === 'on'` ), 'the first tap asked, and it\'s on' );
+	await tap( '[data-a=gyro]' ); ok( await g( `__mr.G.input.gyro.state === 'off'` ), 'the switch turns it off' );
+	await tap( '[data-a=gyro]' ); await tilt( 0, 0 ); await sleep( 200 ); ok( await g( `window.asked === 2 && __mr.G.input.gyro.state === 'on' && document.querySelector( '[data-a=gyro]' ).ariaChecked === 'true'` ), 'and on again' ); await shot( 'menu' );
 	// (the picture's right is the phone's bottom: its top lifted, the picture's right edge dips)
 	ok( await tilt( 20, 0 ) > 0.3 && await tilt( - 20, 0 ) < - 0.3 && Math.abs( await tilt( 0, 0 ) ) < 1e-9 && Math.abs( await tilt( 0, - 40 ) ) < 1e-9, 'tilts right, left and not at all' );
 	await tap( '[data-a=resume]' ); await tap( '[data-a=solo]' ); await tap( '[data-a=start]' ); await g( '1' ); await t.until( `${ F }.__mr.G.M.state.phase === 'play'`, 30000 ); await sleep( 400 );
+	ok( await g( `[ ...document.querySelectorAll( '.stick' ) ].every( ( s ) => s.hidden )` ), 'tilting: no sticks' ); await g( `localStorage.removeItem( 'x' ), __mr.G.input.bare = false, __mr.G.input.gyro.rolls = false, 1` ); await sleep( 200 );
 	await touch( 'touchStart', at( 90, 300 ) ); await touch( 'touchMove', at( 90, 240 ) ); await sleep( 900 ); const v = await g( `( { z: __mr.G.ball.vz, x: __mr.G.ball.vx } )` ); await shot( 'stage' ); await touch( 'touchEnd' );
 	ok( v.z > 1.2 && Math.abs( v.x ) < 0.6, `left thumb up the picture: rolls ahead (${ v.z.toFixed( 1 ) }, ${ v.x.toFixed( 1 ) } m/s)` );
 	const yaw = () => g( '__mr.G.cam.yaw' ), a = await yaw(); await tilt( 30, 0 ); await sleep( 700 ); const b = await yaw(); ok( b < a - 0.1, `tilted right: turns right (${ ( b - a ).toFixed( 2 ) } rad)` ); await tilt( 0, 0 );

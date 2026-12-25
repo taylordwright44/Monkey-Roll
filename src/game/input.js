@@ -7,6 +7,7 @@
 //   input.wanted = true while a click on the picture should take the mouse;  input.lock(), input.unlock()
 //   input.gyro   turning, and rolling, by tipping the phone (tilt.js)
 //   input.bare = true   no sticks on the screen for what tilting does
+//   read().steer   how hard the phone's tipped to a side (it's in .turn already)
 //   read().pick   while watching others: a left click (or a tap on the right half) is one on, a right click (the left half) one back
 //   input.onFree()   the player let the mouse go (Esc)
 import { createTilt } from './tilt.js';
@@ -116,7 +117,7 @@ export function createInput( el ) {
 			for ( const p of navigator.getGamepads?.() ?? [] ) if ( p?.connected && p.axes.length > 1 ) { x += dead( p.axes[ 0 ] ); y -= dead( p.axes[ 1 ] ); turn -= dead( p.axes[ 2 ] ?? 0 ) * 2.6 * dt; tilt += dead( p.axes[ 3 ] ?? 0 ) * 1.6 * dt; const now = { jump: !! p.buttons[ 0 ]?.pressed, boost: !! ( p.buttons[ 1 ]?.pressed || p.buttons[ 2 ]?.pressed ) }; for ( const q in now ) { if ( now[ q ] && ! padWas[ q ] ) asked[ q ] = true; padWas[ q ] = now[ q ]; } }
 			const l = Math.max( 1, Math.hypot( x, y ) );
 			const { jump, boost } = asked; asked.jump = asked.boost = false; const pick = picked; picked = 0;
-			return { x: x / l, y: y / l, turn, tilt, jump, boost, pick };
+			return { x: x / l, y: y / l, turn, tilt, jump, boost, pick, steer: shown ? Math.max( - 1, Math.min( 1, gyro.turn ) ) : 0 };
 
 		}
 	};

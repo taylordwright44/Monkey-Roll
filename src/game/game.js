@@ -9,7 +9,7 @@ import { createFx } from '../render/fx.js';
 import { COURSES, getStage } from './levels.js';
 import { startSpot } from './stage.js';
 import { COLORS } from './colors.js';
-import { steer, meant } from './steer.js';
+import { steer, meant, TURN } from './steer.js';
 import { watched } from './watch.js';
 import { createCollider, newBall, stepBall, throughGoal, clearWay, jumpBall, boostBall, toFrame, fallen, R, DT } from './physics.js';
 import { createMatch, READY } from './match.js';
@@ -135,8 +135,10 @@ export function createGame( { engine, models, input, me } ) {
 		if ( S.phase === 'ready' ) input.gyro.level(); // (however the phone's held as it starts: that's level)
 		// ---- tipping the floor
 		const inp = input.read( dt ), go = ! title && ( S.phase === 'lobby' || S.phase === 'play' ) && st === 'roll';
+		// (on a track there's no turning, only across it: a phone tipped to a side goes that way, not the camera)
+		const across = b.ride && go ? inp.steer : 0; if ( across ) inp.turn += input.gyro.turn * TURN * dt;
 		// (held to a track: forward is on along it, wherever the camera has got to)
-		const ahead = b.ride ? Math.atan2( b.head[ 0 ], b.head[ 1 ] ) : cam.yaw, s = Math.sin( ahead ), c = Math.cos( ahead ), ix = go ? inp.x : 0, iy = go ? inp.y : 0, k = Math.min( 1, dt * 12 );
+		const ahead = b.ride ? Math.atan2( b.head[ 0 ], b.head[ 1 ] ) : cam.yaw, s = Math.sin( ahead ), c = Math.cos( ahead ), ix = go ? Math.max( - 1, Math.min( 1, inp.x + across ) ) : 0, iy = go ? inp.y : 0, k = Math.min( 1, dt * 12 );
 		tip.x += ( ix - tip.x ) * k; tip.y += ( iy - tip.y ) * k;
 		b.look = cam.yaw; // (where down has turned, all of it's as the ball has it: physics.js's frame)
 		lean.x = s * tip.y - c * tip.x; lean.z = c * tip.y + s * tip.x;

@@ -40,7 +40,10 @@ try {
 	say( 'Fetching the monkeys' );
 	const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } );
 	await G.warm( say );
-	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); input.gyro.rolls = saved( 'gyroRoll', false ); input.bare = saved( 'bare', false ); Object.assign( input.gyro.set, saved( 'gyroSet', {} ) ); if ( saved( 'gyro', false ) && input.touch ) input.gyro.start( false ); G.cam.leans = + saved( 'leans', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ); // (it was on or off once)
+	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); input.gyro.rolls = saved( 'gyroRoll', true ); input.bare = saved( 'bare', true ); Object.assign( input.gyro.set, saved( 'gyroSet', {} ) );
+	// (a phone is tilted, unless its player said not to; one that gives no tilt has its sticks: input.js)
+	if ( saved( 'gyro', true ) && input.touch ) input.gyro.start( false );
+	 G.cam.leans = + saved( 'leans', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ); // (it was on or off once)
 	 engine.speedFx.enabled = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
 	const music = createMusic(); music.volume = saved( 'music', MUSIC );
 	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );

@@ -240,7 +240,7 @@ export function createUI( { me, on } ) {
 			// ---- the big words
 			let w = '', sub = ''; const watching = h.watch ? `Watching ${ h.watch }${ h.others > 1 ? ( G.input.touch ? ' · tap a side to switch' : ' · click to switch' ) : '' }` : '';
 			if ( h.paused && ! title ) { w = 'Paused'; sub = 'Everyone is tabbed out'; }
-			else if ( h.phase === 'ready' ) { w = h.t < 1.9 ? h.stage.name : 'Ready'; }
+			else if ( h.phase === 'ready' ) { w = h.t < 1.9 ? h.stage.name : 'Ready'; if ( S.at === 0 && G.input.touch && G.input.gyro.state === 'on' ) sub = G.input.gyro.rolls ? 'Tip the phone to roll and steer. Sticks: in the menu' : 'Tip the phone to steer'; }
 			else if ( h.phase === 'play' && h.t < 0.9 ) w = 'Go!';
 			else if ( h.phase === 'play' && h.st === 'out' ) { w = 'Fall out!'; const n = S.opts.lives - ( mine?.f ?? 0 ); if ( S.opts.lives && n > 0 ) sub = n === 1 ? 'Last life' : `${ n } lives left`; }
 			else if ( h.phase === 'play' && h.st === 'dead' && h.stT < 2 ) { w = 'Out of lives!'; sub = watching; }

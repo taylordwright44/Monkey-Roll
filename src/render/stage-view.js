@@ -67,6 +67,36 @@ function bananaGeometry() {
 
 }
 
+// a bunch: five from one stem, side by side, bowed outward, their tips coming back in
+function bunchGeometry() {
+
+	const pos = [], col = [], index = [], N = 11, M = 7, YELLOW = [ 1, 0.8, 0.08 ], GREEN = [ 0.62, 0.72, 0.12 ], BROWN = [ 0.28, 0.17, 0.05 ];
+	const tube = ( at, thick, color ) => {
+
+		const first = pos.length / 3;
+		for ( let i = 0; i <= N; i ++ ) {
+
+			const t = i / N, p = at( t ), d = at( Math.min( 1, t + 0.01 ) ).sub( at( Math.max( 0, t - 0.01 ) ) ).normalize(), a = new THREE.Vector3( 0, 0, 1 ).applyAxisAngle( new THREE.Vector3( 0, 1, 0 ), at.turn ?? 0 ).cross( d ).normalize(), b = d.clone().cross( a );
+			for ( let k = 0; k < M; k ++ ) { const w = k / M * Math.PI * 2, q = p.clone().addScaledVector( a, Math.cos( w ) * thick( t ) ).addScaledVector( b, Math.sin( w ) * thick( t ) ); pos.push( q.x, q.y, q.z ); col.push( ...color( t ) ); }
+
+		}
+		for ( let i = 0; i < N; i ++ ) for ( let k = 0; k < M; k ++ ) { const a = first + i * M + k, b = first + i * M + ( k + 1 ) % M; index.push( a, b, a + M, b, b + M, a + M ); }
+		for ( let k = 1; k < M - 1; k ++ ) { const e = first + N * M; index.push( first, first + k + 1, first + k, e, e + k, e + k + 1 ); }
+
+	};
+	for ( const [ turn, out, low ] of [ [ - 1.15, 0.9, 0.06 ], [ - 0.58, 1, 0 ], [ 0, 1.06, - 0.03 ], [ 0.58, 1, 0 ], [ 1.15, 0.9, 0.06 ] ] ) {
+
+		const at = ( t ) => { const a = 1.45 - 2.35 * t, r = - 0.06 + 0.5 * out * Math.cos( a ); return new THREE.Vector3( Math.sin( turn ) * r, 0.02 + low * t + 0.52 * Math.sin( a ), Math.cos( turn ) * r - 0.15 ); };
+		at.turn = turn; tube( at, ( t ) => 0.135 * ( t < 0.3 ? 0.42 + 0.58 * Math.sin( t / 0.3 * Math.PI / 2 ) : 1 - 0.72 * ( ( t - 0.3 ) / 0.7 ) ** 3.5 ), ( t ) => ( t > 0.93 ? BROWN : t < 0.12 ? GREEN : YELLOW ) );
+
+	}
+	tube( ( t ) => new THREE.Vector3( 0, 0.46 + 0.24 * t, - 0.17 - 0.07 * t * t ), ( t ) => 0.115 - 0.045 * t, ( t ) => ( t > 0.8 ? BROWN : GREEN ) );
+	const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) ); g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) ); g.setIndex( index );
+	g.computeVertexNormals();
+	return g;
+
+}
+
 function sign() {
 
 	const c = document.createElement( 'canvas' ), x = c.getContext( '2d' );
@@ -82,9 +112,9 @@ function sign() {
 export function createStageView( scene ) {
 
 	const mat = tileMaterial(), MAX = 64;
-	const bananas = new THREE.InstancedMesh( bananaGeometry(), toon( { colorNode: attribute( 'color', 'vec3' ), rim: 0.5 } ), MAX * 3 );
-	bananas.frustumCulled = false; bananas.castShadow = true;
-	scene.add( bananas );
+	const bananas = new THREE.InstancedMesh( bananaGeometry(), toon( { colorNode: attribute( 'color', 'vec3' ), rim: 0.5 } ), MAX );
+	const bunches = new THREE.InstancedMesh( bunchGeometry(), bananas.material, MAX );
+	for ( const m of [ bananas, bunches ] ) { m.frustumCulled = false; m.castShadow = true; scene.add( m ); }
 	// the goal: a sign over two posts (the posts: the stage's), a tape across
 	const goal = new THREE.Group(), white = toon( { color: 0xffffff } ), tex = sign();
 	const board = new THREE.Mesh( new THREE.BoxGeometry( 4.1, 0.95, 0.3 ), [ white, white, white, white, toon( { colorNode: texture( tex, uv() ).rgb } ), toon( { colorNode: texture( tex, uv() ).rgb } ) ] );
@@ -161,16 +191,17 @@ export function createStageView( scene ) {
 				p.mesh.matrixWorldNeedsUpdate = true;
 
 			}
-			let n = 0;
+			let n = 0, l = 0;
 			stage.bananas.forEach( ( b, i ) => {
 
-				if ( gone[ i ] || n >= MAX * 3 - 3 ) return;
+				if ( gone[ i ] || n >= MAX || l >= MAX ) return;
 				const a = now * 2.2 + i * 0.7, y = b.y + 0.08 * Math.sin( now * 3 + i );
 				if ( b.worth === 1 ) bananas.setMatrixAt( n ++, m4.compose( v.set( b.x, y, b.z ), q.setFromEuler( e.set( 0, a, 0.3 ) ), s.setScalar( 1 ) ) );
-				else for ( let k = 0; k < 3; k ++ ) bananas.setMatrixAt( n ++, m4.compose( v.set( b.x + Math.sin( a + k * 2.1 ) * 0.2, y + 0.1, b.z + Math.cos( a + k * 2.1 ) * 0.2 ), q.setFromEuler( e.set( 0.35, a + k * 2.1, 0.3, 'YXZ' ) ), s.setScalar( 1.45 ) ) );
+				else bunches.setMatrixAt( l ++, m4.compose( v.set( b.x, y + 0.1, b.z ), q.setFromEuler( e.set( 0, a, 0.12 ) ), s.setScalar( 1.15 ) ) );
 
 			} );
 			bananas.count = n; bananas.visible = n > 0; bananas.instanceMatrix.needsUpdate = true;
+			bunches.count = l; bunches.visible = l > 0; bunches.instanceMatrix.needsUpdate = true;
 
 		}
 	};
