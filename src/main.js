@@ -5,7 +5,8 @@ import { createFullscreen } from './ui/fullscreen.js';
 import { song } from './render/themes.js';
 import { createEngine } from './render/engine.js';
 import { loadModels } from './render/avatar.js';
-import { createGame, COLORS } from './game/game.js';
+import { createGame } from './game/game.js';
+import { COLORS, ownColor } from './game/colors.js';
 import { createInput } from './game/input.js';
 import { createUI } from './ui/ui.js';
 import { Session } from './net/session.js';
@@ -47,7 +48,10 @@ try {
 	const transport = () => ( q.get( 't' ) === 'loop' ? new LoopbackTransport( { lag: + ( q.get( 'lag' ) ?? 0 ) } ) : new NetlibTransport() );
 	const enter = ( s ) => {
 
-		online = s;
+		online = s; s.fit = ownColor;
+		// (someone had my colour: the host gave me another, for this game; the one I like stays saved)
+		const mine = s.member( s.me )?.look?.color, other = COLORS.includes( mine ) && mine !== me.color;
+		if ( other ) { me.color = mine; ui.redraw(); }
 		voice = createVoice( { transport: s.t, session: s } ); voice.volume = saved( 'voices', 1 ); voice.input = saved( 'mic', 'ptt' );
 		s.on( 'chat', ( id, text ) => { const o = G.net?.others.get( id ); ui.say( o?.name ?? '?', text, o?.color ); } );
 		s.on( 'request', ( id, r ) => ui.ask( r.name, () => s.accept( id ), () => s.deny( id ) ) );
@@ -59,6 +63,7 @@ try {
 		G.play( link( s, G.M ) );
 		s.setReady();
 		ui.status( '' ); ui.busy( false );
+		if ( other ) ui.say( '', 'Someone already has your color, so you got a new one' );
 
 	};
 	const failed = ( e ) => { ui.status( e?.message ? e.message[ 0 ].toUpperCase() + e.message.slice( 1 ) + '.' : 'Something went wrong.' ); ui.busy( false ); };

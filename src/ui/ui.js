@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { GAME_NAME, MAX_PLAYERS, saved, save } from '../game/name.js';
 import { COURSES } from '../game/levels.js';
 import { CHARACTERS } from '../game/characters.js';
-import { COLORS } from '../game/game.js';
+import { COLORS } from '../game/colors.js';
 import { MUSIC } from '../game/music.js';
 import { READY, RESULTS, MIX, COUNTS, LIVES } from '../game/match.js';
 

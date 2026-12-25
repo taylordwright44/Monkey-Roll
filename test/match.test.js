@@ -1,5 +1,7 @@
 // The match's rules, alone; then twelve players' sessions and matches over an in-memory network: one course played
 // through, with the host tabbing out and back in the middle of it
+import { MAX_PLAYERS } from '../src/game/name.js';
+import { COLORS, ownColor } from '../src/game/colors.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch, READY, RESULTS, PLACE, HURRY, MIX } from '../src/game/match.js';
@@ -107,11 +109,11 @@ test( 'twelve players: a stage played through, the host tabbing out in the middl
 	const hub = new Map(), P = [], settle = async () => { for ( let i = 0; i < 40; i ++ ) await null; };
 	const add = async ( k ) => {
 
-		const p = { vis: true, fire: () => {} }, t = new Wire( hub, 'p' + k ), o = { transport: t, name: 'P' + k, look: { color: '#ffffff' }, visibility: { get: () => p.vis, on: ( f ) => { p.fire = f; } } };
+		const p = { vis: true, fire: () => {} }, t = new Wire( hub, 'p' + k ), o = { transport: t, name: 'P' + k, look: { color: COLORS[ 0 ] }, visibility: { get: () => p.vis, on: ( f ) => { p.fire = f; } } };
 		p.s = k ? await Session.join( { ...o, code: 'CODE' } ) : await Session.host( { ...o, seed: 0 } );
 		p.M = createMatch( { roster: () => p.s.members.map( ( m ) => ( { id: m.id, active: m.id === p.s.me || !! p.s.status.get( m.id )?.active } ) ), stage, stages: () => 2 } );
 		const on = () => { p.net = link( p.s, p.M ); p.s.setReady(); };
-		p.s.on( 'denied', ( why ) => { p.denied = why; } );
+		p.s.fit = ownColor; p.s.on( 'denied', ( why ) => { p.denied = why; } );
 		if ( k ) p.s.on( 'welcome', ( w ) => { p.M.apply( w.snap, true ); on(); } ); else on();
 		await new Promise( ( r ) => setTimeout( r, 5 ) ); await settle(); return p;
 
@@ -120,6 +122,8 @@ test( 'twelve players: a stage played through, the host tabbing out in the middl
 
 		for ( let k = 0; k < 12; k ++ ) P.push( await add( k ) );
 		assert.equal( hub.get( 'p0' ).max, 12 );
+		for ( const p of P ) assert.deepEqual( p.s.members.map( ( m ) => m.look.color ).sort(), [ ...COLORS ].sort(), 'everyone wanted the same: each has their own, and all agree' );
+		assert.equal( P[ 0 ].s.look.color, COLORS[ 0 ] ); assert.ok( P.every( ( p ) => p.s.look.color === p.s.member( p.s.me ).look.color ) );
 		const late = await add( 12 ); assert.match( late.denied, /full/ ); clearInterval( late.s.timer );
 		let now = 0;
 		const run = async ( s ) => { for ( let i = 0; i < s * 30; i ++ ) { now += 33.4; for ( const [ k, p ] of P.entries() ) { if ( ! p.vis ) continue; p.M.update( 1 / 30 ); p.net.frame( now, 1 / 30, p.M.clock(), { p: [ k, 0, 0, 0, 0, 0 ], n: p.M.state.n, t: p.M.clock(), s: 0, f: 0, g: 1 } ); } await settle(); } };
@@ -164,5 +168,14 @@ test( 'alone: the same stage again from its results, its points only once; or th
 	act( 'a', { type: 'lobby' } ); act( 'a', { type: 'course', course: 1, only: 0 } ); act( 'a', { type: 'start', course: 1 } ); end(); go( 2 ); assert.equal( M.state.phase, 'final' );
 	act( 'a', { type: 'start', course: 1, only: 1 } ); assert.deepEqual( M.state.list, [ [ 1, 1 ] ] );
 	const two = make( [ 'a', 'b' ] ); two.act( 'a', { type: 'start', course: 1 } ); two.go( READY + 0.1 ); two.act( 'a', { type: 'next' } ); assert.ok( ! two.act( 'a', { type: 'again' } ), 'not with others there' );
+
+} );
+test( 'a newcomer keeps the colour they like if it\'s free, and the rest of their look either way', () => {
+
+	const here = [ { look: { color: COLORS[ 0 ] } }, { look: null } ], want = { color: COLORS[ 3 ], character: 'monkey' };
+	assert.equal( ownColor( want, here ), want );
+	for ( let i = 0; i < 50; i ++ ) { const l = ownColor( { ...want, color: COLORS[ 0 ] }, here ); assert.ok( COLORS.includes( l.color ) && l.color !== COLORS[ 0 ] ); assert.equal( l.character, 'monkey' ); }
+	assert.ok( COLORS.length >= MAX_PLAYERS && new Set( COLORS ).size === COLORS.length );
+	const full = COLORS.map( ( color ) => ( { look: { color } } ) ); assert.equal( ownColor( want, full ), want );
 
 } );

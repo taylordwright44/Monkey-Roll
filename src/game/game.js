@@ -8,6 +8,7 @@ import { createTrail } from '../render/speedfx.js';
 import { createFx } from '../render/fx.js';
 import { COURSES, getStage } from './levels.js';
 import { startSpot } from './stage.js';
+import { COLORS } from './colors.js';
 import { createCollider, newBall, stepBall, throughGoal, clearWay, jumpBall, boostBall, toFrame, fallen, R, DT } from './physics.js';
 import { createMatch, READY } from './match.js';
 import { createBumps } from './bump.js';
@@ -19,7 +20,6 @@ import { createWindView } from '../render/wind-view.js';
 import { createMineView } from '../render/mine-view.js';
 import { sound } from './audio.js';
 
-export const COLORS = [ '#ff4d5e', '#2f9bff', '#ffc21f', '#34c759', '#b45cff', '#ff8a2b', '#25d0c8', '#ff6fb5', '#b4e62e', '#f7f7f2', '#3f4fa8', '#9a5a34' ];
 const PITCH = 0.36, LOOK = [ - 0.12, 1.25 ]; // rad: how steeply the camera looks down, to start with; the least and most
 const CHARGE = 4, EAGER = 0.14; // s: between boosts; a jump asked for this long before landing still counts
 const OUT = 1.2, GHOST = 1.6; // s: falling, before being put back; then not to be bumped

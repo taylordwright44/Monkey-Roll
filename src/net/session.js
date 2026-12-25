@@ -6,6 +6,7 @@
 //   s.provider = () => fullSnapshot          the simulation's whole state, for handoffs, claims and joiners; its
 //                                            .tick counts the steps taken (the newer of two states: the higher)
 //   s.currentTick = () => tick               the same tick, cheaply (checked on every snapshot received)
+//   s.fit = ( look, members ) => look       (owner) a newcomer's look, made to suit those already here
 //   s.setReady()                             my world is loaded (I can now be chosen to run it)
 //
 // Events
@@ -73,6 +74,7 @@ export class Session {
 		this.admitted = false;
 		this.ended = false;
 		this.autoAccept = false;
+		this.fit = null;
 		this.provider = () => null;
 		this.currentTick = () => this.provider()?.tick ?? 0; // (the game gives a cheap one: checked on every snapshot)
 		this.claimWaitSince = 0;
@@ -183,7 +185,7 @@ export class Session {
 				this.term = m.term;
 				this.era = m.era ?? 0; this.bans = m.bans ?? [];
 				this.authority = m.authority;
-				this.setMembers( m.members );
+				this.setMembers( m.members ); this.look = this.member( this.me )?.look ?? this.look;
 				for ( const mem of m.members ) if ( mem.id !== this.me ) this.status.set( mem.id, { ...m.status?.[ mem.id ], seen: this.now() } );
 				this.status.set( this.me, { ready: false, active: this.visibility.get(), seen: this.now() } );
 				this.emit( 'welcome', { seed: m.seed, config: m.config, snap: m.snap ?? null } );
@@ -328,7 +330,7 @@ export class Session {
 		const p = this.pending.get( id );
 		if ( ! p || ! this.isOwner ) return;
 		this.pending.delete( id );
-		this.members = [ ...this.members, { id, name: p.name, look: p.look, order: this.nextOrder ++ } ];
+		this.members = [ ...this.members, { id, name: p.name, look: this.fit ? this.fit( p.look, this.members ) : p.look, order: this.nextOrder ++ } ];
 		this.status.set( id, { ready: false, active: false, seen: this.now() } );
 		const status = Object.fromEntries( [ ...this.status ].map( ( [ k, v ] ) => [ k, { ready: v.ready, active: v.active } ] ) );
 		this.sendTo( id, { t: 'welcome', seed: this.seed, config: this.config, members: this.members, status, term: this.term, authority: this.authority, era: this.era, bans: this.bans, snap: this.provider() } );
