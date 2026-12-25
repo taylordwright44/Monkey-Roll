@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { GAME_NAME, MAX_PLAYERS, saved, save } from '../game/name.js';
 import { COURSES } from '../game/levels.js';
 import { CHARACTERS } from '../game/characters.js';
+import { createChatLog } from './chatlog.js';
 import { COLORS } from '../game/colors.js';
 import { MUSIC } from '../game/music.js';
 import { READY, RESULTS, MIX, COUNTS, LIVES } from '../game/match.js';
@@ -44,11 +45,13 @@ export function createUI( { me, on } ) {
 		<label>Music <input type="range" id="music" min="0" max="1" step="0.05"></label>
 		<label>Sound effects <input type="range" id="vol" min="0" max="1" step="0.05"></label>
 		<label class="mouse"><span>Mouse speed</span> <input type="range" id="mouse" min="0.3" max="2.5" step="0.1"></label>
+		<label class="gyro" hidden>Tilt the phone to turn <select id="gyro"><option value="0">Off</option><option value="1">On</option></select></label><p class="note gyro-why" hidden></p>
 		<label class="voice">Microphone <select id="mic"><option value="ptt">Hold T to talk</option><option value="open">Always on</option><option value="off">Off</option></select></label>
 		<label class="voice">Voices <input type="range" id="voices" min="0" max="2" step="0.1"></label>
 		<label>Picture <select id="res"><option value="1">Sharp</option><option value="0.75">Balanced</option><option value="0.5">Fast</option></select></label>
 		<label class="full" hidden>Full screen <select id="full"><option value="1">On</option><option value="0">Off</option></select></label>
 		<p class="note home" hidden>Full screen on an iPhone: Share, then Add to Home Screen, and open it from there.</p>
+		<label>View tilts as you steer <select id="leans"><option value="1">On</option><option value="0">Off</option></select></label>
 		<label>Speed effects <select id="rush"><option value="1">On</option><option value="0">Off</option></select></label>
 		<button data-a="skip" class="alt host">Skip this stage</button><button data-a="lobby" class="alt host">Back to the lobby</button><button data-a="leave" class="alt">Leave</button><button data-a="end" class="alt">End the game for everyone</button></div></section>
 	<section id="over" hidden><div class="card"><h2>That's all</h2><p></p><button class="big" data-a="title">Back to the title</button></div></section>`;
@@ -69,8 +72,10 @@ export function createUI( { me, on } ) {
 	$( '#res' ).value = String( saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) ); $( '#res' ).addEventListener( 'change', ( e ) => on.scale( + e.target.value ) );
 
 	$( '#full' ).addEventListener( 'change', ( e ) => on.full( e.target.value === '1' ) );
+	$( '#leans' ).value = saved( 'leans', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) ? '1' : '0'; $( '#leans' ).addEventListener( 'change', ( e ) => on.leans( e.target.value === '1' ) );
 	$( '#rush' ).value = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) ? '1' : '0'; $( '#rush' ).addEventListener( 'change', ( e ) => on.rush( e.target.value === '1' ) );
 	$( '#mouse' ).value = saved( 'mouse', 1 ); $( '#mouse' ).addEventListener( 'input', ( e ) => on.mouse( + e.target.value ) );
+	$( '#gyro' ).value = saved( 'gyro', false ) ? '1' : '0'; $( '#gyro' ).addEventListener( 'change', ( e ) => on.gyro( e.target.value === '1' ) );
 	$( '#mic' ).value = saved( 'mic', 'ptt' ); $( '#mic' ).addEventListener( 'change', ( e ) => { on.mic( e.target.value ); e.target.blur(); } );
 	$( '#voices' ).value = saved( 'voices', 1 ); $( '#voices' ).addEventListener( 'input', ( e ) => on.voices( + e.target.value ) );
 	// ---- push to talk: T, or the button held (a thumb)
@@ -82,21 +87,36 @@ export function createUI( { me, on } ) {
 	for ( const t of [ 'pointerup', 'pointercancel', 'lostpointercapture' ] ) talk.addEventListener( t, () => on.talk( false ) );
 
 	// ---- chat
-	const log = $( '#chat .log' ), line = $( '#chat input' );
-	const say = ( who, text, color = '#fff' ) => { const d = document.createElement( 'div' ); if ( who ) { const n = document.createElement( 'b' ); n.style.color = safe( color ); n.textContent = who + ' '; d.append( n ); } d.append( text ); log.append( d ); while ( log.children.length > 7 ) log.firstChild.remove(); setTimeout( () => d.classList.add( 'old' ), 9000 ); };
-	line.addEventListener( 'keydown', ( e ) => { e.stopPropagation(); if ( e.key === 'Enter' ) { if ( line.value.trim() ) on.chat( line.value ); line.value = ''; } if ( e.key === 'Enter' || e.key === 'Escape' ) { line.hidden = true; line.blur(); } } );
+	const log = $( '#chat .log' ), line = $( '#chat input' ), kept = createChatLog( { saved, save } );
+	// (closed: the last few words, fading. Open, to type: all of it, to scroll through; it keeps to the newest unless scrolled up from there)
+	const newest = () => { log.scrollTop = log.scrollHeight; }, atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 24, isOpen = () => ! line.hidden;
+	const openChat = ( v ) => { if ( v === isOpen() ) return; line.hidden = ! v; $( '#chat' ).classList.toggle( 'open', v ); newest(); if ( v ) line.focus(); else line.blur(); };
+	new ResizeObserver( () => { if ( ! isOpen() ) newest(); } ).observe( log );
+	const put = ( who, text, color, old ) => {
+
+		const stay = isOpen() && ! atEnd(), d = document.createElement( 'div' ); d.classList.toggle( 'old', !! old );
+		if ( who ) { const n = document.createElement( 'b' ); n.style.color = safe( color ); n.textContent = who + ' '; d.append( n ); }
+		d.append( text ); log.append( d ); while ( log.children.length > kept.KEPT ) log.firstChild.remove();
+		if ( ! stay ) newest(); if ( ! old ) setTimeout( () => d.classList.add( 'old' ), 9000 );
+
+	};
+	log.addEventListener( 'mousedown', ( e ) => { if ( input?.touch ) e.preventDefault(); } ); // (a thumb on it doesn't close it)
+	addEventListener( 'wheel', ( e ) => { if ( isOpen() && ! log.contains( e.target ) ) log.scrollTop += e.deltaY; }, { passive: true } ); // (the mouse may be held)
+	addEventListener( 'pointerdown', ( e ) => { if ( isOpen() && ! e.target.closest?.( '#chat, #chat-btn' ) ) openChat( false ); } );
+	const say = ( who, text, color = '#fff' ) => { put( who, text, color ); kept.add( who, text, color ); };
+	line.addEventListener( 'keydown', ( e ) => { e.stopPropagation(); if ( e.key === 'Enter' ) { if ( line.value.trim() ) on.chat( line.value ); line.value = ''; } if ( e.key === 'Enter' || e.key === 'Escape' ) openChat( false ); const by = { ArrowUp: - 40, ArrowDown: 40, PageUp: - 200, PageDown: 200 }[ e.key ]; if ( by ) { log.scrollTop += by; e.preventDefault(); } } );
 	addEventListener( 'keydown', ( e ) => {
 
 		if ( e.target.closest?.( 'input, textarea, select' ) ) return;
 		if ( ! on.online() && ! e.repeat && ! e.ctrlKey && ! e.metaKey && $( '#menu' ).hidden && ! e.target.closest?.( 'button' ) && ( e.key === 'Enter' || e.code === 'KeyR' ) ) $( `#results:not([hidden]) [data-a=${ e.key === 'Enter' ? 'next' : 'again' }]` )?.click(); // (alone: Enter for the next, R for the same again)
 		if ( e.code === 'KeyR' && ! e.repeat && ! e.ctrlKey && ! e.metaKey && ! e.altKey && resets ) on.reset();
-		if ( e.key === 'Enter' && on.online() && ! e.target.closest?.( 'button' ) ) { line.hidden = false; line.focus(); e.preventDefault(); }
+		if ( e.key === 'Enter' && on.online() && ! e.target.closest?.( 'button' ) ) { openChat( true ); e.preventDefault(); }
 		if ( e.key === 'Escape' && ! e.repeat && ! justFreed && ( $( '#title' ).hidden || ! $( '#menu' ).hidden ) && $( '#over' ).hidden ) ui.menu();
 
 	} );
 
-	$( '#chat-btn' ).addEventListener( 'click', () => { line.hidden = false; line.focus(); } );
-	line.addEventListener( 'blur', () => { if ( input?.touch ) line.hidden = true; } );
+	$( '#chat-btn' ).addEventListener( 'click', () => openChat( true ) );
+	line.addEventListener( 'blur', () => { if ( input?.touch ) openChat( false ); } );
 	$( '#unfold' ).addEventListener( 'click', () => { folded = false; } );
 
 	let justFreed = false;
@@ -114,6 +134,8 @@ export function createUI( { me, on } ) {
 
 	const ui = {
 		say,
+		/** in a game: the chat it had, if this browser was in it before */
+		chatOf( code ) { log.innerHTML = ''; for ( const l of kept.open( code ) ) put( ...l, true ); },
 		toast( text ) { const d = document.createElement( 'div' ); d.textContent = text; $( '#toasts' ).append( d ); setTimeout( () => d.remove(), 3500 ); },
 		status( text ) { $( '#title .status' ).textContent = text; },
 		busy( b ) { for ( const x of root.querySelectorAll( '#title button' ) ) x.disabled = b; },
@@ -160,7 +182,7 @@ export function createUI( { me, on } ) {
 				${ s?.isOwner ? `<div class="row"><span>Ask me before letting people in</span><button role="switch" aria-checked="${ ! s.autoAccept }" class="switch ${ s.autoAccept ? '' : 'on' }" data-a="auto"><i></i></button></div>` : '' }
 				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start. Have a roll about!</p>' }
 				${ touch ? '<button class="alt" data-a="fold">Try the playground</button>' : '' }
-				<small class="keys">${ touch ? 'The left stick rolls, the right one looks.' : `WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back. R to start over.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>`;
+				<small class="keys">${ touch ? 'The left stick rolls, the right one looks. Tilt to turn: see the menu.' : `WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back. R to start over.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>`;
 				if ( html !== lobbyHtml ) { const y = lobby.scrollTop; lobbyHtml = html; lobby.innerHTML = html; lobby.scrollTop = y; if ( host && S.only >= 0 && ! listed ) lobby.querySelector( '.levels' )?.scrollIntoView( { block: 'center' } ); listed = S.only >= 0; }
 
 			}
@@ -180,7 +202,7 @@ export function createUI( { me, on } ) {
 			talk.hidden = title || ! voiced || vc.input === 'off';
 			if ( ! talk.hidden ) { const t = vs === 'denied' ? '🎤 Microphone blocked' : vs === 'asking' ? '🎤 Allow the microphone' : vc.input === 'open' ? '🎤 Mic on' : vc.transmitting ? '🎤 Talking' : G.input.touch ? '🎤 Hold to talk' : '🎤 Hold T to talk'; if ( talk.textContent !== t ) talk.textContent = t; talk.classList.toggle( 'live', vc.transmitting ); talk.classList.toggle( 'loud', vc.speaking ); }
 			if ( ! $( '#menu' ).hidden ) { const f = G.full; $( '#menu .full' ).hidden = ! touch || ! f?.can; $( '#menu .home' ).hidden = ! f?.home; if ( f && document.activeElement !== $( '#full' ) ) $( '#full' ).value = f.on ? '1' : '0'; }
-			if ( ! $( '#menu' ).hidden ) { const mc = $( '#menu .code' ), cd = G.net?.session.code ?? ''; mc.hidden = ! cd; if ( mc.querySelector( 'b' ).textContent !== cd ) { mc.querySelector( 'b' ).textContent = cd; mc.querySelector( 'button' ).textContent = 'Copy invite link'; } const m = G.net ? peopleHtml( list, G.net.session, true ) : ''; if ( m !== menuHtml ) { menuHtml = m; $( '#mlist' ).innerHTML = m; } for ( const l of root.querySelectorAll( '#menu .voice' ) ) l.hidden = ! voiced; $( '#menu .mouse' ).hidden = ! G.input.offer && ! G.input.locked && ! touch; $( '#menu .mouse span' ).textContent = touch ? 'Look speed' : 'Mouse speed'; $( '#mic option' ).textContent = touch ? 'Hold to talk' : 'Hold T to talk'; }
+			if ( ! $( '#menu' ).hidden ) { const mc = $( '#menu .code' ), cd = G.net?.session.code ?? ''; mc.hidden = ! cd; if ( mc.querySelector( 'b' ).textContent !== cd ) { mc.querySelector( 'b' ).textContent = cd; mc.querySelector( 'button' ).textContent = 'Copy invite link'; } const m = G.net ? peopleHtml( list, G.net.session, true ) : ''; if ( m !== menuHtml ) { menuHtml = m; $( '#mlist' ).innerHTML = m; } for ( const l of root.querySelectorAll( '#menu .voice' ) ) l.hidden = ! voiced; $( '#menu .mouse' ).hidden = ! G.input.offer && ! G.input.locked && ! touch; $( '#menu .mouse span' ).textContent = touch ? 'Look speed' : 'Mouse speed'; $( '#menu .gyro' ).hidden = ! touch; const gs = G.input.gyro.state, why = gs === 'denied' ? 'The phone didn\'t allow it. Reload the page, then turn it on again and allow motion.' : gs === 'none' ? 'This phone or browser gives no tilt.' : ''; $( '#menu .gyro-why' ).hidden = ! touch || ! why; if ( $( '#menu .gyro-why' ).textContent !== why ) $( '#menu .gyro-why' ).textContent = why; $( '#mic option' ).textContent = touch ? 'Hold to talk' : 'Hold T to talk'; }
 			$( '#hint' ).hidden = title || ! G.input.offer || ! [ 'ready', 'play' ].includes( h.phase ) || ! $( '#menu' ).hidden;
 			for ( const l of root.querySelectorAll( '.players li, .board li' ) ) l.classList.toggle( 'talking', speaking( l.dataset.id, G.myId ) );
 
@@ -204,14 +226,14 @@ export function createUI( { me, on } ) {
 			}
 
 			// ---- the big words
-			let w = '', sub = '';
+			let w = '', sub = ''; const watching = h.watch ? `Watching ${ h.watch }${ h.others > 1 ? ( G.input.touch ? ' · tap a side to switch' : ' · click to switch' ) : '' }` : '';
 			if ( h.paused && ! title ) { w = 'Paused'; sub = 'Everyone is tabbed out'; }
 			else if ( h.phase === 'ready' ) { w = h.t < 1.9 ? h.stage.name : 'Ready'; }
 			else if ( h.phase === 'play' && h.t < 0.9 ) w = 'Go!';
 			else if ( h.phase === 'play' && h.st === 'out' ) { w = 'Fall out!'; const n = S.opts.lives - ( mine?.f ?? 0 ); if ( S.opts.lives && n > 0 ) sub = n === 1 ? 'Last life' : `${ n } lives left`; }
-			else if ( h.phase === 'play' && h.st === 'dead' && h.stT < 2 ) { w = 'Out of lives!'; sub = h.watch ? `Watching ${ h.watch }` : ''; }
+			else if ( h.phase === 'play' && h.st === 'dead' && h.stT < 2 ) { w = 'Out of lives!'; sub = watching; }
 			else if ( h.phase === 'play' && h.st === 'in' && h.stT < 2.6 ) { w = 'Goal!'; sub = mine?.done != null ? `${ secs( mine.done ) } s` : ''; }
-			else if ( h.phase === 'play' && h.watch ) sub = `Watching ${ h.watch }`;
+			else if ( h.phase === 'play' && h.watch ) sub = watching;
 			else if ( h.phase === 'results' && h.t < 1.6 && mine?.done === null ) w = mine.out ? 'Out of lives!' : 'Time over!';
 			const html2 = w || sub ? `<b>${ esc( w ) }</b><small>${ esc( sub ) }</small>` : '';
 			if ( html2 !== shout ) { shout = html2; const e = $( '#shout' ); e.innerHTML = html2; e.className = ''; void e.offsetWidth; e.className = 'pop'; }

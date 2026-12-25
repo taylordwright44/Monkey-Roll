@@ -182,3 +182,10 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 .touch .board li:nth-child(n+7):not(.me) { display: none; }
 @media (max-height: 520px) { .board li:nth-child(n+7):not(.me) { display: none; } }
 body:has(#results:not([hidden])) #tags { visibility: hidden; } /* (the names overhead: not over the table) */
+
+/* the chat: closed, its last few words; open, all of it, to scroll through */
+#chat .log { max-height: 170px; overflow: hidden; } #chat.open { z-index: 6; }
+#chat.open .log { max-height: min(40vh, 320px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto; touch-action: pan-y; padding: 8px 12px; border-radius: 14px; background: rgba(20, 33, 61, .88); } #chat.open .old { opacity: 1; }
+.touch #lobby:not([hidden]) ~ #chat.open { display: grid; } .touch #chat.open .log { position: fixed; left: 12px; right: 12px; top: calc(116px + env(safe-area-inset-top)); max-height: 28vh; }
+@media (max-width: 700px) { #lobby:not([hidden]) ~ #chat.open { display: grid; left: 20px; } }
+@media (max-height: 480px) { .touch #chat.open input { top: 8px; } .touch #chat.open .log { top: 58px; max-height: 38vh; } }

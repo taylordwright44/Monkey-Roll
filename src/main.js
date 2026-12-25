@@ -37,7 +37,7 @@ try {
 	say( 'Fetching the monkeys' );
 	const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } );
 	await G.warm( say );
-	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); engine.speedFx.enabled = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
+	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); if ( saved( 'gyro', false ) && input.touch ) input.gyro.start( false ); G.cam.leans = saved( 'leans', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ); engine.speedFx.enabled = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
 	const music = createMusic(); music.volume = saved( 'music', MUSIC );
 	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );
 
@@ -48,7 +48,7 @@ try {
 	const transport = () => ( q.get( 't' ) === 'loop' ? new LoopbackTransport( { lag: + ( q.get( 'lag' ) ?? 0 ) } ) : new NetlibTransport() );
 	const enter = ( s ) => {
 
-		online = s; s.fit = ownColor;
+		online = s; s.fit = ownColor; ui.chatOf( s.code );
 		// (someone had my colour: the host gave me another, for this game; the one I like stays saved)
 		const mine = s.member( s.me )?.look?.color, other = COLORS.includes( mine ) && mine !== me.color;
 		if ( other ) { me.color = mine; ui.redraw(); }
@@ -105,6 +105,7 @@ try {
 		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); },
 		voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
 		talk( v ) { voice?.talk( v ); },
+		gyro( v ) { save( 'gyro', v ); if ( v ) input.gyro.start( true ); else input.gyro.stop(); },
 		mouse( v ) { input.speed = v; save( 'mouse', v ); },
 		auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
 		course( i ) { G.act( { type: 'course', course: + i } ); },
@@ -126,6 +127,7 @@ try {
 		end() { ui.menu( false ); online?.end(); },
 		title() { location.assign( location.pathname ); },
 		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },
+		leans( v ) { G.cam.leans = v; save( 'leans', v ); },
 		rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); },
 		music( v ) { music.volume = v; save( 'music', v ); },
 		volume( v ) { setVolume( v ); save( 'volume', v ); },
