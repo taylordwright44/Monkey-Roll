@@ -1,4 +1,4 @@
-// The match's rules, alone; then eight players' sessions and matches over an in-memory network: one course played
+// The match's rules, alone; then twelve players' sessions and matches over an in-memory network: one course played
 // through, with the host tabbing out and back in the middle of it
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -102,7 +102,7 @@ class Wire { constructor( hub, id ) { this.hub = hub; this.id = id; this.h = {};
 	send( to, ch, d ) { if ( this.peers.has( to ) ) queueMicrotask( () => this.hub.get( to )?.emit( 'message', this.id, ch, d ) ); } broadcast( ch, d ) { for ( const p of this.peers ) this.send( p, ch, d ); }
 	drop( id ) { if ( this.peers.delete( id ) ) { this.hub.get( id )?.peers.delete( this.id ); this.emit( 'disconnected', id ); this.hub.get( id )?.emit( 'disconnected', this.id ); } } leave() { for ( const p of [ ...this.peers ] ) this.drop( p ); } }
 
-test( 'eight players: a stage played through, the host tabbing out in the middle; a ninth turned away', async () => {
+test( 'twelve players: a stage played through, the host tabbing out in the middle; a thirteenth turned away', async () => {
 
 	const hub = new Map(), P = [], settle = async () => { for ( let i = 0; i < 40; i ++ ) await null; };
 	const add = async ( k ) => {
@@ -118,14 +118,14 @@ test( 'eight players: a stage played through, the host tabbing out in the middle
 	};
 	try {
 
-		for ( let k = 0; k < 8; k ++ ) P.push( await add( k ) );
-		assert.equal( hub.get( 'p0' ).max, 8 );
-		const ninth = await add( 8 ); assert.match( ninth.denied, /full/ ); clearInterval( ninth.s.timer );
+		for ( let k = 0; k < 12; k ++ ) P.push( await add( k ) );
+		assert.equal( hub.get( 'p0' ).max, 12 );
+		const late = await add( 12 ); assert.match( late.denied, /full/ ); clearInterval( late.s.timer );
 		let now = 0;
 		const run = async ( s ) => { for ( let i = 0; i < s * 30; i ++ ) { now += 33.4; for ( const [ k, p ] of P.entries() ) { if ( ! p.vis ) continue; p.M.update( 1 / 30 ); p.net.frame( now, 1 / 30, p.M.clock(), { p: [ k, 0, 0, 0, 0, 0 ], n: p.M.state.n, t: p.M.clock(), s: 0, f: 0, g: 1 } ); } await settle(); } };
-		const same = () => { for ( const p of P ) { assert.equal( p.M.state.phase, P[ 1 ].M.state.phase ); assert.equal( p.M.state.idx, P[ 1 ].M.state.idx ); assert.deepEqual( Object.keys( p.M.state.players ).sort(), [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( ( k ) => 'p' + k ) ); } };
+		const same = () => { for ( const p of P ) { assert.equal( p.M.state.phase, P[ 1 ].M.state.phase ); assert.equal( p.M.state.idx, P[ 1 ].M.state.idx ); assert.deepEqual( Object.keys( p.M.state.players ).sort(), P.map( ( _, k ) => 'p' + k ).sort() ); } };
 		await run( 0.5 ); same();
-		assert.equal( P[ 5 ].net.others.size, 7 ); assert.ok( [ ...P[ 5 ].net.others.values() ].every( ( o ) => o.shown ) );
+		assert.equal( P[ 5 ].net.others.size, 11 ); assert.ok( [ ...P[ 5 ].net.others.values() ].every( ( o ) => o.shown ) );
 		P[ 0 ].net.act( { type: 'start', course: 0 } ); await run( READY + 1 ); same(); assert.equal( P[ 7 ].M.state.phase, 'play' );
 		const n = () => P[ 1 ].M.state.n;
 		P[ 3 ].net.act( { type: 'banana', n: n(), i: 1 } ); await run( 0.4 ); assert.equal( P[ 6 ].M.state.taken[ 1 ], 'p3' );
@@ -136,11 +136,11 @@ test( 'eight players: a stage played through, the host tabbing out in the middle
 		P[ 2 ].net.act( { type: 'goal', n: n(), t: 2 } ); await run( 0.3 );
 		P[ 0 ].vis = true; P[ 0 ].fire(); await settle(); await run( 0.5 );
 		assert.ok( P[ 0 ].M.running, 'the host has it back' ); assert.equal( P[ 0 ].M.state.players.p2.done, 2 ); same();
-		for ( const k of [ 0, 1, 3, 4, 5, 6, 7 ] ) P[ k ].net.act( { type: 'goal', n: n(), t: 3 + k * 0.1 } );
+		for ( const k of [ 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 ] ) P[ k ].net.act( { type: 'goal', n: n(), t: 3 + k * 0.1 } );
 		await run( 2.5 ); same(); assert.equal( P[ 6 ].M.state.phase, 'results' );
 		assert.equal( P[ 6 ].M.state.players.p2.pts, PLACE[ 0 ] + 58 ); assert.equal( P[ 6 ].M.state.players.p7.pts, PLACE[ 7 ] + 56 );
 		await run( RESULTS + 0.3 ); same(); assert.equal( P[ 6 ].M.state.idx, 1 );
-		P[ 0 ].s.kick( 'p4' ); await run( 0.3 ); assert.ok( P[ 4 ].s.ended ); assert.ok( ! P[ 2 ].M.state.players.p4 && P[ 2 ].net.others.size === 6 );
+		P[ 0 ].s.kick( 'p4' ); await run( 0.3 ); assert.ok( P[ 4 ].s.ended ); assert.ok( ! P[ 2 ].M.state.players.p4 && P[ 2 ].net.others.size === 10 );
 
 	} finally { for ( const p of P ) clearInterval( p.s.timer ); }
 

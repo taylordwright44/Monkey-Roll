@@ -21,7 +21,7 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 .picks button { display: flex; align-items: center; gap: 8px; flex: 1; padding: 3px 10px 3px 5px; background: var(--paper); box-shadow: none; opacity: .72; } .picks button.on { background: var(--sun); opacity: 1; }
 .picks img { width: 40px; height: 40px; display: block; }
 #title .picks button { flex: none; padding: 1px 3px; } #title .picks span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.swatches { display: flex; gap: 7px; }
+.swatches { display: grid; grid-template-columns: repeat(6, max-content); gap: 7px; }
 .swatches button { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--c); box-shadow: none; }
 .swatches .on { outline: 3px solid var(--ink); outline-offset: 2px; }
 
@@ -175,3 +175,10 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 }
 @media (max-width: 355px) { .touch .swatches button { width: 30px; height: 30px; } .touch #powers [data-p=jump] { right: 128px; bottom: calc(158px + env(safe-area-inset-bottom)); } }
 @media (max-height: 480px) { .touch #lobby [data-a=start] { padding: 7px 12px; font-size: 16px; } }
+
+/* a full house: results in closer rows, and scrolled where they don't fit; on a low screen the first six of the board, and me */
+#results .card { max-height: calc(100dvh - 24px); overflow: hidden auto; scrollbar-width: thin; }
+#results:has(tr:nth-child(8)) { padding-top: 12px; } #results:has(tr:nth-child(8)) td { padding-top: 2px; padding-bottom: 2px; }
+.touch .board li:nth-child(n+7):not(.me) { display: none; }
+@media (max-height: 520px) { .board li:nth-child(n+7):not(.me) { display: none; } }
+body:has(#results:not([hidden])) #tags { visibility: hidden; } /* (the names overhead: not over the table) */

@@ -1,11 +1,11 @@
 # Monkey Roll
 
-Monkeys in balls: tip the floor, roll to the goal. For one player, or up to eight over the internet, with no server of
+Monkeys in balls: tip the floor, roll to the goal. For one player, or up to twelve over the internet, with no server of
 our own. Cel-shaded, in three.js (WebGPU, or WebGL 2 where there is none).
 
     npm install
     npm run dev        # http://localhost:5181
-    npm test           # physics, every stage rolled by a bot, the match's rules, an eight-player session
+    npm test           # physics, every stage rolled by a bot, the match's rules, a twelve-player session
     npm run build      # dist/: a static site, for any host
 
 With the dev server running, over the real network: `node tools/two-players.mjs` plays two windows against each other,

@@ -33,11 +33,12 @@
 // A ban goes by a tag kept in the player's browser (and their id): enough among friends, not against someone determined.
 
 import { elect, STALE_MS } from './election.js';
+import { pack, unpack } from './pack.js';
 import { MAX_PLAYERS } from '../game/name.js';
 
 const HEARTBEAT_MS = 500;
 const CLAIM_WAIT_MS = 1500; // the election names me but the current authority is alive: it should hand over by then
-const PROTOCOL = 2;
+const PROTOCOL = 3; // (3: places packed)
 const LOST_MS = 20000; // the host gone for me but not for others, this long: it's my connection
 export const CHAT_MAX = 200;
 // one line of plain text (shown with textContent, never as HTML), at most CHAT_MAX characters
@@ -158,6 +159,7 @@ export class Session {
 	receive( from, channel, data ) {
 
 		if ( this.ended ) return;
+		if ( data[ 0 ] === '~' ) { this.stats.received ++; const p = unpack( data ); if ( p ) this.emit( 'pose', from, p ); return; }
 		let m;
 		try { m = JSON.parse( data ); } catch { return; }
 		this.stats.received ++;
@@ -279,10 +281,6 @@ export class Session {
 				// off) isn't applied; it's sent mine, to continue from
 				if ( this.behindMe( m.snap ) ) { this.offerNewer( from ); return; }
 				this.emit( 'snapshot', m.snap, !! m.full );
-				break;
-
-			case 'pose':
-				this.emit( 'pose', from, m.p );
 				break;
 
 			case 'look': // a player changed their look (character creator)
@@ -602,7 +600,7 @@ export class Session {
 	}
 
 	// ---------------------------------------------------------------- the game's traffic
-	sendPose( p ) { this.sendAll( { t: 'pose', p }, 'unreliable' ); }
+	sendPose( p ) { this.stats.sent ++; this.t.broadcast( 'unreliable', pack( p ) ); }
 
 	sendDirect( id, d ) { this.sendTo( id, { t: 'direct', d } ); }
 

@@ -720,7 +720,7 @@ export function buildStage( level ) {
 
 }
 
-/** where the k-th player starts: two rows of four, side by side */
+/** where the k-th player starts: rows of four, one behind another */
 export function startSpot( stage, k ) {
 
 	const { x, y, z, yaw } = stage.start, u = ( ( k % 4 ) - 1.5 ) * 1.35, v = Math.floor( k / 4 ) * - 1.4;

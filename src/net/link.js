@@ -4,7 +4,8 @@
 //   net.frame( now, dt, clock, pose )   sends and receives; the others' balls moved to where they'd be by now
 //   net.act( a )                        a request to whoever runs the match
 
-const SNAP_MS = 250, POSE_MS = 33;
+// (the match as it stands, when nothing's changed: what changes is sent at once)
+const SNAP_MS = 500, POSE_MS = 33;
 
 export function link( session, M ) {
 
