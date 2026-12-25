@@ -27,6 +27,10 @@ try {
 	await touch( 'touchStart', at( 90, 300 ) ); await touch( 'touchMove', at( 90, 240 ) ); await sleep( 900 ); const v = await g( `( { z: __mr.G.ball.vz, x: __mr.G.ball.vx } )` ); await shot( 'stage' ); await touch( 'touchEnd' );
 	ok( v.z > 1.2 && Math.abs( v.x ) < 0.6, `left thumb up the picture: rolls ahead (${ v.z.toFixed( 1 ) }, ${ v.x.toFixed( 1 ) } m/s)` );
 	const yaw = () => g( '__mr.G.cam.yaw' ), a = await yaw(); await tilt( 30, 0 ); await sleep( 700 ); const b = await yaw(); ok( b < a - 0.1, `tilted right: turns right (${ ( b - a ).toFixed( 2 ) } rad)` ); await tilt( 0, 0 );
+	// rolling by it: held at 45°, then its top (the phone's right side, as it's turned) tipped away, and back
+	await tap( '#menu-btn' ); await tap( '[data-a=gyroRoll]' ); await shot( 'rolls' ); await tilt( 0, - 45 ); await tap( '[data-a=resume]' ); await sleep( 200 );
+	const rolled = async ( gamma ) => { await tilt( 0, gamma ); await sleep( 500 ); await g( `Object.assign( __mr.G.ball, { vx: 0, vz: 0 }, __mr.G.hud.stage.start, { y: __mr.G.hud.stage.start.y + 0.5 } ), __mr.G.cam.yaw = 0, 1` ); await sleep( 600 ); return g( '__mr.G.ball.vz' ); };
+	const f = await rolled( - 25 ), l = await rolled( - 45 ), r = await rolled( - 65 ); ok( f > 0.8 && Math.abs( l ) < 0.1 && r < - 0.8, `tipped away, level, towards you: ${ [ f, l, r ].map( ( q ) => q.toFixed( 1 ) ) } m/s` ); await tilt( 0, - 45 );
 	// the phone turned, or locked wide: the frame just fills it, the game going on
 	turned = false; await size( H, W ); await sleep( 600 ); ok( await t.ev( `! sideways.turned && document.querySelector( 'iframe' ).style.transform === 'none'` ) && await g( `innerWidth === ${ H } && innerHeight === ${ W } && __mr.G.M.state.phase === 'play'` ), 'held sideways: it fills the screen, the game goes on' );
 	ok( await tilt( 20, 0 ) > 0.3 && await tilt( - 20, 0 ) < - 0.3, 'and tilting is still the right way' );

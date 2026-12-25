@@ -5,7 +5,7 @@
 //   input.press( 'jump' | 'boost' )   the same, from a button on the screen
 //   input.touch   played with thumbs?   input.sticks = true while the two sticks should be there (if it is)
 //   input.wanted = true while a click on the picture should take the mouse;  input.lock(), input.unlock()
-//   input.gyro   turning by tipping the phone (tilt.js)
+//   input.gyro   turning, and rolling, by tipping the phone (tilt.js)
 //   read().pick   while watching others: a left click (or a tap on the right half) is one on, a right click (the left half) one back
 //   input.onFree()   the player let the mouse go (Esc)
 import { createTilt } from './tilt.js';
@@ -88,7 +88,7 @@ export function createInput( el ) {
 		/** worth telling them to click? */
 		get offer() { return canLock && ! held && ! api.touch; },
 		get touch() { return phone.matches || touched; },
-		set sticks( v ) { v &&= api.touch; if ( v === shown ) return; shown = v; for ( const s of Object.values( pads ) ) { letGo( s ); s.k.hidden = ! v; } },
+		set sticks( v ) { v &&= api.touch; if ( v === shown ) return; shown = v; if ( v ) gyro.level(); for ( const s of Object.values( pads ) ) { letGo( s ); s.k.hidden = ! v; } },
 		/** just let go by Esc (the same press may arrive as a key too) */
 		get justFreed() { return performance.now() - freed < 250; },
 		unlock() { if ( document.pointerLockElement ) { mine = true; document.exitPointerLock(); } },
@@ -101,7 +101,7 @@ export function createInput( el ) {
 			x += dead( pads.left.x ); y += dead( pads.left.y );
 			const lx = dead( pads.right.x ), ly = dead( pads.right.y ); // (gently near the middle)
 			turn -= lx * Math.abs( lx ) ** 0.6 * 2.9 * dt * api.speed; tilt -= ly * Math.abs( ly ) ** 0.6 * 1.5 * dt * api.speed;
-			if ( shown ) turn -= gyro.turn * 2.9 * dt * api.speed;
+			if ( shown ) { turn -= gyro.turn * 2.9 * dt * api.speed; y += gyro.roll; }
 			for ( const p of navigator.getGamepads?.() ?? [] ) if ( p?.connected && p.axes.length > 1 ) { x += dead( p.axes[ 0 ] ); y -= dead( p.axes[ 1 ] ); turn -= dead( p.axes[ 2 ] ?? 0 ) * 2.6 * dt; tilt += dead( p.axes[ 3 ] ?? 0 ) * 1.6 * dt; const now = { jump: !! p.buttons[ 0 ]?.pressed, boost: !! ( p.buttons[ 1 ]?.pressed || p.buttons[ 2 ]?.pressed ) }; for ( const q in now ) { if ( now[ q ] && ! padWas[ q ] ) asked[ q ] = true; padWas[ q ] = now[ q ]; } }
 			const l = Math.max( 1, Math.hypot( x, y ) );
 			const { jump, boost } = asked; asked.jump = asked.boost = false; const pick = picked; picked = 0;

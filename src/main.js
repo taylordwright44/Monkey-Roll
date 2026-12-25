@@ -38,7 +38,7 @@ try {
 	say( 'Fetching the monkeys' );
 	const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } );
 	await G.warm( say );
-	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); if ( saved( 'gyro', false ) && input.touch ) input.gyro.start( false ); G.cam.leans = saved( 'leans', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ); engine.speedFx.enabled = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
+	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); input.gyro.rolls = saved( 'gyroRoll', false ); if ( saved( 'gyro', false ) && input.touch ) input.gyro.start( false ); G.cam.leans = saved( 'leans', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ); engine.speedFx.enabled = saved( 'rush', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
 	const music = createMusic(); music.volume = saved( 'music', MUSIC );
 	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );
 
@@ -106,6 +106,7 @@ try {
 		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); },
 		voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
 		talk( v ) { voice?.talk( v ); },
+		gyroRoll() { save( 'gyroRoll', input.gyro.rolls = ! input.gyro.rolls ); input.gyro.level(); },
 		gyro() { const v = input.gyro.state === 'off'; save( 'gyro', v ); if ( v ) input.gyro.start( true ); else input.gyro.stop(); },
 		mouse( v ) { input.speed = v; save( 'mouse', v ); },
 		auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },

@@ -1,7 +1,7 @@
 // Turning by the phone's tilt; who's watched; the chat kept
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lean, turnOf } from '../src/game/tilt.js';
+import { lean, turnOf, pitchOf, rollOf } from '../src/game/tilt.js';
 import { watched } from '../src/game/watch.js';
 import { createChatLog } from '../src/ui/chatlog.js';
 
@@ -19,6 +19,13 @@ test( 'tilt: nothing when nearly level, all of it at 30°, the same both ways, n
 
 	assert.equal( Math.abs( turnOf( 2.9 * D ) ), 0 ); near( turnOf( 30 * D ), 1 ); near( turnOf( 80 * D ), 1 ); near( turnOf( - 15 * D ), - turnOf( 15 * D ) );
 	for ( let a = - 40, was = turnOf( - 40 * D ); a <= 40; a += 0.5 ) { const v = turnOf( a * D ); assert.ok( v >= was - 1e-12 && v - was < 0.05 ); was = v; }
+
+} );
+test( 'tilt to roll: the top tipped away rolls ahead, from however it\'s held', () => {
+
+	near( pitchOf( 0, 0, 1 ), 0 ); near( pitchOf( 0, 1, 0 ), 90 * D ); near( pitchOf( Math.sin( 40 * D ), 0, Math.cos( 40 * D ), 90 ), 40 * D ); near( pitchOf( - Math.sin( 40 * D ), 0, Math.cos( 40 * D ), 270 ), 40 * D );
+	near( pitchOf( 0.6, 0.8 * Math.sin( 1 ), 0.8 * Math.cos( 1 ) ), 1 ); // (turned like a wheel meanwhile: the same)
+	for ( const held of [ 0, 45, 90, 175 ] ) { const r = ( d ) => rollOf( ( held + d ) * D, held * D ); assert.equal( Math.abs( r( 2 ) ), 0 ); near( r( - 20 ), 1 ); near( r( 20 ), - 1 ); near( r( - 60 ), 1 ); assert.ok( r( - 10 ) > 0.3 && r( - 10 ) < 0.5 ); }
 
 } );
 test( 'watching: on and back, round at the ends; stays with who it was; the first when they\'re gone', () => {
