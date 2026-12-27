@@ -1,7 +1,7 @@
 // A stage drawn: its tiles, its moving parts, the bananas, the goal.
 import * as THREE from 'three/webgpu';
 import { attribute, uv, vec2, vec3, vec4, fract, abs, fwidth, smoothstep, mix, float, step, max, sin, atan, positionLocal, positionWorld, normalLocal, normalView, texture, mrt, mx_noise_float, cameraPosition, modelWorldMatrixInverse } from 'three/tsl';
-import { U, toon } from './shade.js';
+import { U, toon, strata } from './shade.js';
 import { faces } from './faces.js';
 import { poseOf, GOAL } from '../game/physics.js';
 
@@ -25,7 +25,7 @@ const tileMaterial = () => {
 	// track to ride: its two greens, a bright band across every few metres to run by, and lit a little: it's dark in a cave
 	const band = smoothstep( 0.86, 0.88, abs( fract( uv().y.div( 9 ) ).sub( 0.5 ) ).mul( 2 ) ), rideway = mix( mix( U.moveA, U.moveB, check ), U.rail, band ).mul( 1.25 );
 	// a coaster's: planks across, one in every few of them bright; wings of solar cells; a rock's craters
-	const plank = uv().y.div( 1.1 ), seam = smoothstep( 0.8, 0.86, abs( fract( plank ).sub( 0.5 ) ).mul( 2 ) ), planks = mix( mix( U.moveA, U.moveB, step( 0.72, fract( plank.sub( 0.5 ).floor().div( 4 ).add( 0.01 ) ) ) ), U.side.mul( 0.55 ), seam.mul( 0.8 ) ).mul( 1.1 );
+	const plank = uv().y.div( 1.1 ), seam = smoothstep( 0.8, 0.86, abs( fract( plank ).sub( 0.5 ) ).mul( 2 ) ), planks = mix( mix( U.plankA, U.plankB, step( 0.72, fract( plank.sub( 0.5 ).floor().div( 4 ).add( 0.01 ) ) ) ), U.side.mul( 0.55 ), seam.mul( 0.8 ) ).mul( 1.1 );
 	const cell = abs( fract( positionLocal.xyz.mul( 1.6 ) ).sub( 0.5 ) ).mul( 2 ), cells = mix( U.solar, U.solarB, max( smoothstep( 0.84, 0.9, cell.x ), smoothstep( 0.84, 0.9, cell.y ) ) ).mul( 1.3 );
 	const rocky = mix( U.rock, U.rockB, smoothstep( 0.12, 0.2, mx_noise_float( positionLocal.mul( 1.5 ) ) ) );
 	// sweets: a swirl of two colours and white, slanting stripes; a cloud, pink beneath
@@ -37,9 +37,12 @@ const tileMaterial = () => {
 	const haunted = mix( mix( U.spook, U.spookB, check ), U.glow, vein.mul( 0.75 ).mul( breathe ) ).mul( 1.12 ), ghostly = mix( U.spookB.mul( 0.8 ), U.glow, smoothstep( 0.4, 0.6, abs( fract( r.mul( 0.8 ).sub( U.time.mul( 0.9 ) ) ).sub( 0.5 ) ).mul( 2 ) ) ).mul( 1.2 );
 	// a balloon: stripes from its crown down, a band round it
 	const gore = step( 0.5, fract( uv().x.mul( 6 ) ) ), belt = smoothstep( 0.05, 0.045, abs( uv().y.sub( 0.62 ) ) ), gores = mix( mix( U.wall, U.stem, gore ), U.rail, belt );
+	// a railway: sleepers in the gravel, two rails; a crossing's bar
+	const across = abs( uv().x ), tie = smoothstep( 0.44, 0.5, abs( fract( uv().y.div( 1.05 ) ).sub( 0.5 ) ).mul( 2 ) ).mul( smoothstep( 1.5, 1.44, across ) ), steel = smoothstep( 0.13, 0.09, abs( across.sub( 0.85 ) ) );
+	const railway = mix( mix( mix( vec3( 0.72, 0.5, 0.3 ), vec3( 0.6, 0.39, 0.22 ), smoothstep( - 0.05, 0.1, mx_noise_float( uv().mul( 1.7 ) ) ).mul( 0.6 ) ), vec3( 0.2, 0.085, 0.04 ), tie ), vec3( 0.78, 0.83, 0.92 ), steel ), warning = mix( vec3( 0.85, 0.04, 0.03 ), vec3( 1, 0.95, 0.88 ), smoothstep( 0.47, 0.53, slant ) );
 	const pics = texture( faces(), uv() ).rgb;
 	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( rideway.mul( is( 12 ).add( is( 16 ) ) ) ).add( planks.mul( is( 13 ) ) ).add( cells.mul( is( 14 ) ) ).add( rocky.mul( is( 15 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
-		.add( ice.mul( is( 6 ).add( is( 24 ) ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ).add( gores.mul( is( 22 ) ) ).add( pics.mul( is( 23 ) ) ) } );
+		.add( ice.mul( is( 6 ).add( is( 24 ) ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ).add( gores.mul( is( 22 ) ) ).add( pics.mul( is( 23 ) ) ).add( railway.mul( is( 25 ) ) ).add( warning.mul( is( 26 ) ) ).add( strata( positionWorld ).mul( is( 27 ) ) ) } );
 	m.emissiveNode = m.emissiveNode.add( haunted.mul( is( 20 ) ).add( ghostly.mul( is( 21 ) ) ).mul( 0.42 ) ).add( pics.mul( is( 23 ) ).mul( 0.16 ) ); // (its own light: walls and ceilings are out of the moon's)
 	// (pieces lying in one another: each layer drawn nearer the camera along its own line of sight, so it covers the same
 	// pixels; the shadows see them where they are)

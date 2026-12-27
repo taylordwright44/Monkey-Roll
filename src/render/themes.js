@@ -2,16 +2,16 @@
 export const TILES = { ice: 0x9fdcff, iceB: 0xd9f3ff, pad: 0x3556e8, padB: 0x6fd0ff, cap: 0xa13be0, spot: 0xfff2fb, stem: 0xf3e3cf, solar: 0x1d3fb8, solarB: 0x8fc4ff, rock: 0x8d8496, rockB: 0x5c5468, boost: 0xe8362f, boostB: 0xffe14a, spook: 0x1d6f66, spookB: 0x2f9a86, glow: 0x9dffb8 }; // (unless a place has its own)
 export const THEMES = {
 	meadow: {
-		sun: [ 0.45, 0.72, 0.35 ], sunCol: 0xffebc0, strength: 3.1, zenith: 0x1c6ae0, horizon: 0xc6e8fa, golden: 0.04, cover: 0.49, haze: 480, fill: [ 0xa8cff5, 0x6a7a4a, 1.4 ], river: - 2.6, apart: true,
+		sun: [ 0.45, 0.72, 0.35 ], sunCol: 0xffebc0, strength: 3.1, zenith: 0x1c6ae0, horizon: 0xc6e8fa, golden: 0.04, cover: 0.49, haze: 480, fill: [ 0xa8cff5, 0x6a7a4a, 1.4 ], river: - 2.6, farm: true, apart: true,
 		ground: 0x5b8f35, rock: 0x8a8f86, cap: 0xf4f8ff, capAt: 95, grass: 0x6aa23a, blades: 1, land: 'hills',
 		trees: [ 'round', 'round', 'round', 'pine', 'pine' ], thick: 0.02, flowers: [ 0xe83a2f, 0xffd23f, 0xffffff, 0x4f7ff0, 0xa56be8, 0xff7fb0 ], leaves: [ 0x5f9e38, 0x7fb53e, 0x4c8a3a, 0x93b847 ], pines: [ 0x2c6a3c, 0x37763f ],
 		tiles: { tileA: 0x3fb6e8, tileB: 0xe9f7ff, moveA: 0xff9d2e, moveB: 0xffe3ab, side: 0x2b6fb0, rail: 0xffd23f, wall: 0xf25c54, bumper: 0xff4d8d }
 	},
 	canyon: {
-		sun: [ - 0.6, 0.36, 0.5 ], sunCol: 0xffc98a, strength: 3.1, zenith: 0x4a7fc4, horizon: 0xffdcb0, golden: 0.75, mottle: 0.7, cover: 0.42, haze: 460, fill: [ 0xd8c0c8, 0x8a5a3a, 1.35 ],
-		ground: 0xc98a4e, rock: 0xb0563a, cap: 0xdf9a5e, capAt: 60, grass: 0xb9a04a, blades: 0.35, land: 'mesas',
-		trees: [ 'cactus', 'rock', 'cactus' ], leaves: [ 0x5d8a45, 0x6f9950 ], pines: [ 0xb0563a, 0xc26a44 ],
-		tiles: { tileA: 0xe8623c, tileB: 0xffe2b8, moveA: 0x2fb5a8, moveB: 0xc9fff3, side: 0x8e3626, stem: 0xc79a4e, rail: 0xffc53d, wall: 0x3a6ea5, bumper: 0x8f4dff }
+		sun: [ - 0.6, 0.36, 0.5 ], sunCol: 0xffc98a, strength: 3.1, zenith: 0x1f74dc, horizon: 0xe9e4da, golden: 0.12, mottle: 0.5, cover: 0.44, haze: 620, fill: [ 0xd0d0e0, 0x8a6a4a, 1.4 ], river: - 2.6, water: [ 0x14998f, 0x2fc4b2 ], railway: true, strata: 1, apart: true,
+		ground: 0xd9a868, rock: 0xb0563a, cap: 0xdf9a5e, capAt: 60, grass: 0xb9a04a, blades: 0.35, land: 'mesas',
+		trees: [ 'cactus', 'cactus', 'cactus', 'bush', 'bush', 'rock' ], thick: 0.06, leaves: [ 0x4f9150, 0x6fa54c, 0x83ad58 ], pines: [ 0xb0563a, 0xc26a44 ],
+		tiles: { plankA: 0x8a5a33, plankB: 0xc4915a, tileA: 0xe8623c, tileB: 0xffe2b8, moveA: 0x2fb5a8, moveB: 0xc9fff3, side: 0x8e3626, stem: 0xc79a4e, rail: 0xffc53d, wall: 0x3a6ea5, bumper: 0x8f4dff }
 	},
 	peaks: {
 		sun: [ 0.3, 0.5, - 0.6 ], sunCol: 0xffeadc, strength: 2.4, zenith: 0x0c1a52, horizon: 0x6f8fd6, golden: 0, cover: - 1, stars: 0.6, aurora: 1, mottle: 0.12, haze: 480, fill: [ 0xa9c4ff, 0x8a9cd0, 1.5 ], apart: true, // (a polar evening)

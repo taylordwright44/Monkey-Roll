@@ -188,6 +188,29 @@ export const COURSES = [
 			S.route( [ 0, 6.6, { v: 4, r: 0.8, wait: weeds( 5, W[ 0 ], 0 ) } ], ...[ 13.5, 20.5, 27.5 ].map( ( z, k ) => [ 0, z, { v: 6, r: 0.8, wait: weeds( 5, W[ k + 1 ], k + 1 ) } ] ), [ 0, 40, { v: 5 } ], [ 3.5, 44, { v: 4 } ], [ 3.5, 48.6, { v: 4 } ], [ 0, 51, { v: 4, on: ( b ) => b.z > 54 } ], [ 0, 79, { v: 5, r: 1.5, wait: weeds( 3.6, 1.1, 2 ) } ], [ 0, 98, { v: 6 } ] );
 
 		} },
+		{ name: 'Runaway Rails', limit: 110, make( S ) {
+
+			// (along a railway: planks missing from a bridge, a train across, a bend, two more trains, a worse bridge, and off in a mine cart)
+			const rails = { kind: KIND.rails }, gap = ( x, z, w = 2.6, d = 2.2 ) => ( { x, z, w, d } );
+			pad( S, 0, 6, 0 );
+			S.box( 0, 6, 15.5, 5.6, 24.2, { ...rails, holes: [ gap( - 1.7, 11 ), gap( 1.7, 17.5 ), gap( - 1.7, 24 ) ] } );
+			S.path( [ [ 0, 6, 27.4 ], [ 0, 6, 42 ] ], { w: 7, ...rails } );
+			const a = S.crossing( 0, 6, 35, { P: 12, phase: 6 } );
+			const bend = [ [ 0, 6, 41.8, 6 ], [ 0, 5.8, 47, 4.8 ], [ 8, 4.6, 57, 4.6 ], [ 9, 3.6, 66, 4.6 ], [ 1, 3, 76, 4.8 ], [ 0, 3, 82.2, 6 ] ]; S.path( bend, rails );
+			S.path( [ [ 0, 3, 82 ], [ 0, 3, 107 ] ], { w: 7, ...rails } );
+			const b = S.crossing( 0, 3, 89, { P: 12, phase: 0, rock: [ 5, 26 ] } ), c = S.crossing( 0, 3, 99, { dir: - 1, P: 12, phase: 5, rocks: b } ); // (both out of the same two rocks)
+			S.box( 0, 3, 119, 5.6, 24.4, { ...rails, holes: [ gap( 1.7, 110.5 ), gap( - 1.7, 115.5 ), gap( 0, 120.5, 1.5 ), gap( 1.7, 125.5 ) ] } );
+			for ( const [ z, y ] of [ [ 7, 6 ], [ 14, 6 ], [ 20.6, 6 ], [ 29, 6 ], [ 41, 6 ], [ 84, 3 ], [ 94, 3 ], [ 106, 3 ], [ 113, 3 ], [ 118, 3 ], [ 123, 3 ], [ 129, 3 ] ] ) S.trestle( 0, y - 0.5, z, 5, y + 8 );
+			S.trestle( 7.6, 4.2, 57, 4.6, 12 ); S.trestle( 9, 3.1, 66, 4.6, 11 ); S.trestle( 3, 2.5, 74, 4.6, 11 );
+			const t = S.track( 0, 3, 131 );
+			t.go( 10, { boost: true } ).go( 34, { rise: 3, fruit: 3 } ).go( 40, { turn: 1.1, bank: 0.9, rise: - 5, fruit: 4 } ).go( 62, { turn: - 2.2, bank: 1.1, rise: 1, fruit: 5, bunch: true } ).go( 40, { turn: 1.1, bank: 0.9, rise: - 3, fruit: 3 } ).go( 10 );
+			S.bananas( [ 1.4, 6, 11 ], [ 1.4, 6, 24 ], 2 ); S.banana( - 1.4, 6, 17.5 ); S.bananas( [ - 2, 6, 39.5 ], [ 2, 6, 39.5 ], 3 ); onRoad( S, bend, 50, 73, 4 ); S.bunch( 2.6, 3, 94 ); S.banana( - 1.4, 3, 110.5 ); S.banana( 1.4, 3, 115.5 ); S.banana( - 1.4, 3, 125.5 );
+			const slow = { v: 4, r: 0.7 }, off = ( q ) => ( T ) => q.free( T, 1.6 );
+			S.route( [ 1.3, 7.5, slow ], [ 1.4, 13, slow ], [ - 1.4, 16.4, slow ], [ - 1.4, 19.4, slow ], [ 1.4, 23, slow ], [ 1.2, 26, slow ], [ 0, 30.6, { v: 4, r: 0.8, wait: off( a ) } ], [ 0, 40, { v: 6 } ], [ 0, 46, { v: 5 } ], [ 3.6, 52, { v: 5 } ], [ 8, 57, { v: 5 } ], [ 10, 62, { v: 5 } ], [ 9, 66, { v: 5 } ], [ 5, 71.6, { v: 5 } ], [ 1, 76, { v: 5 } ],
+				[ 0, 84.6, { v: 4, r: 0.8, wait: off( b ) } ], [ 0, 94.2, { v: 6, r: 0.8, wait: off( c ) } ], [ 0, 104, { v: 5 } ], [ - 1.4, 108.6, slow ], [ - 1.4, 111.8, slow ], [ 1.4, 114.6, slow ], [ 1.7, 120.5, slow ], [ - 1.4, 124.4, slow ], [ - 1, 128, slow ], [ 0, 131.4, { v: 6 } ] );
+			run( S, t );
+
+		} },
 		{ name: 'Pinball', make( S ) {
 
 			pad( S, 0, 5, 0 );

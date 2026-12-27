@@ -106,3 +106,29 @@ test( 'the snow\'s ice and holes: straight on over them, slow or fast, ends in o
 	}
 
 } );
+
+test( 'a railway crossing: lamps before the train, the bar holds you back from it, nobody\'s pushed through the floor by it, and there\'s always time to cross', () => {
+
+	const ci = COURSES.findIndex( ( c ) => c.name === 'Canyon' ), stage = getStage( ci, COURSES[ ci ].stages.findIndex( ( s ) => s.name === 'Runaway Rails' ) ), C = createCollider( stage );
+	assert.equal( stage.crossings.length, 3 );
+	const trains = stage.groups.filter( ( g ) => g.train ), bars = stage.groups.filter( ( g ) => g.gone && ! g.train );
+	stage.crossings.forEach( ( c, k ) => {
+
+		const g = trains[ k ], over = ( T ) => ! g.gone( T ) && Math.abs( poseOf( g, T ).x - c.x ) < 10.3 + 3.5;
+		let free = 0, most = 0;
+		for ( let T = 0; T < 48; T += 0.05 ) { if ( over( T ) ) assert.ok( c.on( T ) && c.on( T - 1.8 ), `lamps on at ${ T.toFixed( 1 ) }` ); if ( over( T ) ) assert.ok( ! bars[ k ].gone( T ) || ! over( T + 0.2 ), `the bar's down at ${ T.toFixed( 1 ) }` ); free = c.on( T ) ? 0 : free + 0.05; most = Math.max( most, free ); }
+		assert.ok( most > 6, `${ most.toFixed( 1 ) } s to cross in` );
+		for ( let from = 0; from < 12; from += 0.5 ) for ( const [ z, push ] of [ [ - 6, 1 ], [ - 3, 0 ] ] ) for ( const u of [ - 2, 0, 2 ] ) { // (rolled at it whenever, or stood under the bar)
+
+			const b = newBall( c.x + u, c.y + 0.5, c.z + z ); let t = 0;
+			for ( ; t < 1.5; t += 1 / 120 ) { stepBall( C, b, { x: 0, z: push }, from + t ); if ( b.y < c.y - 0.3 ) break; }
+			assert.ok( b.y > c.y - 0.3 || over( from + t ) || over( from + t - 0.8 ) || Math.abs( b.x - c.x ) > 3.4, `from ${ from } s, ${ z } m off, ${ u } across: down at ${ b.x.toFixed( 1 ) } ${ b.z.toFixed( 1 ) }` );
+
+		}
+		// (and up against it, pushing, all the while the train's there: held)
+		let T = 0; while ( bars[ k ].gone( T ) || ! bars[ k ].gone( T - 0.02 ) ) T += 0.01;
+		const b = newBall( c.x + 1, c.y + 0.5, c.z - 5.5 ); for ( ; ! bars[ k ].gone( T ); T += 1 / 120 ) { stepBall( C, b, { x: 0, z: 1 }, T ); assert.ok( b.z < c.z - 3 && b.y > c.y, `held back, at ${ b.z.toFixed( 1 ) }` ); }
+
+	} );
+
+} );

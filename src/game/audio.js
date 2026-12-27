@@ -46,6 +46,9 @@ export const sound = {
 		tone( 330, 990, 0.26, { type: 'sawtooth', gain: 0.16 } ); [ 660, 880, 1320 ].forEach( ( h, i ) => tone( h, h * 1.12, 0.16, { type: 'square', gain: 0.09, at: i * 0.055 } ) );
 
 	},
+	/** a crossing's bell, and a train's whistle; near: 0 … 1 */
+	bell( near ) { tone( 1480, 1440, 0.3, { gain: 0.2 * near } ); tone( 2210, 2180, 0.18, { type: 'sine', gain: 0.1 * near } ); },
+	whistle( near ) { for ( const [ at, t ] of [ [ 0, 0.35 ], [ 0.45, 0.8 ] ] ) for ( const f of [ 466, 587, 698 ] ) tone( f * 0.97, f, t, { type: 'sawtooth', gain: 0.05 * near, at } ); },
 	charged() { tone( 1175, 1175, 0.08, { type: 'sine', gain: 0.07 } ); },
 	warp() { tone( 240, 1500, 0.4, { type: 'sine', gain: 0.22 } ); tone( 1500, 500, 0.35, { gain: 0.1, at: 0.12 } ); },
 	banana( big ) { tone( 880, 1320, 0.09, { gain: 0.18 } ); tone( 1320, 1760, 0.14, { gain: 0.16, at: 0.07 } ); if ( big ) { tone( 1760, 2217, 0.14, { gain: 0.16, at: 0.15 } ); tone( 2217, 2637, 0.22, { gain: 0.14, at: 0.23 } ); } },

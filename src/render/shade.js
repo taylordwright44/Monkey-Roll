@@ -1,7 +1,7 @@
 // The cel look, from cel-coop (its world.js and celpost.js): two bands of light, a rim, ink outlines from depth and
 // normals, painted clouds, mottled meadows. Here with a sky of its own a theme, and no weather or night.
 import * as THREE from 'three/webgpu';
-import { Fn, If, atan, uniform, vec2, vec3, float, mix, smoothstep, max, dot, pow, sin, normalize, exp, floor, fract, abs, texture, positionWorld, positionGeometry, normalView, normalWorld, positionViewDirection, cameraPosition, mx_noise_float, perspectiveDepthToViewZ, saturation, neutralToneMapping, fog } from 'three/tsl';
+import { color, Fn, If, atan, uniform, vec2, vec3, float, mix, smoothstep, max, dot, pow, sin, normalize, exp, floor, fract, abs, texture, positionWorld, positionGeometry, normalView, normalWorld, positionViewDirection, cameraPosition, mx_noise_float, perspectiveDepthToViewZ, saturation, neutralToneMapping, fog } from 'three/tsl';
 
 const C = ( v ) => uniform( new THREE.Color( v ) );
 /** what a theme sets (themes.js) */
@@ -11,7 +11,7 @@ export const U = {
 	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
 	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ), solar: C( 0xffffff ), solarB: C( 0xffffff ), rock: C( 0xffffff ), rockB: C( 0xffffff ),
 	spook: C( 0xffffff ), spookB: C( 0xffffff ), glow: C( 0xffffff ),
-	grass: C( 0x557f34 )
+	plankA: C( 0xffffff ), plankB: C( 0xffffff ), grass: C( 0x557f34 )
 };
 
 // Lit, or in shade: one shade, whether a surface faces away or something's in the light's way. What the sun only grazes (under
@@ -46,6 +46,9 @@ export const mottled = ( base, p = positionWorld.xz ) => {
 	return mix( c, c.mul( vec3( 0.6, 0.78, 0.82 ) ), smoothstep( - 0.15, - 0.5, m1.mul( 0.5 ).add( m2 ) ).mul( U.mottle.mul( 0.7 ) ) );
 
 };
+// a canyon's cliffs: layer on layer, each its own colour, not quite level
+const LAYERS = [ 0xc4613a, 0xf0cd98, 0xd98148, 0x8d4a5c, 0xe6a869, 0xa8432f ];
+export const strata = ( p ) => { const seam = p.y.add( mx_noise_float( vec3( p.xz.mul( 0.022 ), 3 ) ).mul( 5 ) ).div( 26 ).fract().mul( 6 ); return LAYERS.map( ( c ) => color( c ) ).reduce( ( a, c, i ) => mix( a, c, smoothstep( i - 0.04, i + 0.04, seam ) ) ); };
 export const sway = ( p ) => { const t = U.time.mul( 1.7 ).sub( p.x.mul( 0.3 ) ).sub( p.y.mul( 0.12 ) ); return sin( t ).mul( 0.2 ).add( sin( t.mul( 2.3 ).add( positionGeometry.x.mul( 9 ) ) ).mul( 0.05 ) ).add( 0.1 ); };
 
 // ---- the sky: a gradient, the sun, painted clouds

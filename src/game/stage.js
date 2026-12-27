@@ -18,6 +18,8 @@
 //   S.warp( x, y, z, yaw, X, Y, Z, YAW )   a ring to roll into, and the one it comes out of
 //   S.loop( x, y, z, yaw, { r, w, shift, bananas } )   a loop: in at x, y, z, out `shift` m to its +x side of there; it takes ~20 m/s (r 4)
 //        (ice: made of it, to look at)
+//   S.crossing( x, y, z, { dir, w, P, phase } )   a railway over the way there, going ±x out of one great rock into another: a train every P s; before it comes the lamps flash, a bell rings and a bar comes down in front (w: as wide as the road; rock: how far on their middle is, and how big they are; rocks: another crossing, whose rocks this one's line goes into too). → { on( T ), free( T, s ) }: a train about; none for the next s seconds
+//        (kind: KIND.rails on a path or a box about x 0: a railway's sleepers and rails, only drawn: as smooth as any floor)   S.trestle( x, y, z, w, h )   a pair of legs under a road, only to look at
 //   S.tumbleweed( x, y, z, { a, w, phase, r, hop, yaw } )   blown to and fro across the way there, a m to each side, bouncing hop m; knocks you along
 //   S.boost( x, y, z, { yaw, w, d, v, pitch } )   a pad that sends the ball off at v m/s, the way it points
 //   S.mine( x, y, z )   a landmine, set down on the floor there; of a moving part: goes with it (mines.js)
@@ -161,8 +163,8 @@ const beam = ( G, a, b, w, kind ) => {
 
 export function buildStage( level ) {
 
-	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [], fans = [], storms = [];
-	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, fans, storms, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, sun: level.sun ?? null, posts: [] };
+	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [], fans = [], storms = [], crossings = [];
+	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, fans, storms, crossings, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, sun: level.sun ?? null, posts: [] };
 
 	const builder = ( g ) => {
 
@@ -464,13 +466,50 @@ export function buildStage( level ) {
 
 			},
 			track( x, y, z, o = {} ) { return createTrack( S, g, stage, x, y, z, o ); },
-			asteroid( x, y, z, r = 1.2, move = () => ( {} ) ) {
+			asteroid( x, y, z, r = 1.2, move = () => ( {} ), kind = KIND.rock ) {
 
 				const m = S.moving( x, y, z, move ).group, k = x * 1.7 + z * 0.9, A = 8, B = 13;
 				const p = ( i, j ) => { const a = i / A * Math.PI, t = ( j % B ) / B * Math.PI * 2, d = [ Math.sin( a ) * Math.sin( t ), Math.cos( a ), Math.sin( a ) * Math.cos( t ) ], q = r * ( 1 + 0.13 * Math.sin( d[ 0 ] * 3.1 + k ) + 0.11 * Math.sin( d[ 1 ] * 4.3 + k * 2 ) + 0.1 * Math.sin( d[ 2 ] * 3.7 - k ) ); return d.map( ( v ) => v * q ); };
 				m.pieces.push( 0 );
-				for ( let i = 0; i < A; i ++ ) for ( let j = 0; j < B; j ++ ) { const a = p( i, j ), b = p( i + 1, j ), c = p( i + 1, j + 1 ), d = p( i, j + 1 ); if ( i < A - 1 ) m.tri( a, b, c, KIND.rock ); if ( i ) m.tri( a, c, d, KIND.rock ); }
+				for ( let i = 0; i < A; i ++ ) for ( let j = 0; j < B; j ++ ) { const a = p( i, j ), b = p( i + 1, j ), c = p( i + 1, j + 1 ), d = p( i, j + 1 ); if ( i < A - 1 ) m.tri( a, b, c, kind ); if ( i ) m.tri( a, c, d, kind ); }
 				return S;
+
+			},
+			trestle( x, y, z, w = 5, h = 11 ) {
+
+				const G = group( x, y, z ), k = w / 2 - 0.4; G.deco = true;
+				for ( const s of [ - 1, 1 ] ) { beam( G, [ s * k, 0, 0 ], [ s * ( k + h * 0.14 ), - h, 0 ], 0.42, KIND.stem ); beam( G, [ s * ( k + h * 0.05 ), - h * 0.34, 0 ], [ - s * ( k + h * 0.1 ), - h * 0.72, 0 ], 0.26, KIND.stem ); }
+				for ( const f of [ 0.34, 0.72 ] ) beam( G, [ - k - h * 0.14 * f, - h * f, 0 ], [ k + h * 0.14 * f, - h * f, 0 ], 0.3, KIND.stem );
+				groups.push( G ); return S;
+
+			},
+			crossing( x, y, z, { dir = 1, w = 7, P = 12, phase = 0, rocks = null, rock = [ 0, 20 ] } = {} ) {
+
+				const HALF = 62, V = 16, LEN = 20.6, run = 2 * HALF / V, near = run / 2 - ( LEN / 2 + w / 2 ) / V, past = run / 2 + ( LEN / 2 + w / 2 ) / V, warn = near - 2.7;
+				const at = ( T ) => ( ( T + phase ) % P + P ) % P, on = ( T ) => { const t = at( T ); return t > warn && t < past; };
+				const L = group( x, y, z ); L.big = true; groups.push( L ); builder( L ).path( [ [ - HALF, 0, 0 ], [ HALF, 0, 0 ] ], { w: 3.4, smooth: false, step: 6, kind: KIND.rails } );
+				for ( let u = - 45; u <= 45; u += 9 ) if ( Math.abs( u ) > w ) S.trestle( x + u, y - 0.5, z, 4 );
+				// (a mouth to each rock: just clear of all of it there is round the opening; its lining, back to where there's rock all round that)
+				const shared = rocks?.rocks ?? [ - 1, 1 ].map( ( s ) => { S.asteroid( x + s * HALF, y - 1, z + rock[ 0 ], rock[ 1 ], undefined, KIND.cliff ); const G = groups.at( - 1 ); G.big = true; return G; } );
+				const mouths = [ - 1, 1 ].map( ( s, n ) => {
+
+					const q = shared[ n ].pos, dz = z - shared[ n ].z;
+					const face = ( v, w ) => { let best = Infinity; for ( let i = 0; i < q.length; i += 9 ) { const [ ay, az, by, bz, cy, cz ] = [ 1, 2, 4, 5, 7, 8 ].map( ( k ) => q[ i + k ] ), D = ( by - ay ) * ( cz - az ) - ( cy - ay ) * ( bz - az ), u = ( ( v - ay ) * ( cz - az ) - ( cy - ay ) * ( w - az ) ) / D, t = ( ( by - ay ) * ( w - az ) - ( v - ay ) * ( bz - az ) ) / D; if ( u >= 0 && t >= 0 && u + t <= 1 ) best = Math.min( best, - s * ( q[ i ] + ( q[ i + 3 ] - q[ i ] ) * u + ( q[ i + 6 ] - q[ i ] ) * t ) * - 1 ); } return best; };
+					const F = []; for ( let w = - 3.8; w <= 3.81; w += 0.95 ) for ( let v = - 4.5; v <= 7.51; v += 1 ) F.push( face( v, w + dz ) );
+					const near = Math.min( ...F ), far = Math.max( ...F ); return [ x + s * ( HALF + near - 0.5 ), far - near + 0.6 ];
+
+				} );
+				// (the train: boxes, not drawn; what's seen: render/train.js)
+				const m = S.moving( x, y, z, ( T ) => ( { x: dir * ( Math.min( at( T ), run ) * V - HALF ) } ), dir * Math.PI / 2 ), train = [ [ 'engine', 6.8, 7 ], [ 'coach', - 0.5, 6 ], [ 'caboose', - 7.3, 6 ] ];
+				m.unseen( () => { for ( const [ , c, l ] of train ) m.box( 0, 3.3, c, 2.5, l + 0.7, { h: 3.2 } ); } );
+				Object.assign( m.group, { big: true, train, gone: ( T ) => at( T ) >= run } );
+				// (the bar: solid once it's right down)
+				const h = x - w / 2 - 0.35, down = ( T ) => { const t = at( T ); return t < warn + 0.6 || t > past + 0.7 ? 0 : t < warn + 1.4 ? ( t - warn - 0.6 ) / 0.8 : t < past ? 1 : 1 - ( t - past ) / 0.7; };
+				const bar = S.moving( h, y + 0.75, z - 3, ( T ) => ( { roll: ( 1 - down( T ) ) * 1.45 } ) ); bar.box( w / 2 + 0.2, 0.15, 0, w + 0.6, 0.18, { h: 0.34, kind: KIND.gate, side: KIND.gate } ); bar.group.gone = ( T ) => down( T ) < 1; bar.group.big = true;
+				S.wall( h, y - 0.4, z - 3, 0.4, 0.4, 3.2 );
+				const c = { x, y, z, on, mouths, rocks: shared, lamp: [ h, y + 3, z - 3.3 ], free: ( T, s ) => { for ( let d = 0; d <= s; d += 0.1 ) if ( on( T + d ) ) return false; return true; } };
+				crossings.push( c );
+				return c;
 
 			},
 			tumbleweed( x, y, z, { a = 4, w = 1, phase = 0, r = 0.85, hop = 0.5, yaw = 0 } = {} ) {

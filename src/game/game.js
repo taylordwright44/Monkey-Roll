@@ -2,6 +2,7 @@
 // says which stage and what time it is; my own ball is only ever moved here, so it answers at once.
 import * as THREE from 'three/webgpu';
 import { createLand } from '../render/land.js';
+import { createTrainView } from '../render/train.js';
 import { createStageView } from '../render/stage-view.js';
 import { SCALE, createAvatar, ACT } from '../render/avatar.js';
 import { createTrail } from '../render/speedfx.js';
@@ -28,7 +29,7 @@ const OUT = 1.2, GHOST = 1.6; // s: falling, before being put back; then not to 
 
 export function createGame( { engine, models, input, me } ) {
 
-	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx, mineView = createMineView( scene ), ghosts = createGhostView( scene ), wind = createWindView( scene ), twisters = createTornadoView( scene ), candles = createCandleView( scene );
+	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx, mineView = createMineView( scene ), ghosts = createGhostView( scene ), wind = createWindView( scene ), twisters = createTornadoView( scene ), candles = createCandleView( scene ), trains = createTrainView( scene ), rung = new Map();
 	const mine = createAvatar( models, scene, me.character ), avatars = new Map();
 	let net = null, title = true;
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me ? true : !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
@@ -61,7 +62,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		stage = getStage( course, i ); C = createCollider( stage ); mines = createMines( stage );
 		const T = engine.theme( stage.theme, stage.sun );
-		land.set( T, stage ); land.under( stage ); view.set( stage ); candles.out();
+		land.set( T, stage ); land.under( stage ); view.set( stage ); trains.set( stage ); rung.clear(); candles.out();
 		if ( net ) net.gravity = stage.gravity;
 		place(); setState( 'roll' ); ghost = 0; asked = new Set(); playground = new Map(); cam.snap = true; cam.watch = null; cam.wide = 0; view.tape.visible = true; power.hop = power.wait = power.on = 0;
 
@@ -190,6 +191,12 @@ export function createGame( { engine, models, input, me } ) {
 
 		} );
 		view.update( T - DT, now / 1000, gone, false, dt, title ? 0 : b.open );
+		trains.update( T - DT );
+		for ( const c of stage.crossings ) { // (its bell, and the whistle as the train sets off)
+
+			const n = c.on( T ) ? Math.floor( T * 2.6 ) : null, near = 1 - Math.hypot( c.x - b.x, c.z - b.z ) / 55; if ( n !== null && rung.get( c ) !== n && near > 0 && ! title && ! paused ) { sound.bell( near ); if ( rung.get( c ) == null ) sound.whistle( near ); } rung.set( c, n );
+
+		}
 		wind.update( stage.fans, T - DT ); twisters.update( stage.storms, T - DT ); sound.wind( st === 'roll' && ! title && ! paused ? b.wind : 0 );
 		candles.update( stage, T - DT, dt, cam.watch && net?.others.get( cam.watch )?.shown || b );
 		for ( const [ gx, gy, gz ] of ghosts.update( stage.ghosts, T, dt, st === 'roll' && ! title ? b : null ) ) { sound.boo(); fx.burst( gx, gy, gz, { n: 16, speed: 3, up: 1.5, life: 1.1, g: - 2, colors: [ 0xdff1ff, 0x9fc4ff, 0xb48cff ] } ); jolt = Math.max( jolt, 0.35 ); }
