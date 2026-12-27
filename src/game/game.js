@@ -12,16 +12,18 @@ import { startSpot } from './stage.js';
 import { COLORS } from './colors.js';
 import { steer, meant, TURN } from './steer.js';
 import { watched } from './watch.js';
-import { createCollider, newBall, stepBall, throughGoal, clearWay, jumpBall, boostBall, toFrame, fallen, R, DT } from './physics.js';
+import { createCollider, newBall, stepBall, throughGoal, clearWay, jumpBall, boostBall, toFrame, fallen, R, DT, puffAt } from './physics.js';
 import { createMatch, READY } from './match.js';
 import { createBumps } from './bump.js';
 import { createMines, blast, BLAST } from './mines.js';
 import { createCandleView } from '../render/candle-view.js';
 import { createGhostView } from '../render/ghost-view.js';
 import { createTornadoView } from '../render/tornado-view.js';
+import { createSporeView } from '../render/spore-view.js';
 import { createWindView } from '../render/wind-view.js';
 import { createMineView } from '../render/mine-view.js';
 import { sound } from './audio.js';
+const SPORES = [ 0x7dffe6, 0xffd36a, 0xff9ad8 ]; // (what puffs off a mushroom)
 
 const PITCH = 0.36, LOOK = [ - 0.12, 1.25 ]; // rad: how steeply the camera looks down, to start with; the least and most
 const CHARGE = 4, EAGER = 0.14; // s: between boosts; a jump asked for this long before landing still counts
@@ -29,7 +31,7 @@ const OUT = 1.2, GHOST = 1.6; // s: falling, before being put back; then not to 
 
 export function createGame( { engine, models, input, me } ) {
 
-	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx, mineView = createMineView( scene ), ghosts = createGhostView( scene ), wind = createWindView( scene ), twisters = createTornadoView( scene ), candles = createCandleView( scene ), trains = createTrainView( scene ), rung = new Map();
+	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx, mineView = createMineView( scene ), ghosts = createGhostView( scene ), wind = createWindView( scene ), twisters = createTornadoView( scene ), candles = createCandleView( scene ), spores = createSporeView( scene ), burst = new Map(), trains = createTrainView( scene ), rung = new Map();
 	const mine = createAvatar( models, scene, me.character ), avatars = new Map();
 	let net = null, title = true;
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me ? true : !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
@@ -62,7 +64,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		stage = getStage( course, i ); C = createCollider( stage ); mines = createMines( stage );
 		const T = engine.theme( stage.theme, stage.sun );
-		land.set( T, stage ); land.under( stage ); view.set( stage ); trains.set( stage ); rung.clear(); candles.out();
+		land.set( T, stage ); land.under( stage ); view.set( stage ); trains.set( stage ); rung.clear(); candles.out(); spores.out(); burst.clear();
 		if ( net ) net.gravity = stage.gravity;
 		place(); setState( 'roll' ); ghost = 0; asked = new Set(); playground = new Map(); cam.snap = true; cam.watch = null; cam.wide = 0; view.tape.visible = true; power.hop = power.wait = power.on = 0;
 
@@ -93,7 +95,7 @@ export function createGame( { engine, models, input, me } ) {
 		if ( b.pressed ) { sound.unlock(); fx.burst( b.x, b.y, b.z, { n: 24, speed: 6, colors: [ 0x5dffb0, 0xffffff, 0xffd23f ] } ); }
 		if ( b.hit > 2.2 ) sound.knock( b.hit );
 		if ( b.bumped ) { sound.bumper(); fx.burst( b.x, b.y, b.z, { n: 8, speed: 5 } ); view.kick( b.by ); }
-		if ( b.sprung ) { sound.spring( stage.groups[ b.by ].spring ); fx.burst( b.x, b.y - 0.3, b.z, { n: 7, speed: 4, up: 1 } ); view.kick( b.by ); }
+		if ( b.sprung ) { sound.spring( stage.groups[ b.by ].spring ); fx.burst( b.x, b.y - 0.3, b.z, stage.theme === 'shrooms' ? { n: 22, speed: 3.4, up: 2.6, life: 1.5, g: 1.2, size: 0.07, colors: SPORES } : { n: 7, speed: 4, up: 1 } ); view.kick( b.by ); }
 		if ( b.boosted ) { if ( ! power.pad ) { sound.pad(); fx.burst( b.x, b.y, b.z, { n: 10, speed: 5, colors: [ 0xff8a1f, 0xffe27a, 0xffffff ] } ); } power.pad = 0.18; power.on = Math.max( power.on, 0.5 ); }
 		if ( b.warped ) { const o = b.warped.to; prev.x = b.x; prev.y = b.y; prev.z = b.z; sound.warp(); fx.burst( b.x, b.y, b.z, { n: 20, speed: 5, colors: [ 0xff8a1f, 0xffffff ] } ); face = cam.yaw = o.yaw; cam.snap = true; cam.turn.identity(); return; }
 		if ( others.length ) { const h = bumps.step( b, others, now ); if ( h ) knocked( h ); }
@@ -198,6 +200,8 @@ export function createGame( { engine, models, input, me } ) {
 
 		}
 		wind.update( stage.fans, T - DT ); twisters.update( stage.storms, T - DT ); sound.wind( st === 'roll' && ! title && ! paused ? b.wind : 0 );
+		const lights = spores.update( stage, T - DT, dt, title ? null : cam.watch && net?.others.get( cam.watch )?.shown || b ); if ( lights ) sound.lamp();
+		for ( const p of stage.puffballs ) { const n = puffAt( p, T - DT ).n, far = Math.hypot( p.x - b.x, p.z - b.z ); if ( burst.has( p ) && burst.get( p ) !== n && far < 34 && ! title && ! paused ) { sound.puff( 1 - far / 34 ); fx.burst( p.x, p.y + 1.2, p.z, { n: 26, speed: 7, up: 1.6, life: 1.1, g: 1, size: 0.12, colors: SPORES } ); } burst.set( p, n ); }
 		candles.update( stage, T - DT, dt, cam.watch && net?.others.get( cam.watch )?.shown || b );
 		for ( const [ gx, gy, gz ] of ghosts.update( stage.ghosts, T, dt, st === 'roll' && ! title ? b : null ) ) { sound.boo(); fx.burst( gx, gy, gz, { n: 16, speed: 3, up: 1.5, life: 1.1, g: - 2, colors: [ 0xdff1ff, 0x9fc4ff, 0xb48cff ] } ); jolt = Math.max( jolt, 0.35 ); }
  mineView.update( mines, stage.mines, T - DT, now / 1000, dt, b );
@@ -237,7 +241,7 @@ export function createGame( { engine, models, input, me } ) {
 			if ( net ) for ( const o of net.others.values() ) if ( o.st?.b && o.shown && o.st.n === S.n && ! o.away ) puff( o.shown.x, o.shown.y, o.shown.z );
 
 		}
-		fx.update( dt ); trail.update( dt ); land.update();
+		fx.update( dt ); trail.update( dt ); land.update( title ? null : b );
 
 		// ---- the camera: behind the way she's going; the world leans with the floor
 		let others = 0, tx = x, ty = y, tz = z, vx = sx, vz = sz, dist = 5.4, pitch = cam.pitch = Math.min( LOOK[ 1 ], Math.max( LOOK[ 0 ], cam.pitch + ( title ? 0 : inp.tilt ) ) );

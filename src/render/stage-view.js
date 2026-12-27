@@ -1,7 +1,7 @@
 // A stage drawn: its tiles, its moving parts, the bananas, the goal.
 import * as THREE from 'three/webgpu';
 import { attribute, uv, vec2, vec3, vec4, fract, abs, fwidth, smoothstep, mix, float, step, max, sin, atan, positionLocal, positionWorld, normalLocal, normalView, texture, mrt, mx_noise_float, cameraPosition, modelWorldMatrixInverse } from 'three/tsl';
-import { U, toon, strata } from './shade.js';
+import { U, LAMPS, only, toon, strata } from './shade.js';
 import { faces } from './faces.js';
 import { poseOf, GOAL } from '../game/physics.js';
 
@@ -40,10 +40,14 @@ const tileMaterial = () => {
 	// a railway: sleepers in the gravel, two rails; a crossing's bar
 	const across = abs( uv().x ), tie = smoothstep( 0.44, 0.5, abs( fract( uv().y.div( 1.05 ) ).sub( 0.5 ) ).mul( 2 ) ).mul( smoothstep( 1.5, 1.44, across ) ), steel = smoothstep( 0.13, 0.09, abs( across.sub( 0.85 ) ) );
 	const railway = mix( mix( mix( vec3( 0.72, 0.5, 0.3 ), vec3( 0.6, 0.39, 0.22 ), smoothstep( - 0.05, 0.1, mx_noise_float( uv().mul( 1.7 ) ) ).mul( 0.6 ) ), vec3( 0.2, 0.085, 0.04 ), tie ), vec3( 0.78, 0.83, 0.92 ), steel ), warning = mix( vec3( 0.85, 0.04, 0.03 ), vec3( 1, 0.95, 0.88 ), smoothstep( 0.47, 0.53, slant ) );
+	// a road in the dark: next to nothing of it, but where a lamp's lit
+	const dim = mix( U.tileA, U.tileB, check ), shown = only( is( 28 ).greaterThan( 0.5 ), () => LAMPS.reduce( ( s, l, i ) => s.add( smoothstep( i ? 13 : 4.5, i ? 3 : 0.5, positionWorld.sub( l.xyz ).length() ).mul( l.w ) ), float( 0 ) ).min( 1 ).toVec3() ).x;
+	// a great stalk: fibres up it, and lights running in its veins
+	const onStalk = is( 29 ).greaterThan( 0.5 ), stalk = only( onStalk, () => { const fibre = smoothstep( - 0.25, 0.25, sin( uv().x.mul( 3 ).add( sin( uv().y.mul( 0.4 ) ).mul( 0.9 ) ) ).add( sin( uv().x.mul( 7.3 ).sub( uv().y.mul( 0.2 ) ) ).mul( 0.6 ) ) ); return mix( vec3( 0.6, 0.38, 0.66 ), vec3( 0.86, 0.66, 0.8 ), fibre ); } ), veins = only( onStalk, () => { const sap = smoothstep( 0.075, 0.03, abs( sin( uv().x.mul( 0.5 ).add( sin( uv().y.mul( 0.45 ) ).mul( 0.9 ) ).add( sin( uv().y.mul( 1.1 ).add( uv().x.mul( 0.7 ) ) ).mul( 0.35 ) ) ) ) ); return vec3( 0.08, 0.95, 0.85 ).mul( sap ).mul( sin( uv().y.mul( 0.9 ).sub( U.time.mul( 2 ) ) ).mul( 0.35 ).add( 0.65 ) ); } );
 	const pics = texture( faces(), uv() ).rgb;
 	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( rideway.mul( is( 12 ).add( is( 16 ) ) ) ).add( planks.mul( is( 13 ) ) ).add( cells.mul( is( 14 ) ) ).add( rocky.mul( is( 15 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
-		.add( ice.mul( is( 6 ).add( is( 24 ) ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ).add( gores.mul( is( 22 ) ) ).add( pics.mul( is( 23 ) ) ).add( railway.mul( is( 25 ) ) ).add( warning.mul( is( 26 ) ) ).add( strata( positionWorld ).mul( is( 27 ) ) ) } );
-	m.emissiveNode = m.emissiveNode.add( haunted.mul( is( 20 ) ).add( ghostly.mul( is( 21 ) ) ).mul( 0.42 ) ).add( pics.mul( is( 23 ) ).mul( 0.16 ) ); // (its own light: walls and ceilings are out of the moon's)
+		.add( ice.mul( is( 6 ).add( is( 24 ) ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ).add( gores.mul( is( 22 ) ) ).add( pics.mul( is( 23 ) ) ).add( railway.mul( is( 25 ) ) ).add( warning.mul( is( 26 ) ) ).add( strata( positionWorld ).mul( is( 27 ) ) ).add( dim.mul( shown.mul( 0.5 ).add( 0.06 ) ).mul( is( 28 ) ) ).add( stalk.mul( is( 29 ) ) ) } );
+	m.emissiveNode = m.emissiveNode.add( haunted.mul( is( 20 ) ).add( ghostly.mul( is( 21 ) ) ).mul( 0.42 ) ).add( pics.mul( is( 23 ) ).mul( 0.16 ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ).mul( U.lume ).mul( 0.5 ) ).add( U.stem.mul( vec3( 0.75, 0.6, 0.8 ) ).mul( is( 9 ) ).mul( U.lume ).mul( 0.28 ) ).add( dim.mul( vec3( 1, 0.86, 0.6 ) ).mul( shown ).mul( is( 28 ) ).mul( 0.55 ) ).add( veins.add( stalk.mul( 0.12 ) ).mul( is( 29 ) ) ); // (its own light: walls and ceilings are out of the moon's)
 	// (pieces lying in one another: each layer drawn nearer the camera along its own line of sight, so it covers the same
 	// pixels; the shadows see them where they are)
 	m.positionNode = mix( positionLocal, modelWorldMatrixInverse.mul( vec4( cameraPosition, 1 ) ).xyz, attribute( 'layer', 'float' ).mul( NEARER ) );
@@ -116,6 +120,7 @@ export function createStageView( scene ) {
 
 	const mat = tileMaterial(), MAX = 64;
 	const bananas = new THREE.InstancedMesh( bananaGeometry(), toon( { colorNode: attribute( 'color', 'vec3' ), rim: 0.5 } ), MAX );
+	bananas.material.emissiveNode = bananas.material.emissiveNode.add( attribute( 'color', 'vec3' ).mul( U.lume ).mul( 0.6 ) ); // (by night: to be seen)
 	const bunches = new THREE.InstancedMesh( bunchGeometry(), bananas.material, MAX );
 	for ( const m of [ bananas, bunches ] ) { m.frustumCulled = false; m.castShadow = true; scene.add( m ); }
 	// the goal: a sign over two posts (the posts: the stage's), a tape across

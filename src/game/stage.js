@@ -33,6 +33,9 @@
 //   S.slab( x, y, z, w, d, faces, { pad: v, … } )   a haunted floor (KIND.spook), the middle of its top there; faces 'up' 'down' 'left' (−x) 'right' or an angle rolled (+: its top toward −x);
 //        down is into it for whoever's on it. pad: a trampoline of it instead (w: across; v m/s; to: [ x, y, z ], a point of the floor across from it: it throws there). A path or a box can be haunted too: kind: KIND.spook; a path's bank may go right round (one width all along: straight on follows its edges)
 //   S.button( x, y, z, id, up )   rolled over: opens S.part( x, y, z, { lock: id } ) and makes S.part( x, y, z, { need: id } ) be there, for whoever did, till they fall (ids 1 … 9)
+//   S.puffball( x, y, z, { r, P, phase, v, reach } )   lies there and swells; bursts every P s and shoves whoever's within reach away at v m/s (physics.js: puffAt)
+//   S.lamp( x, y, z )   a little mushroom that lights up once the ball's touched it, and shows what's of KIND.dim about it (a floor that's dark otherwise)   S.fireflies( [ [ x, y, z ], … ] )   they hang along that line, a m up: the way to go
+//   S.stalk( x, z, y0, y1, r, { doors } )   a hollow stalk, standing
 //   S.unseen( ( S ) => … )   whatever's built in there is as solid as ever, but not drawn   S.candle( x, y, z, up )   lights when a ball's within the level's `reach` (11 m), and goes out behind it (keep: true in the level: stays lit); S.path( …, { candles: m } ): along both its sides, that far apart
 //   S.fan( x, y, z, { r, h, v, blow } )   lies in the floor, its top there, and blows up: the ball floats h m above it, and can be steered off
 //   S.fan( x, y, z, { yaw, len, v, r, carry, push, blow, lee, stand } )   stands on the floor there and blows the way it's yawed, len m far, up to v m/s; carry: held up in its stream too, over a gap; push: m/s², how
@@ -163,8 +166,8 @@ const beam = ( G, a, b, w, kind ) => {
 
 export function buildStage( level ) {
 
-	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [], fans = [], storms = [], crossings = [];
-	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, fans, storms, crossings, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, sun: level.sun ?? null, posts: [] };
+	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [], fans = [], storms = [], crossings = [], puffballs = [], lamps = [], flies = [];
+	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, fans, storms, crossings, puffballs, lamps, flies, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, sun: level.sun ?? null, posts: [] };
 
 	const builder = ( g ) => {
 
@@ -711,6 +714,25 @@ export function buildStage( level ) {
 			part( x, y, z, { lock = 0, need = 0, move = null } ) { const M = S.moving( x, y, z, move ?? ( () => ( {} ) ) ); M.group.lock = lock; M.group.need = need; return M; },
 			button( x, y, z, id, up = [ 0, 1, 0 ] ) { buttons.push( { x, y, z, id, up } ); return S; },
 			unseen( draw ) { const from = g.kind.length; draw( S ); ( g.unseen ??= [] ).push( [ from, g.kind.length ] ); return S; },
+			puffball( x, y, z, { r = 1.1, P = 3.2, phase = 0, v = 13, reach = 3.8 } = {} ) { puffballs.push( { x, y, z, r, P, phase, v, reach } ); return S; },
+			lamp( x, y, z ) { lamps.push( { x, y, z } ); return S; },
+			fireflies( pts, every = 1.4 ) { for ( const p of smoothLine( pts, every ) ) flies.push( [ p[ 0 ], p[ 1 ] + 1, p[ 2 ] ] ); return S; },
+			// (a tube standing there, from y0 up to y1, with doors: [ which way (rad), half as wide (rad), from y, to y ])
+			stalk( x, z, y0, y1, r, { t = 0.3, doors = [], kind = KIND.stalk, n = 60, flare = 0.25 } = {} ) {
+
+				const M = 18, along2 = ( k, a, b, back = 0 ) => { const u = ( q ) => q / n * Math.PI * 2 * r, [ l, m ] = back ? [ u( k + 1 ), u( k ) ] : [ u( k ), u( k + 1 ) ]; return [ [ l, a ], [ m, a ], [ m, b ], [ l, b ] ]; }, rib = ( k ) => 0.16 * Math.cos( k / n * Math.PI * 2 * 12 ), wide = ( y ) => r + flare * r * Math.max( 0, 1 - ( y - y0 ) / ( ( y1 - y0 ) * 0.35 ) ) ** 2, p = ( k, y, q ) => [ x + Math.sin( k / n * Math.PI * 2 ) * q, y, z + Math.cos( k / n * Math.PI * 2 ) * q ], ys = [ ...new Set( [ ...Array.from( { length: M + 1 }, ( _, j ) => y0 + ( y1 - y0 ) * j / M ), ...doors.flatMap( ( d ) => [ d[ 2 ], d[ 3 ] ] ) ] ) ].sort( ( a, b ) => a - b );
+				const open = ( k, y ) => doors.some( ( [ a, w, lo, hi ] ) => { const d = ( k + 0.5 ) / n * Math.PI * 2 - a; return Math.abs( Math.atan2( Math.sin( d ), Math.cos( d ) ) ) < w && y > lo && y < hi; } );
+				g.pieces.push( g.kind.length );
+				for ( let k = 0; k < n; k ++ ) for ( let j = 0; j < ys.length - 1; j ++ ) {
+
+					const a = ys[ j ], b = ys[ j + 1 ], m = ( a + b ) / 2; if ( open( k, m ) ) continue;
+					g.quad( p( k, a, wide( a ) + rib( k ) ), p( k + 1, a, wide( a ) + rib( k + 1 ) ), p( k + 1, b, wide( b ) + rib( k + 1 ) ), p( k, b, wide( b ) + rib( k ) ), kind, along2( k, a, b ) ); g.quad( p( k + 1, a, wide( a ) - t ), p( k, a, wide( a ) - t ), p( k, b, wide( b ) - t ), p( k + 1, b, wide( b ) - t ), kind, along2( k, a, b, 1 ) );
+					if ( open( k + 1, m ) ) g.quad( p( k + 1, a, wide( a ) ), p( k + 1, a, wide( a ) - t ), p( k + 1, b, wide( b ) - t ), p( k + 1, b, wide( b ) ), KIND.rail ); if ( open( k - 1, m ) ) g.quad( p( k, a, wide( a ) - t ), p( k, a, wide( a ) ), p( k, b, wide( b ) ), p( k, b, wide( b ) - t ), KIND.rail );
+
+				}
+				return S;
+
+			},
 			candle( x, y, z, up = [ 0, 1, 0 ] ) { candles.push( { x, y, z, up, g: g === groups[ 0 ] ? null : g } ); return S; },
 			ghost( ...f ) { ghosts.push( ...f ); return S; },
 			moving( x, y, z, move, yaw = 0 ) {

@@ -1,18 +1,24 @@
 // The cel look, from cel-coop (its world.js and celpost.js): two bands of light, a rim, ink outlines from depth and
 // normals, painted clouds, mottled meadows. Here with a sky of its own a theme, and no weather or night.
 import * as THREE from 'three/webgpu';
-import { color, Fn, If, atan, uniform, vec2, vec3, float, mix, smoothstep, max, dot, pow, sin, normalize, exp, floor, fract, abs, texture, positionWorld, positionGeometry, normalView, normalWorld, positionViewDirection, cameraPosition, mx_noise_float, perspectiveDepthToViewZ, saturation, neutralToneMapping, fog } from 'three/tsl';
+import { color, Fn, If, atan, uniform, vec2, vec3, vec4, float, mix, smoothstep, max, dot, pow, sin, normalize, exp, floor, fract, abs, texture, positionWorld, positionGeometry, normalView, normalWorld, positionViewDirection, cameraPosition, mx_noise_float, perspectiveDepthToViewZ, saturation, neutralToneMapping, fog } from 'three/tsl';
 
 const C = ( v ) => uniform( new THREE.Color( v ) );
 /** what a theme sets (themes.js) */
 export const U = {
 	sunDir: uniform( new THREE.Vector3( 0.4, 0.7, 0.3 ).normalize() ), sunCol: C( 0xfff0d0 ), zenith: C( 0x3f86d6 ), horizon: C( 0xcfe6f2 ),
-	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), stars: uniform( 0 ), aurora: uniform( 0 ),
+	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), stars: uniform( 0 ), aurora: uniform( 0 ), moon: uniform( 0 ), lume: uniform( 0 ), // (moon: how wide, rad; lume: how much what glows does)
 	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
 	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ), solar: C( 0xffffff ), solarB: C( 0xffffff ), rock: C( 0xffffff ), rockB: C( 0xffffff ),
 	spook: C( 0xffffff ), spookB: C( 0xffffff ), glow: C( 0xffffff ),
 	plankA: C( 0xffffff ), plankB: C( 0xffffff ), grass: C( 0x557f34 )
 };
+
+/** a colour that's only worked out where `when` holds, and nothing otherwise: what one place has costs the others nothing */
+export const only = ( when, make ) => Fn( () => { const v = vec3( 0 ).toVar(); If( when, () => { v.assign( make() ); } ); return v; } )();
+export const glowing = ( make ) => only( U.lume.greaterThan( 0 ), make );
+/** the lights on a dark road ( KIND.dim ): x, y, z, how bright; the first the ball's own, the rest what's lit nearest (spore-view.js) */
+export const LAMPS = Array.from( { length: 7 }, () => uniform( new THREE.Vector4( 0, 0, 0, 0 ) ) );
 
 // Lit, or in shade: one shade, whether a surface faces away or something's in the light's way. What the sun only grazes (under
 // 8°) counts as facing away, so the shadow map, which can't tell there and leaves stripes, isn't asked.
@@ -97,6 +103,21 @@ const aurora = Fn( ( [ dir ] ) => {
 	return sum.mul( U.aurora );
 
 } );
+// a great moon, low ahead
+const MOON = new THREE.Vector3( - 0.3, 0.2, 0.93 ).normalize();
+const moonlit = Fn( ( [ dir ] ) => {
+
+	const sum = vec4( 0 ).toVar();
+	If( U.moon.greaterThan( 0 ), () => {
+
+		const d = dot( dir, vec3( MOON ) ), a = max( float( 1 ).sub( d ), 0 ).mul( 2 ).sqrt().div( U.moon ), seas = float( 0 ).toVar();
+		If( a.lessThan( 1 ), () => { seas.assign( smoothstep( 0, 0.12, mx_noise_float( dir.mul( 17 ) ).add( mx_noise_float( dir.mul( 41 ) ).mul( 0.4 ) ) ) ); } );
+		sum.assign( vec4( mix( vec3( 1.25, 1.2, 0.98 ), vec3( 0.86, 0.86, 0.78 ), seas ).mul( smoothstep( 1, 0.985, a ) ).add( vec3( 0.35, 0.6, 0.62 ).mul( exp( max( a.sub( 1 ), 0 ).mul( - 1.1 ) ) ).mul( 0.55 ) ), smoothstep( 1, 0.985, a ) ) );
+
+	} );
+	return sum;
+
+} );
 const CLOUD_ALT = 1400, EDGE = [ 0.16, 0.22 ];
 const cloudField = ( xz, detail ) => {
 
@@ -113,7 +134,8 @@ export const sky = ( dir, camPos ) => {
 	const far = skyColor( normalize( vec3( dir.x, max( dir.y, 0.02 ).mul( 0.3 ), dir.z ) ) );
 	const cc = mix( mix( lit, shade, thick.mul( 0.85 ) ), far, smoothstep( 3000, 26000, t ).mul( 0.85 ) );
 	const base = skyColor( dir ).add( U.sunCol.mul( 6 ).mul( smoothstep( 0.9993, 0.9996, dot( dir, U.sunDir ) ) ) );
-	return mix( base, cc, smoothstep( EDGE[ 0 ], EDGE[ 1 ], n ).mul( smoothstep( 0, 0.06, dir.y ) ) ).add( starry( dir ).mul( U.stars ) ).add( aurora( dir ) );
+	const m = moonlit( dir ), night = mix( base, cc, smoothstep( EDGE[ 0 ], EDGE[ 1 ], n ).mul( smoothstep( 0, 0.06, dir.y ) ) ).add( starry( dir ).mul( U.stars ) ).add( aurora( dir ) );
+	return mix( night, vec3( 0 ), m.w ).add( m.xyz );
 
 };
 

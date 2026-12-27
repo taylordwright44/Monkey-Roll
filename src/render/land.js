@@ -5,7 +5,8 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { uniform, max, mrt, vec2, vec3, vec4, float, mix, pow, dot, sin, smoothstep, uv, mx_noise_float, attribute, color, normalView, cameraPosition, positionLocal, normalLocal, positionGeometry, positionWorld, normalGeometry, cameraViewMatrix } from 'three/tsl';
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { createRailway } from './train.js';
-import { U, toon, mottled, strata, sway } from './shade.js';
+import { createHollow, hollowKinds } from './hollow.js';
+import { U, glowing, toon, mottled, strata, sway } from './shade.js';
 
 const RINGS = 92, SEGS = 144, FAR = 950, DEEP = 11; // DEEP: m from the stage's lowest point down to the valley
 const PATCH = 3, BLADES = 64, GRASS_R = 57;
@@ -39,8 +40,8 @@ const KINDS = {
 	canopy: () => [ part( new THREE.CylinderGeometry( 0.42, 0.62, 11, 8 ).translate( 0, 5, 0 ), 0x6d5233, 0 ), part( new THREE.ConeGeometry( 1.7, 2.6, 6 ).translate( 0, 0.9, 0 ), 0x6d5233, 0 ), ...[ [ 4.6, 0, 10.6, 0, 3 ], [ 3.2, 2.4, 8.7, 1, 7 ], [ 2.9, - 2.3, 9.2, - 1.2, 11 ], [ 2.6, 0.4, 12.4, - 0.3, 5 ] ].map( ( [ r, x, y, z, s ] ) => part( lump( r, s ).scale( 1, 0.42, 1 ).translate( x, y, z ), 0xffffff, 1 ) ) ],
 	palm: () => { const leaf = ( a ) => { const g = new THREE.PlaneGeometry( 1, 3.6, 2, 5 ), p = g.attributes.position; for ( let i = 0; i < p.count; i ++ ) { const t = p.getY( i ) / 3.6 + 0.5, w = p.getX( i ) * Math.sin( Math.PI * ( 0.12 + 0.88 * t ) ); p.setXYZ( i, w, 0.9 * t - 2.3 * t * t - Math.abs( w ) * 0.5, t * 3.4 ); } const b = g.clone(); b.setIndex( Array.from( g.index.array ).reverse() ); const m = mergeGeometries( [ g, b ] ); m.computeVertexNormals(); return part( m.rotateY( a ).translate( 0.9, 6.6, 0 ), 0xffffff, 1 ); }; const tr = new THREE.CylinderGeometry( 0.2, 0.36, 7, 7, 5 ).translate( 0, 3.2, 0 ), p = tr.attributes.position; for ( let i = 0; i < p.count; i ++ ) { const y = Math.max( 0, p.getY( i ) ) / 6.7; p.setX( i, p.getX( i ) + 0.9 * y * y ); } return [ part( tr, 0x9a7446, 0 ), ...[ 0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4 ].map( leaf ), part( new THREE.SphereGeometry( 0.42, 8, 6 ).translate( 0.95, 6.35, 0.2 ), 0x6b4529, 0 ) ]; },
 	fern: () => [ 0, 1.05, 2.1, 3.14, 4.19, 5.24 ].map( ( a ) => part( new THREE.ConeGeometry( 0.5, 2.8, 4 ).scale( 1, 1, 0.25 ).translate( 0, 1.4, 0 ).rotateX( 0.85 ).rotateY( a ), 0xffffff, 1 ) ).concat( part( lump( 0.8, 4, 1 ).translate( 0, 0.4, 0 ), 0xffffff, 1 ) ),
-	shroom: () => { const R = 3.1, spots = [ [ 0, 0.18, 0.75 ], ...[ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i * 1.047, 0.95, 0.5 ] ) ]; return [ part( new THREE.CylinderGeometry( 0.55, 0.95, 5.4, 10 ).translate( 0, 2.4, 0 ), 0xf6e6d6, 0 ), part( new THREE.SphereGeometry( R, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2 ).scale( 1, 0.72, 1 ).translate( 0, 4.7, 0 ), 0xffffff, 1 ), part( new THREE.ConeGeometry( R, 0.7, 18, 1 ).rotateX( Math.PI ).translate( 0, 4.36, 0 ), 0xe9c9dc, 0 ), ...spots.map( ( [ a, t, r ] ) => part( new THREE.SphereGeometry( r, 9, 6 ).scale( 1, 0.35, 1 ).rotateX( t ).translate( 0, Math.cos( t ) * R * 0.72, Math.sin( t ) * R * 0.98 ).rotateY( a ).translate( 0, 4.7, 0 ), 0xfff4fb, 0 ) ) ]; },
-	puffs: () => [ [ 0, 0, 1 ], [ 1.2, 0.4, 0.65 ], [ - 0.8, 1, 0.5 ] ].flatMap( ( [ x, z, k ] ) => [ part( new THREE.CylinderGeometry( 0.2 * k, 0.3 * k, 1.5 * k, 8 ).translate( x, 0.6 * k, z ), 0xf6e6d6, 0 ), part( new THREE.SphereGeometry( 1.05 * k, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2 ).translate( x, 1.25 * k, z ), 0xffffff, 1 ), part( new THREE.ConeGeometry( 1.05 * k, 0.2 * k, 12, 1 ).rotateX( Math.PI ).translate( x, 1.16 * k, z ), 0xe9c9dc, 0 ) ] ),
+	shroom: () => { const R = 3.1, spots = [ [ 0, 0.18, 0.75 ], ...[ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i * 1.047, 0.95, 0.5 ] ) ]; return [ part( new THREE.CylinderGeometry( 0.55, 0.95, 5.4, 10 ).translate( 0, 2.4, 0 ), 0xf6e6d6, 0 ), part( new THREE.SphereGeometry( R, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2 ).scale( 1, 0.72, 1 ).translate( 0, 4.7, 0 ), 0x000000, 1.1 ), part( new THREE.ConeGeometry( R, 0.7, 18, 1 ).rotateX( Math.PI ).translate( 0, 4.36, 0 ), 0x000000, 1.9 ), ...spots.map( ( [ a, t, r ] ) => part( new THREE.SphereGeometry( r, 9, 6 ).scale( 1, 0.35, 1 ).rotateX( t ).translate( 0, Math.cos( t ) * R * 0.72, Math.sin( t ) * R * 0.98 ).rotateY( a ).translate( 0, 4.7, 0 ), 0xfff4fb, 0 ) ) ]; },
+	puffs: () => [ [ 0, 0, 1 ], [ 1.2, 0.4, 0.65 ], [ - 0.8, 1, 0.5 ] ].flatMap( ( [ x, z, k ] ) => [ part( new THREE.CylinderGeometry( 0.2 * k, 0.3 * k, 1.5 * k, 8 ).translate( x, 0.6 * k, z ), 0xf6e6d6, 0 ), part( new THREE.SphereGeometry( 1.05 * k, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2 ).translate( x, 1.25 * k, z ), 0x000000, 1.1 ), part( new THREE.ConeGeometry( 1.05 * k, 0.2 * k, 12, 1 ).rotateX( Math.PI ).translate( x, 1.16 * k, z ), 0x000000, 1.9 ) ] ),
 	// (a sunflower, tall as a hut)
 	bloom: () => [ part( new THREE.CylinderGeometry( 0.09, 0.13, 3, 6 ).translate( 0, 1.4, 0 ), 0x2f9a35, 0 ), ...[ 0, 1, 2, 3, 4, 5, 6, 7, 8 ].map( ( i ) => part( new THREE.SphereGeometry( 0.42, 7, 5 ).scale( 0.62, 1.25, 0.3 ).translate( 0, 0.92, 0 ).rotateZ( i * 0.698 ).translate( 0, 3.1, 0 ), 0xffcf24, 0 ) ), part( new THREE.SphereGeometry( 0.58, 10, 7 ).scale( 1, 1, 0.45 ).translate( 0, 3.1, 0 ), 0x7a4a1e, 0 ), ...[ - 1, 1 ].map( ( k ) => part( new THREE.SphereGeometry( 0.6, 7, 5 ).scale( 1, 0.22, 0.5 ).rotateZ( k * 0.5 ).translate( k * 0.6, 0.9, 0 ), 0xffffff, 1 ) ) ],
 	// (a land of sweets)
@@ -84,10 +85,13 @@ const KINDS = {
 	rock: () => [ part( lump( 2.4, 12, 1 ).scale( 1, 1.5, 0.9 ).translate( 0, 1.6, 0 ), 0xffffff, 1 ), part( lump( 1.5, 7, 1 ).translate( 2.2, 0.6, 0.8 ), 0xffffff, 1 ) ]
 };
 
+Object.assign( KINDS, hollowKinds( { part, lump, lit } ) );
+
 export function createLand( scene ) {
 
 	const root = new THREE.Group();
 	scene.add( root );
+	const hollow = createHollow( root );
 	// ---- the ground: rings, wider apart further out
 	const N = RINGS * ( SEGS + 1 ), pos = new Float32Array( N * 3 ), col = new Float32Array( N * 3 ), idx = [];
 	for ( let i = 0; i < RINGS - 1; i ++ ) for ( let j = 0; j < SEGS; j ++ ) { const a = i * ( SEGS + 1 ) + j, b = a + SEGS + 1; idx.push( a, b, a + 1, a + 1, b, b + 1 ); }
@@ -100,12 +104,14 @@ export function createLand( scene ) {
 	// (a canyon's cliffs: layer on layer, each its own colour, not quite level)
 	const layered = uniform( 0 );
 	ground.material.colorNode = mix( mottled( attribute( 'color', 'vec3' ) ), strata( positionLocal ), smoothstep( 0.9, 0.8, normalLocal.y ).mul( smoothstep( 4, 7, positionLocal.y ) ).mul( layered ) );
+	ground.material.emissiveNode = ground.material.emissiveNode.add( glowing( () => hollow.light.mul( attribute( 'color', 'vec3' ).mul( 1.6 ).add( 0.16 ) ) ) );
 	ground.receiveShadow = true; ground.frustumCulled = false;
 	root.add( ground );
 	// ---- a sea to one side (a place's `sea`: how high), a river to the other, tables of checkered earth standing in it with water coming down them
 	const deepC = uniform( new THREE.Color() ), shoalC = uniform( new THREE.Color() ), calm = uniform( 0 ); // (a river: little foam)
 	const wq = positionWorld.xz, wave = mx_noise_float( vec3( wq.mul( 0.055 ), U.time.mul( 0.35 ) ) ).add( mx_noise_float( vec3( wq.mul( 0.17 ), U.time.mul( 0.6 ) ) ).mul( 0.45 ) );
 	const wet = new THREE.Mesh( new THREE.PlaneGeometry( 2 * FAR, 2 * FAR ).rotateX( - Math.PI / 2 ), toon( { rim: 0, colorNode: mix( mix( deepC, shoalC, smoothstep( - 0.12, - 0.06, wave ) ), color( 0xd8f6ff ), smoothstep( 0.44, 0.47, wave.sub( calm ) ) ) } ) );
+	wet.material.emissiveNode = wet.material.emissiveNode.add( glowing( () => mix( deepC, shoalC, 0.6 ).mul( 0.55 ).add( hollow.light.mul( 0.3 ) ) ) );
 	wet.frustumCulled = false; root.add( wet );
 	const box2 = ( v ) => { const d = sin( v.x ).mul( sin( v.y ) ); return smoothstep( - 0.05, 0.05, d ); };
 	const tableSide = toon( { rim: 0.1, colorNode: mix( color( 0x9a5526 ), color( 0xe2a052 ), box2( vec2( uv().x.mul( attribute( 'size', 'vec2' ).x ).mul( Math.PI * 2 / 6 ).mul( 0.5 ), positionWorld.y.mul( Math.PI / 5 ) ) ) ) } ), tableTop = toon( { color: 0x58c03a, rim: 0.2 } );
@@ -133,6 +139,7 @@ export function createLand( scene ) {
 	const fy = positionGeometry.y.clamp( 0, 1 ), rootXZ = positionWorld.xz.sub( positionGeometry.xz.sub( normalGeometry.xz ) );
 	const gm = toon( { colorNode: mottled( U.grass, rootXZ ).mul( mix( float( 0.72 ), float( 1.2 ), pow( fy, 1.3 ) ) ), rim: 0.1, side: THREE.DoubleSide } );
 	gm.normalNode = cameraViewMatrix.mul( vec4( 0, 1, 0, 0 ) ).xyz;
+	gm.emissiveNode = gm.emissiveNode.add( glowing( () => hollow.light.mul( U.grass.mul( 1.6 ).add( 0.16 ) ).mul( mix( float( 0.6 ), float( 1.1 ), fy ) ) ) );
 	const lean = vec2( 0.93, 0.37 ).mul( sway( positionLocal.xz ) ).mul( fy.mul( fy ) );
 	gm.positionNode = positionLocal.add( vec3( lean.x, dot( lean, lean ).mul( - 0.3 ), lean.y ) );
 	gm.mrtNode = mrt( { normal: vec4( normalView, 1 ) } ); // (no outlines)
@@ -144,6 +151,7 @@ export function createLand( scene ) {
 	// ---- trees (one mesh a kind)
 	const own = attribute( 'own', 'float' ), treeMat = toon( { rim: 0.25 } ), MAX = 420, trees = {};
 	treeMat.colorNode = mix( attribute( 'color', 'vec3' ), attribute( 'tint', 'vec3' ), own );
+	treeMat.emissiveNode = treeMat.emissiveNode.add( attribute( 'tint', 'vec3' ).mul( smoothstep( 1.02, 1.1, own ).mul( 0.34 ).add( smoothstep( 1.1, 2, own ).mul( 0.7 ) ) ).mul( U.lume ) ); // (what glows)
 	for ( const [ k, f ] of Object.entries( KINDS ) ) {
 
 		const g = mergeGeometries( f() ), m = new THREE.InstancedMesh( g, treeMat, MAX );
@@ -323,7 +331,7 @@ export function createLand( scene ) {
 
 				const y = pos[ i * 3 + 1 ], steep = step( 0.86, 0.68, nr.getY( i ) ), cap = step( T.capAt - 10, T.capAt + 12, y + 14 * n( pos[ i * 3 ] * 0.03, 9, pos[ i * 3 + 2 ] * 0.03 ) );
 				cc.copy( G ).lerp( K, steep ).lerp( S, cap * ( 1 - steep * 0.75 ) ).toArray( col, i * 3 );
-				if ( level !== undefined ) sand.set( T.sea === undefined ? 0xc9b36e : 0xf2d98a ).lerp( cc, T.sea === undefined ? step( level + 0.5, level + 1.3, y ) : step( level + 1.6, level + 2.6, y ) ).toArray( col, i * 3 ); // (sand by the water)
+				if ( level !== undefined ) sand.set( T.sand ?? ( T.sea === undefined ? 0xc9b36e : 0xf2d98a ) ).lerp( cc, T.sea === undefined ? step( level + 0.5, level + 1.3, y ) : step( level + 1.6, level + 2.6, y ) ).toArray( col, i * 3 ); // (sand by the water)
 				if ( T.land === 'mesas' && steep > 0.3 ) { const band = 0.88 + 0.16 * Math.sin( y * 0.75 ); for ( let k = 0; k < 3; k ++ ) col[ i * 3 + k ] *= band; }
 
 			}
@@ -359,7 +367,7 @@ export function createLand( scene ) {
 			}
 			for ( const w of wheels.children ) w.position.y = heightAt( w.position.x, w.position.z ) + WR * 1.32;
 			// (at a fair everything has its own ground, tents most: nothing grows through a tent)
-			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3, lolly: 2.1, cane: 2.4, gumdrops: 2.5, floss: 2.4, cupcake: 2.6, bare: 3.4, grave: 2.6, pumpkin: 1.5, manor: 6.5, fence: 2.4, snowpine: 2, crystals: 1.9, igloo: 4.6, snowman: 1.7, pine: 1.9, sheep: 1.3, bale: 1.4, cottage: 5, cactus: 1.7, bush: 1.2, rock: 3.6, palm: 2, saloon: 6.5, store: 4.5, tower: 3.5, mine: 5, arch: 7, bridge: 9, reeds: 0.1, lily: 0.1 }, put = [];
+			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3, lolly: 2.1, cane: 2.4, gumdrops: 2.5, floss: 2.4, cupcake: 2.6, bare: 3.4, grave: 2.6, pumpkin: 1.5, manor: 6.5, fence: 2.4, snowpine: 2, crystals: 1.9, igloo: 4.6, snowman: 1.7, pine: 1.9, sheep: 1.3, bale: 1.4, cottage: 5, cactus: 1.7, bush: 1.2, rock: 3.6, palm: 2, saloon: 6.5, store: 4.5, tower: 3.5, mine: 5, arch: 7, bridge: 9, reeds: 0.1, lily: 0.1, shroom: 2.2, puffs: 1.6, giant: 5, trunk: 8, house: 5.5, lantern: 1.4, snail: 1.6, frog: 0.8, stone: 0.1, cascade: 8 }, put = [];
 			const count = Object.fromEntries( Object.keys( trees ).map( ( k ) => [ k, 0 ] ) );
 			flowers.visible = !! T.flowers; mills.visible = !! T.farm; pump.visible = line.root.visible = !! T.railway; layered.value = T.strata ?? 0;
 			const set = ( kind, x, z, yaw = r() * 6.283, big = 1, y = drawnAt( x, z ) - 0.1, c = 0xffffff ) => { const m = trees[ kind ], i = count[ kind ] ++; m.setMatrixAt( i, m4.compose( v.set( x, y, z ), q.setFromAxisAngle( up, yaw ), s3.setScalar( big ) ) ); cc.set( c ).toArray( m.geometry.attributes.tint.array, i * 3 ); put.push( [ x, z, WIDE[ kind ] * big ] ); };
@@ -384,6 +392,7 @@ export function createLand( scene ) {
 				for ( let i = 0; i < 2600 && count.reeds < 170; i ++ ) { const x = ( r() - 0.5 ) * 130, z = ( r() - 0.5 ) * 200, y = heightAt( x, z ); if ( y > level - 0.5 && y < level + 0.35 && n( x * 0.07, 50, z * 0.07 ) > - 0.05 ) set( 'reeds', x, z, undefined, 0.8 + 0.6 * r() ); }
 
 			}
+			if ( T.hollow ) hollow.furnish( { set, put, ground: drawnAt, wet: toWater, bend, POND, level, more, leaves: T.leaves } );
 			if ( flowers.visible ) {
 
 				let f = 0; const tint = flowers.geometry.attributes.tint;
@@ -417,11 +426,12 @@ export function createLand( scene ) {
 
 			}
 			for ( const [ k, m ] of Object.entries( trees ) ) { m.count = count[ k ]; m.visible = count[ k ] > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.tint.needsUpdate = true; }
+			if ( T.hollow ) hollow.shine( trees, count, more, [ [ POND[ 0 ], POND[ 1 ], 17, 0.5, 0x2fe0d0 ] ] ); else hollow.off();
 
 		},
 		/** under this stage */
-		update() { if ( sky.visible ) drifting(); if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); if ( pump.visible ) { line.update(); fan.rotation.z = U.time.value * 1.3; } if ( mills.visible ) { mills.children.forEach( ( w, i ) => { w.userData.sails.rotation.z = U.time.value * 0.45 + i; } ); } },
-		under( stage ) { const b = stage.box; root.position.set( ( b.x0 + b.x1 ) / 2, b.y0 - DEEP, ( b.z0 + b.z1 ) / 2 ); }
+		update( b = null ) { if ( theme?.hollow ) hollow.near( b, root.position ); if ( sky.visible ) drifting(); if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); if ( pump.visible ) { line.update(); fan.rotation.z = U.time.value * 1.3; } if ( mills.visible ) { mills.children.forEach( ( w, i ) => { w.userData.sails.rotation.z = U.time.value * 0.45 + i; } ); } },
+		under( stage ) { const b = stage.box; root.position.set( ( b.x0 + b.x1 ) / 2, b.y0 - DEEP, ( b.z0 + b.z1 ) / 2 ); if ( theme?.hollow ) hollow.swarm( stage, root.position, drawnAt ); }
 	};
 	return api;
 

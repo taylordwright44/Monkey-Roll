@@ -26,11 +26,11 @@ export const THEMES = {
 		trees: [ 'canopy', 'canopy', 'palm', 'fern', 'fern' ], near: [ 'fern', 'palm' ], thick: 0.55, leaves: [ 0x2f8a34, 0x4aa53a, 0x237a3c, 0x7bbf3a ], pines: [ 0x2c6a3c ],
 		tiles: { tileA: 0x2fa66a, tileB: 0xf3e7b0, moveA: 0xb5702c, moveB: 0xe6b56a, side: 0x6b4a2b, rail: 0x8fd14a, wall: 0x9aa184, bumper: 0xff5d3b, cap: 0xf0503c, stem: 0x8a6238, pad: 0x2f9e4a, padB: 0xc6ef6a }
 	},
-	shrooms: {
-		sun: [ - 0.5, 0.5, - 0.45 ], sunCol: 0xffd0f0, strength: 2.6, zenith: 0x4b2fa8, horizon: 0xf3b7e6, golden: 0.1, cover: 0.46, haze: 300, mottle: 0.35, fill: [ 0xcdb4ff, 0x5b3a78, 1.5 ],
-		ground: 0x7a4fa8, rock: 0x57408a, cap: 0xc48af0, capAt: 70, grass: 0x9a5fd0, blades: 0.9, land: 'hills', seed: 67,
-		trees: [ 'shroom', 'shroom', 'shroom', 'puffs' ], near: [ 'puffs', 'shroom' ], thick: 0.3, leaves: [ 0x9b3be0, 0xd94fc4, 0x5b4be8, 0x2fb7c9 ], pines: [ 0x9b3be0 ],
-		tiles: { tileA: 0x7b3fd1, tileB: 0xffd9f3, moveA: 0x22b8a6, moveB: 0xc6fff2, side: 0x3e2378, rail: 0xffb52e, wall: 0xe04fa8, bumper: 0x21c0e8, cap: 0xff3f8e, stem: 0xffeedd }
+	shrooms: { // (a hollow in an old wood by night: all the light there is, the moon's and the mushrooms' own)
+		sun: [ - 0.5, 0.62, - 0.3 ], sunCol: 0xbfe0ff, strength: 1.75, zenith: 0x061428, horizon: 0x17565e, golden: 0, cover: - 1, stars: 0.8, moon: 0.12, lume: 1, haze: 240, mottle: 0.5, fill: [ 0x7fb0d8, 0x3a6a70, 1.7 ], apart: true, hollow: true, river: - 2.6, water: [ 0x0a7f8c, 0x1fc4bc ], sand: 0x2b6a68,
+		ground: 0x1c4a3e, rock: 0x33415c, cap: 0x3a6a70, capAt: 70, grass: 0x23614a, blades: 0.9, land: 'hills', seed: 67,
+		trees: [ 'shroom', 'shroom', 'puffs' ], near: [ 'puffs', 'puffs', 'shroom' ], thick: 0.12, leaves: [ 0x14d8c4, 0xff4fae, 0xffa02e, 0x8f5bff ], pines: [ 0xffffff ],
+		tiles: { tileA: 0x8a48e0, tileB: 0xffe2f6, moveA: 0x22b8a6, moveB: 0xc6fff2, side: 0x4a2f8a, rail: 0xffb52e, wall: 0xe04fa8, bumper: 0x21c0e8, cap: 0xff3f8e, stem: 0xffeedd }
 	},
 	breezy: { // (sunny green hills over checkered earth)
 		sun: [ 0.4, 0.75, - 0.4 ], sunCol: 0xfff6d8, strength: 3.1, zenith: 0x1f6fe5, horizon: 0xbfe9ff, golden: 0, cover: 0.5, haze: 460, fill: [ 0xaedcff, 0x5d7a3a, 1.4 ],

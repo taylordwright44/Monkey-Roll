@@ -639,6 +639,25 @@ export const COURSES = [
 			S.route( [ 0, 7, { v: 4 } ], [ 0, 12, { v: 6 } ], [ 4, 16.6, { v: 6 } ], [ 7, 21, { v: 6 } ], [ 5, 26, { v: 6 } ], [ 1, 31, { v: 6 } ], [ - 3.6, 35.6, { v: 6 } ], [ - 6, 40, { v: 6 } ], [ - 3.6, 45, { v: 6 } ], [ 0, 49.6, { v: 6 } ], [ 0, 60.6, { v: 7 } ], [ 0, 66.4, { land: 0 } ], [ 0, 74.4, { land: 5.4, r: 1.6 } ], [ 0, 78, { v: 5, r: 0.4, on: ( b ) => b.x < - 8 } ], [ - 14, 64 ], [ - 14, 75 ] );
 
 		} },
+		{ name: 'Puffball Alley', limit: 90, make( S ) {
+
+			pad( S );
+			// (they burst one after another, on down the road: go as the one before you has, and the wave goes with you)
+			const P = 3.4, V = 7, at = ( x, z, u = 0 ) => { const phase = - z / V + 40 * P; S.puffball( x + u, 0, z, { P, phase } ); return phase; }, wait = ( phase ) => ( T ) => { const u = ( ( T + phase ) / P ) % 1; return u > 0.03 && u < 0.16; };
+			S.path( [ [ 0, 0, 3.4 ], [ 0, 0, 42 ] ], { w: 6.6, rail: 2 } );
+			S.path( [ [ 0, 0, 42, 6.6 ], [ 0, 0, 48, 6 ], [ 6, 0, 58 ], [ 6, 0, 68 ], [ 6, 0, 78 ], [ 6, 0, 86 ], [ 6, 0, 94.9 ] ], { w: 5.6 } );
+			S.route( [ 0, 8 ] );
+			for ( const [ z, u ] of [ [ 17, 0 ], [ 27, - 1.4 ], [ 37, 1.4 ] ] ) { const p = at( 0, z, u ), s = u > 0 ? - 1 : 1; S.route( [ s * 1.9, z - 4.9, { v: 5, r: 0.8, wait: wait( p ) } ], [ u + s * 2.35, z, { v: 6 } ], [ s * 1.5, z + 2.5, { v: 6 } ] ); S.banana( u + s * 2.4, 0, z ); }
+			S.route( [ 0, 44, { v: 5 } ], [ 3, 53, { v: 5 } ], [ 6, 58.6, { v: 5 } ] );
+			for ( const [ z, u ] of [ [ 65, - 1.7 ], [ 74, 1.7 ], [ 83, - 1.7 ], [ 92, 1.7 ] ] ) { const p = at( 6, z, u ), s = - Math.sign( u ); S.route( [ 6 + s * 1.1, z - 4.6, { v: 5, r: 0.7, wait: wait( p ) } ], [ 6 + s * 1.1, z, { v: 6 } ] ); S.banana( 6 + s * 1.3, 0, z ); }
+			// (a field of them, every other one with its neighbours at rest)
+			S.box( 6, 0, 103.4, 15, 17 );
+			const F = []; for ( const [ x, z, k ] of [ [ 1.6, 99, 0 ], [ 10.4, 99, 0 ], [ 6, 103.4, 1 ], [ 1.6, 107.8, 0 ], [ 10.4, 107.8, 0 ] ] ) { S.puffball( x, 0, z, { P, phase: k * P / 2 } ); F.push( [ x, z ] ); }
+			S.ring( 6, 0, 103.4, 3.2, 6 ); S.bunch( - 0.2, 0, 103.4 );
+			S.path( [ [ 6, 0, 111.8 ], [ 6, 0, 117 ] ], { w: 4 } ); end( S, 6, 0, 121 );
+			S.route( [ 6, 95.6, { v: 4, r: 0.8, wait: ( T ) => { const u = ( T / P + 0.5 ) % 1; return u > 0.62 && u < 0.72; } } ], [ 6, 99, { v: 5, r: 0.8 } ], [ 3.2, 103.4, { v: 6, r: 0.9 } ], [ 6, 108.6, { v: 6 } ], [ 6, 114, { v: 6 } ], [ 6, 126 ] );
+
+		} },
 		{ name: 'Fairy Ring', make( S ) {
 
 			pad( S );
@@ -652,6 +671,30 @@ export const COURSES = [
 			S.moving( 0, 4.2, 46, ( T ) => ( { yaw: T * 0.4 } ) ).box( 0, 0, 0, 4.2, 7.2 );
 			end( S, 0, 4.2, 54 );
 			S.route( [ 0, 8, { v: 4 } ], [ 3.6, 12, { v: 4, r: 0.8 } ], [ 6.2, 17.6, { v: 4, r: 0.8 } ], [ 6, 22.6, { v: 4, r: 0.8 } ], [ 3.4, 26.4, { v: 5, r: 0.8 } ], [ 0, 28.4, { land: 0.9 } ], [ 0, 35.6, { land: 4.2, r: 2 } ], [ 0, 40.6, { v: 3, r: 0.6, wait: ( T ) => { const a = ( ( ( T + 0.9 ) * 0.4 ) % PI + PI ) % PI; return a < 0.1 || a > PI - 0.1; } } ], [ 0, 51, { v: 7 } ], [ 0, 59 ] );
+
+		} },
+		{ name: 'Lights Out', limit: 90, make( S ) {
+
+			// a road in the dark: its little mushrooms light up as they're touched, and stay lit; the fireflies hang over the way there is
+			const o = { kind: KIND.dim, w: 4.6 }, way = [];
+			const go = ( ...p ) => { S.fireflies( p.map( ( [ x, z ] ) => [ x, 0, z ] ) ); way.push( p ); };
+			pad( S );
+			S.path( [ [ 0, 0, 3.4 ], [ 0, 0, 9 ], [ 5, 0, 20 ], [ 5, 0, 26.2 ] ], o );
+			S.box( 5, 0, 35, 11, 18, { kind: KIND.dim, holes: [ { x: 5, z: 31, r: 1.8 }, { x: 1.6, z: 36.4, r: 1.5 }, { x: 8.8, z: 35.4, r: 1.4 }, { x: 4.8, z: 40.8, r: 1.7 } ] } );
+			S.path( [ [ 5, 0, 43.9 ], [ 5, 0, 50 ] ], o );
+			go( [ 0, 6 ], [ 1, 11.5 ], [ 5, 20 ], [ 5, 26.5 ] ); go( [ 5, 26.5 ], [ 1.4, 31.4 ], [ 5.2, 36 ], [ 8.5, 40.6 ], [ 5, 45.4 ] ); go( [ 5, 45.4 ], [ 5, 49 ] );
+			// (over the gap, off a big one; then two ways: no fireflies over the one that ends in the air, but bananas)
+			S.mushroom( 5, - 0.2, 54, 2.9 );
+			S.disc( 5, 0, 64, 5.6, { kind: KIND.dim } );
+			S.path( [ [ 8.4, 0, 67.8 ], [ 13, 0, 75 ], [ 13, 0, 82 ] ], o ); S.bunch( 13, 0, 80 );
+			S.path( [ [ 1.6, 0, 67.8 ], [ - 4, 0, 76 ], [ - 4, 0, 82 ], [ - 4, 0, 88.2 ] ], o );
+			S.box( - 4, 0, 98, 10.6, 20, { kind: KIND.dim, holes: [ { x: - 5.4, z: 92, r: 1.8 }, { x: - 8, z: 97.6, r: 1.1 }, { x: - 1.2, z: 97, r: 1.9 }, { x: - 5.8, z: 102, r: 1.9 }, { x: - 0.4, z: 104.6, r: 1 } ] } );
+			S.path( [ [ - 4, 0, 107.9 ], [ - 4, 0, 113 ] ], o ); end( S, - 4, 0, 117 );
+			go( [ 5, 61 ], [ 4.4, 64.4 ], [ 0.6, 69.4 ], [ - 4, 77 ], [ - 4, 88 ] ); go( [ - 4, 88 ], [ - 1.4, 92 ], [ - 5.1, 97 ], [ - 2.1, 101.6 ], [ - 3.4, 105.6 ], [ - 4, 112 ] );
+			for ( const [ x, z ] of [ [ - 1.8, 8 ], [ 4.4, 14.4 ], [ 3.6, 22 ], [ 3, 27.4 ], [ 0.2, 32.6 ], [ 6.6, 37 ], [ 9.9, 41.4 ], [ 3.2, 47.6 ], [ 3, 61.6 ], [ 3, 67.4 ], [ - 3.4, 73 ], [ - 6, 80 ], [ - 2, 87 ], [ - 0.2, 92.4 ], [ - 6, 96.2 ], [ - 3.3, 99 ], [ - 3.6, 104.6 ], [ - 6, 110.6 ], [ 11.8, 77 ] ] ) S.lamp( x, 0, z );
+			for ( const [ x, z ] of [ [ 1, 11.5 ], [ 5, 21 ], [ 1.4, 31.4 ], [ 5.2, 36 ], [ 8.5, 40.6 ], [ - 4, 78 ], [ - 1.4, 92 ], [ - 5.1, 97 ], [ - 2.1, 101.6 ] ] ) S.banana( x, 0, z );
+			S.banana( 5, 2.8, 58 );
+			S.route( [ 0, 6, { v: 4 } ], [ 1.4, 12, { v: 4 } ], [ 5, 20.4, { v: 4 } ], [ 5, 26.6, { v: 3, r: 0.6 } ], [ 1.4, 31.4, { v: 3, r: 0.6 } ], [ 5.2, 36, { v: 3, r: 0.6 } ], [ 8.5, 40.6, { v: 3, r: 0.6 } ], [ 5, 45.4, { v: 3, r: 0.6 } ], [ 5, 49.4, { v: 5 } ], [ 5, 54, { land: - 0.2 } ], [ 5, 62.6, { land: 0, r: 2 } ], [ 1.4, 68.2, { v: 3, r: 0.8 } ], [ - 4, 77, { v: 4 } ], [ - 4, 88.2, { v: 3, r: 0.6 } ], [ - 1.4, 92, { v: 3, r: 0.6 } ], [ - 5.1, 97, { v: 3, r: 0.5 } ], [ - 2.1, 101.6, { v: 3, r: 0.6 } ], [ - 3.4, 105.6, { v: 3, r: 0.8 } ], [ - 4, 112 ], [ - 4, 122 ] );
 
 		} },
 		{ name: 'Moonlit Caps', limit: 90, make( S ) {
@@ -668,6 +711,35 @@ export const COURSES = [
 			S.banana( 3.4, 2.4, 11.4 ); S.banana( 6.4, 2.4, 18.4 ); S.banana( 3, 6, 32.3 ); S.banana( - 3, 8, 37.7 ); S.bananas( [ - 9, 7, 49.4 ], [ - 3, 7, 49.4 ], 2 ); S.bunch( - 6, 7, 64.6 );
 			const hole = ( T, z ) => { const y = T * 0.6; for ( let k = 0; k < 3; k ++ ) { const a = y + k * 2.094; if ( Math.hypot( 4 * sin( a ), 4 * cos( a ) - z ) < 2.4 ) return true; } return false; };
 			S.route( [ 0, 7 ], [ 3.2, 11.4, { v: 5 } ], [ 6, 15.4, { v: 5 } ], [ 6.2, 20, { v: 5 } ], [ 6, 24, { v: 5 } ], [ 6, 29.6, { land: 1.6 } ], [ 0, 35, { land: 3.4 } ], [ - 6, 40.4, { land: 5.2 } ], [ - 8.8, 47.4, { land: 7, r: 1.4 } ], [ - 8.8, 51, { v: 4, r: 0.8 } ], [ - 6, 54.4, { v: 3, r: 0.7 } ], [ - 6, 56.4, { v: 3, r: 0.6, wait: ( T ) => ! hole( T + 1, - 4 ) } ], [ - 6, 64.6, { v: 7, r: 0.9, wait: ( T ) => ! hole( T + 0.7, 4 ) } ], [ - 6, 73, { v: 7, r: 0.9 } ], [ - 6, 76, { v: 6 } ], [ - 6, 80.8, { land: 6 } ], [ - 6, 88, { land: 8.4, r: 1.6 } ], [ - 6, 96 ] );
+
+		} },
+		{ name: 'The Great Mushroom', limit: 110, make( S ) {
+
+			// up round the stalk of the biggest there is, from shelf to shelf on to its cap; down a hole in that, and round and round inside
+			const C = 34, at = ( a, r ) => [ r * sin( a ), C + r * cos( a ) ], TOP = 16.6, HOLE = 1.84 * PI, END = - 1.5 * PI, up = [], down = [];
+			pad( S );
+			for ( let k = 0; k <= 12; k ++ ) { const a = PI * ( 0.8 - 1.45 * k / 12 ), [ x, z ] = at( a, 10.7 ); up.push( [ x, 7 * smooth( k / 12 ), z, 5 ] ); }
+			S.path( [ [ 0, 0, 3.4 ], [ 0, 0, 9 ], [ 2.4, 0, 17.6 ], ...up ], { w: 4.4, rail: 3 } ); // (right up against the stalk; a rail outside)
+			const shelves = [ [ - 0.755, 12.2, 6.7, 15 ], [ - 0.95, 13.8, 10, 15 ], [ - 1.15, 13.8, 13.2, 17 ] ].map( ( [ a, r, y, v ] ) => { const [ x, z ] = at( a * PI, r ), [ X, Z ] = at( a * PI, ( r + 7.6 ) / 2 ); S.mushroom( x, y, z, 2.8, { v, h: 1.9, stem: 1 } ); S.box( X, y - 1.3, Z, 1, r - 7.6, { h: 0.7, yaw: a * PI, kind: KIND.stem, side: KIND.stem } ); return [ x, y, z ]; } );
+			S.stalk( 0, C, - 13, TOP - 0.3, 8, { doors: [ [ 0.68, 0.46, - 4.6, 1.6 ] ] } );
+			const [ hx, hz ] = at( HOLE, 5 );
+			S.disc( 0, TOP, C, 10, { side: KIND.wall, holes: [ { x: hx, z: hz, r: 2.1 } ] } ); S.ring( 0, TOP, C, 7.6, 8 ); S.bunch( 0, TOP, C );
+			// (its cap's edge, drawn: gills under it)
+			const D = S.moving( 0, TOP, C, () => ( {} ) ); D.group.deco = true;
+			const edge = [ [ 10.02, - 0.02 ], [ 10.8, - 0.45 ], [ 11.5, - 1.2 ], [ 11.95, - 2.1 ], [ 12, - 2.6 ] ], PINK = [ 0.4, 0 ];
+			for ( let k = 0; k < 72; k ++ ) {
+
+				const p = ( j, [ r, y ] ) => [ r * sin( j * PI / 36 ), y, r * cos( j * PI / 36 ) ], q = ( a, b, kind, uv ) => D.group.quad( p( k, b ), p( k + 1, b ), p( k + 1, a ), p( k, a ), kind, [ uv, uv, uv, uv ] );
+				for ( let e = 0; e < 4; e ++ ) q( edge[ e ], edge[ e + 1 ], KIND.cap, ( e === 1 || e === 2 ) && k % 12 < 5 || ( e === 0 || e === 3 ) && k % 12 > 0 && k % 12 < 4 ? [ 0, 0 ] : PINK );
+				q( [ 12, - 2.6 ], [ 8.1, - 1.2 ], k % 2 ? KIND.stem : KIND.cap, PINK );
+
+			}
+			const y0 = 13.5, y1 = - 2.4, a0 = HOLE + 0.42, N = 40;
+			for ( let k = 0; k <= N; k ++ ) { const t = k / N, a = a0 + ( END - a0 ) * t, [ x, z ] = at( a, 5 ); down.push( [ x, y0 + ( y1 - y0 ) * ( t < 0.06 ? t * 0.4 : 0.024 + ( t - 0.06 ) * 0.976 / 0.94 ), z ] ); }
+			S.pipe( [ ...down, [ 5, - 2.9, C + 5 ], [ 5, - 3.3, C + 12 ], [ 5, - 3.4, C + 18 ] ], { r: 2.4, arc: 1.55 } );
+			end( S, 5, - 3.5, C + 21.8 );
+			for ( const k of [ 9, 14, 19, 24, 29, 34 ] ) S.banana( ...down[ k ] ); for ( const k of [ 1, 4, 7, 10 ] ) S.banana( ...up[ k ] );
+			S.route( [ 0, 8, { v: 5 } ], [ 2.4, 17.6, { v: 5 } ], ...up.map( ( [ x, , z ] ) => [ x, z, { v: 5 } ] ), ...shelves.map( ( [ x, y, z ] ) => [ x, z, { land: y } ] ), [ ...at( - 1.15 * PI, 6.4 ), { land: TOP, r: 1.8 } ], [ ...at( - 1.4 * PI, 7.4 ), { v: 4, r: 1 } ], [ ...at( - 1.75 * PI, 7.4 ), { v: 4, r: 1 } ], [ hx, hz, { v: 2.4, on: ( b ) => b.y < 15 } ], ...down.slice( 5 ).filter( ( _, k ) => k % 2 === 0 ).map( ( [ x, y, z ] ) => [ x, z, { v: 7, r: 2.4 } ] ), [ 5, C + 6, { v: 6, r: 2 } ], [ 5, C + 14, { v: 6 } ], [ 5, C + 27 ] );
 
 		} }
 	] },

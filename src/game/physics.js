@@ -13,7 +13,7 @@ const BOUNCE = 0.42, SOFT = 1.6; // how much of a knock comes back; m/s: slower 
 const BUMPER = 13; // m/s: how fast a bumper sends the ball off
 const ICE = 0.5, ICE_ROLL = 0.03; // on ice: how much of the tipping is felt; how fast rolling dies away
 /** what a triangle is: how it's drawn, and for ice, trampolines (pad) and mushroom caps, how it feels */
-export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19, spook: 20, spookpad: 21, balloon: 22, face: 23, iceloop: 24, rails: 25, gate: 26, cliff: 27 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different. spook: haunted floor: down is into it, whichever way it faces; spookpad: a trampoline of it)
+export const KIND = { floor: 0, side: 1, rail: 2, wall: 3, moving: 4, bumper: 5, ice: 6, pad: 7, cap: 8, stem: 9, loop: 10, boost: 11, ride: 12, coaster: 13, solar: 14, rock: 15, glide: 16, candy: 17, cane: 18, cloud: 19, spook: 20, spookpad: 21, balloon: 22, face: 23, iceloop: 24, rails: 25, gate: 26, cliff: 27, dim: 28, stalk: 29 }; // (coaster, glide: track to ride that takes the ball round its bends; they only look different. spook: haunted floor: down is into it, whichever way it faces; spookpad: a trampoline of it)
 export const JUMP = [ 0, 7.5, 12.5 ], BOOST = 9, BOOST_TOP = 20; // m/s: up, for a jump (1.3 m) and a super jump (3.7 m); on, for a boost; no faster than this with one
 // track to ride (KIND.ride): fast enough, the ball holds to it, up a wall or over a ceiling. m/s: from how fast, and no faster than;
 // m/s²: how hard it's held, and how hard it steers across; 1/s: how fast going sideways dies away, and going on
@@ -82,7 +82,7 @@ export function createCollider( stage ) {
 
 	} );
 	C.g = G * ( stage.gravity ?? 1 ); // (tipping steers as hard where there's less)
-	C.fans = stage.fans ?? []; C.storms = stage.storms ?? []; C.buttons = stage.buttons ?? []; C.warps = stage.warps ?? []; C.boosts = stage.boosts ?? [];
+	C.puffballs = stage.puffballs ?? []; C.fans = stage.fans ?? []; C.storms = stage.storms ?? []; C.buttons = stage.buttons ?? []; C.warps = stage.warps ?? []; C.boosts = stage.boosts ?? [];
 	return C;
 
 }
@@ -163,6 +163,31 @@ function along( b, g, t, n, v ) {
 
 }
 
+/** a puffball at T: { r: how big, swell: 0 … 1, n: how often it's burst }. It lies at its size, then swells; bursts, all at once; and grows back */
+export function puffAt( p, T ) {
+
+	const t = ( T + p.phase ) / p.P, n = Math.floor( t ), u = t - n, swell = Math.max( 0, ( u - 0.5 ) / 0.5 );
+	return { r: p.r * ( 0.35 + 0.65 * Math.min( 1, u / 0.3 ) + 0.75 * swell ), swell, n };
+
+}
+// puffballs: soft to roll into; as one bursts, whoever's near is shoved away from it
+function puffed( C, b, T, dt ) {
+
+	b.puffed = 0;
+	for ( const p of C.puffballs ) {
+
+		const x = b.x - p.x, z = b.z - p.z, d = Math.hypot( x, z ) || 1e-6; if ( d > p.reach + 1 || Math.abs( b.y - p.y ) > 4 ) continue;
+		const now = puffAt( p, T + dt ), nx = x / d, nz = z / d;
+		if ( now.n > puffAt( p, T ).n && d < p.reach ) { const v = p.v * ( 1 - 0.6 * d / p.reach ); b.vx += nx * v; b.vz += nz * v; b.vy += 1.2; b.puffed = v; }
+		const y = b.y - p.y - now.r * 0.8, l = Math.hypot( d, y ), out = now.r + R - l;
+		if ( out <= 0 || l < 1e-6 ) continue;
+		// (pushed off it: to the side if it's by the ball, not down into the floor)
+		const up = Math.max( 0, y / l ), h = Math.sqrt( 1 - up * up ), k = b.vx * nx * h + b.vy * up + b.vz * nz * h, by = Math.min( out, 6 * dt );
+		b.x += nx * h * by; b.y += up * by; b.z += nz * h * by; if ( k < 0 ) { b.vx -= nx * h * k * 1.3; b.vy -= up * k * 1.3; b.vz -= nz * h * k * 1.3; }
+
+	}
+
+}
 /** how wide a tornado is, 0 … 1 of the way up it */
 export const stormAt = ( s, t ) => s.r * ( 0.4 + 0.6 * Math.max( 0, Math.min( 1, t ) ) ** 1.4 );
 // in a fan's stream: taken along the way it blows, up to its speed. Upward it blows weaker the higher, so the ball comes to float there, and can
@@ -230,6 +255,7 @@ export function stepBall( C, b, lean, T, dt = DT ) {
 	} else if ( b.frame ) { const [ x, u, z ] = b.frame, p = G * s * lean.x * dt, q = G * s * lean.z * dt, o = - C.g * Math.cos( a ) * dt; b.vx += x[ 0 ] * p + z[ 0 ] * q + u[ 0 ] * o; b.vy += x[ 1 ] * p + z[ 1 ] * q + u[ 1 ] * o; b.vz += x[ 2 ] * p + z[ 2 ] * q + u[ 2 ] * o; }
 	else { b.vx += G * s * lean.x * dt; b.vz += G * s * lean.z * dt; b.vy -= C.g * Math.cos( a ) * dt; }
 	b.wind = ! C.fans.length && ! C.storms.length ? 0 : blown( C, b, T, dt );
+	if ( C.puffballs.length ) puffed( C, b, T, dt );
 	// (standing on a moving part: taken along by it)
 	if ( b.on >= 0 && C[ b.on ].g.move ) {
 
