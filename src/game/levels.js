@@ -290,6 +290,34 @@ export const COURSES = [
 			S.route( [ 0, 5, { v: 3 } ], [ - 4.6, 10, { v: 4, r: 0.8 } ], [ - 4.7, 13.2, { v: 3, r: 0.6 } ], [ - 2, 16.6, { v: 3, r: 0.7 } ], [ 2.4, 17.6, { v: 3, r: 0.7 } ], [ 5, 18.4, { v: 3, r: 0.6 } ], [ 4.8, 20.4, { v: 3, r: 0.5 } ], [ 2, 22.6, { v: 3, r: 0.7 } ], [ - 2, 24.4, { v: 3, r: 0.6 } ], [ - 5, 25.2, { v: 3, r: 0.6 } ], [ - 5, 27, { v: 3, r: 0.5 } ], [ - 2.6, 29.6, { v: 3, r: 0.7 } ], [ 2, 30.8, { v: 3, r: 0.6 } ], [ 4.6, 31.4, { v: 3, r: 0.6 } ], [ 4, 34, { v: 3, r: 0.6 } ], [ 1, 37, { v: 4 } ], [ 0, 41 ], [ 0, 48 ] );
 
 		} },
+		{ name: 'Train Robbery', limit: 100, make( S ) {
+
+			// along the roofs, from the caboose to the gold behind the engine; the canyon goes by, and its signals with it: their arms sweep one side of the train, then the other. Down on a wagon's floor they pass overhead
+			const next = S.signals( { P: 7, V: 18 } ), roof = ( kind, z0, z1, o ) => { S.wagon( kind, z0, z1 ); S.box( 0, 0, ( z0 + z1 ) / 2, 6.4, z1 - z0, o ); }, over = ( z0, z1 ) => S.box( 0, 0, ( z0 + z1 ) / 2, 2.4, z1 - z0 );
+			S.start( 0, 0, 0.7 ); roof( 'caboose', - 3.5, 7.5 ); over( 7.5, 9.5 );
+			roof( 'coach', 9.5, 26 ); for ( const z of [ 15, 21 ] ) S.wall( 0, 0, z, 1.3, 1.3, 1.2 );
+			// (a flatcar and its crates)
+			S.path( [ [ 0, 0, 26 ], [ 0, - 1.6, 31 ] ], { w: 6.4, smooth: false } ); S.wagon( 'flat', 29, 46, - 1.6 ); S.box( 0, - 1.6, 37.5, 6.4, 17 );
+			for ( const [ x, z, w ] of [ [ - 1.9, 34.4, 2.6 ], [ 1.9, 38, 2.6 ], [ - 1.7, 41.4, 2.6 ] ] ) S.wall( x, - 1.6, z, w, 1.8, 1.4 );
+			S.path( [ [ 0, - 1.6, 43.4 ], [ 0, 0, 49 ] ], { w: 4.6, smooth: false } );
+			roof( 'box', 49, 66, { holes: [ [ - 1.5, 53.4 ], [ 1.5, 57.6 ], [ - 1.5, 61.8 ] ].map( ( [ x, z ] ) => ( { x, z, w: 2.6, d: 2.3 } ) ) } );
+			// (coal, heaped; then along the top of a tank)
+			S.wagon( 'coal', 66.4, 82, - 1.1 ); S.box( 0, - 1.1, 74.2, 6, 15.6, { kind: KIND.coal } ); for ( const s of [ - 1, 1 ] ) S.wall( s * 3.1, - 1.1, 74.2, 0.3, 15.6, 0.8 );
+			for ( const [ x, z, r ] of [ [ - 1.5, 69.6, 1 ], [ 1.5, 72.6, 1.1 ], [ - 1.4, 75.8, 1.1 ], [ 2, 77.4, 0.8 ], [ - 2.5, 72.4, 0.6 ], [ 2.5, 69.4, 0.6 ] ] ) S.asteroid( x, - 1.35, z, r, undefined, KIND.coal );
+			S.path( [ [ 0, - 1.1, 79.6 ], [ 0, 0, 84 ] ], { w: 2.4, smooth: false } );
+			S.wagon( 'tank', 84.4, 100 ); S.box( 0, 0, 92, 2.4, 16, { h: 0.3 } );
+			// (the safe's in here: two crates sliding on its roof)
+			roof( 'safe', 100, 115 ); const W = 1.3, X = ( T, k ) => 2 * sin( W * T - k * 0.9 ); for ( const k of [ 0, 1 ] ) S.moving( 0, 0, 105 + k * 5, ( T ) => ( { x: X( T, k ) } ) ).wall( 0, 0, 0, 2.2, 1.4, 1.5 );
+			over( 115, 117 ); S.wagon( 'flat', 117, 131 ); S.box( 0, 0, 124, 6.4, 14 ); S.goal( 0, 0, 126, 0 ); S.wagon( 'engine', 132, 148 );
+			S.bananas( [ 1.9, 0, 13 ], [ 1.9, 0, 23 ], 3 ); S.bananas( [ - 1.9, 0, 13 ], [ - 1.9, 0, 23 ], 3 ); for ( const [ x, z ] of [ [ 1.6, 34.4 ], [ - 1.9, 38 ], [ 1.6, 41.4 ] ] ) S.banana( x, - 1.6, z ); for ( const [ x, z ] of [ [ 1.7, 53.4 ], [ - 1.7, 57.6 ], [ 1.7, 61.8 ] ] ) S.banana( x, 0, z );
+			for ( const [ x, z ] of [ [ 1.1, 69.6 ], [ - 1.2, 72.6 ], [ 0.9, 75.6 ] ] ) S.banana( x, - 1.1, z ); S.bananas( [ 0, 0, 87 ], [ 0, 0, 97 ], 3 ); S.bunch( 0, 0, 113 ); S.ring( 0, 0, 122, 2, 6 );
+			// (go: the next arm isn't there before I am)
+			const go = ( z, t ) => ( T ) => next( T, z ).t > t, side = ( z, x = 1.9 ) => ( T ) => [ - next( T, z - 2 ).s * x, z ], ahead = ( k, z, t ) => ( { at: ( T ) => [ X( T + t, k ) > 0 ? - 2.2 : 2.2, z ], v: 6, r: 1 } );
+			S.route( [ 0, 5.6, { v: 4, r: 0.8, wait: go( 27, 4.8 ) } ], [ 0, 9, { v: 6 } ], [ 1.9, 13.6, { v: 6 } ], [ 1.9, 22.4, { v: 6 } ], [ 0, 27, { v: 6 } ], [ 1.7, 32.4, { v: 4 } ], [ 1.7, 35, { v: 4 } ], [ - 1.8, 37.6, { v: 4 } ], [ - 0.4, 39.8, { v: 3, r: 0.6 } ], [ 1.7, 41.2, { v: 3, r: 0.7, wait: go( 45, 6 ) } ],
+				[ 0.6, 45, { v: 6 } ], [ 1.7, 51, { v: 6 } ], [ 1.7, 54.2, { v: 6, r: 0.9 } ], [ - 1.7, 57.4, { v: 6, r: 0.9 } ], [ 1.7, 61.6, { v: 6, r: 0.9 } ], [ 0.8, 65, { v: 5 } ], [ 0.9, 69.6, { v: 4, r: 0.8 } ], [ - 1, 72.6, { v: 4, r: 0.8 } ], [ 0.6, 75.8, { v: 3, r: 0.7 } ], [ 0, 78.6, { v: 3, r: 0.6, wait: go( 81, 6 ) } ],
+				[ 0, 84, { v: 5, r: 0.7 } ], [ 0, 92, { v: 5.5, r: 0.8 } ], [ 0, 100, { v: 5.5, r: 0.9 } ], [ 0, 0, { at: side( 101.8 ), v: 4, r: 0.8, wait: ( T ) => next( T, 114 ).t > 3.6 && abs( X( T + 0.9, 0 ) ) > 1.5 } ], [ 0, 0, ahead( 0, 105.6, 0.2 ) ], [ 0, 0, ahead( 1, 110.6, 0.2 ) ], [ 0, 113.8, { v: 6 } ], [ 0, 118, { v: 6 } ], [ 0, 133 ] );
+
+		} },
 		{ name: 'Minefield', make( S ) {
 
 			pad( S );

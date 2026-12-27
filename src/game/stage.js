@@ -33,6 +33,7 @@
 //   S.slab( x, y, z, w, d, faces, { pad: v, … } )   a haunted floor (KIND.spook), the middle of its top there; faces 'up' 'down' 'left' (−x) 'right' or an angle rolled (+: its top toward −x);
 //        down is into it for whoever's on it. pad: a trampoline of it instead (w: across; v m/s; to: [ x, y, z ], a point of the floor across from it: it throws there). A path or a box can be haunted too: kind: KIND.spook; a path's bank may go right round (one width all along: straight on follows its edges)
 //   S.button( x, y, z, id, up )   rolled over: opens S.part( x, y, z, { lock: id } ) and makes S.part( x, y, z, { need: id } ) be there, for whoever did, till they fall (ids 1 … 9)
+//   S.wagon( kind, z0, z1, y )   a wagon standing under a roof at y: caboose, coach, box (hollow), coal, flat, tank, safe, engine   S.signals( { P, V, z0, z1 } )   the land rushes by at V m/s, and with it signals whose arms sweep one half of the train, then the other, every P s. → next( T, z ): { t: s till one comes by there, s: its side }
 //   S.puffball( x, y, z, { r, P, phase, v, reach } )   lies there and swells; bursts every P s and shoves whoever's within reach away at v m/s (physics.js: puffAt)
 //   S.lamp( x, y, z )   a little mushroom that lights up once the ball's touched it, and shows what's of KIND.dim about it (a floor that's dark otherwise)   S.fireflies( [ [ x, y, z ], … ] )   they hang along that line, a m up: the way to go
 //   S.stalk( x, z, y0, y1, r, { doors } )   a hollow stalk, standing
@@ -166,8 +167,8 @@ const beam = ( G, a, b, w, kind ) => {
 
 export function buildStage( level ) {
 
-	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [], fans = [], storms = [], crossings = [], puffballs = [], lamps = [], flies = [];
-	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, fans, storms, crossings, puffballs, lamps, flies, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, sun: level.sun ?? null, posts: [] };
+	const groups = [ group() ], bananas = [], warps = [], boosts = [], mines = [], buttons = [], ghosts = [], candles = [], fans = [], storms = [], crossings = [], puffballs = [], lamps = [], flies = [], wagons = [];
+	const stage = { groups, group, bananas, warps, boosts, mines, buttons, ghosts, candles, fans, storms, crossings, puffballs, lamps, flies, wagons, rush: null, reach: level.reach ?? 11, keep: !! level.keep, goal: null, start: { x: 0, y: 0, z: 0, yaw: 0 }, route: [], limit: level.limit ?? 60, name: level.name, gravity: level.gravity ?? 1, sun: level.sun ?? null, posts: [] };
 
 	const builder = ( g ) => {
 
@@ -714,6 +715,41 @@ export function buildStage( level ) {
 			part( x, y, z, { lock = 0, need = 0, move = null } ) { const M = S.moving( x, y, z, move ?? ( () => ( {} ) ) ); M.group.lock = lock; M.group.need = need; return M; },
 			button( x, y, z, id, up = [ 0, 1, 0 ] ) { buttons.push( { x, y, z, id, up } ); return S; },
 			unseen( draw ) { const from = g.kind.length; draw( S ); ( g.unseen ??= [] ).push( [ from, g.kind.length ] ); return S; },
+			// (a wagon under a roof: what's seen of it: render/rush.js. Solid, but for a boxcar, that's hollow)
+			wagon( kind, z0, z1, y = 0 ) {
+
+				wagons.push( { kind, z0, z1, y } ); if ( kind === 'box' || kind === 'engine' ) return S;
+				const L = group( 0, 0, 0 ), m = ( z0 + z1 ) / 2; L.big = true; groups.push( L );
+				if ( kind === 'tank' ) {
+
+					const n = 28, r = 2.7, p = ( k, z ) => [ r * Math.sin( k / n * Math.PI * 2 ), y - r - 0.08 + r * Math.cos( k / n * Math.PI * 2 ), z ], N = ( k ) => [ Math.sin( k / n * Math.PI * 2 ), Math.cos( k / n * Math.PI * 2 ), 0 ]; L.pieces.push( 0 );
+					for ( let k = 0; k < n; k ++ ) {
+
+						for ( let z = z0 + 0.5, j = 0; j < 7; j ++ ) { const d = ( z1 - z0 - 1 ) / 7, a = z + j * d, b = a + d; L.quad( p( k, a ), p( k, b ), p( k + 1, b ), p( k + 1, a ), j % 3 ? KIND.wall : KIND.rail, null, [ N( k ), N( k ), N( k + 1 ), N( k + 1 ) ] ); }
+						L.tri( [ 0, y - r - 0.08, z0 + 0.5 ], p( k, z0 + 0.5 ), p( k + 1, z0 + 0.5 ), KIND.wall ); L.tri( [ 0, y - r - 0.08, z1 - 0.5 ], p( k + 1, z1 - 0.5 ), p( k, z1 - 0.5 ), KIND.wall );
+
+					}
+
+				} else builder( L ).unseen( ( B ) => B.box( 0, y - 0.45, m, 5.5, z1 - z0 - 0.9, { h: 4 } ) );
+				return S;
+
+			},
+			// (the land goes by at V; a signal's arm comes with it every P s, now on one side, now on the other: down between z0 and z1, up out of the way before and after)
+			signals( { P = 7, V = 18, from = 400, z0 = 14, z1 = 112, rail = - 7.4 } = {} ) {
+
+				const n = 4, L = 2 * P * V, at = ( T, k ) => from - V * ( ( ( T + k * P ) % ( n * P ) + n * P ) % ( n * P ) ), ease = ( t ) => { t = Math.max( 0, Math.min( 1, t ) ); return t * t * ( 3 - 2 * t ); }, H = 4.7;
+				stage.rush = { V, L, rail };
+				for ( let k = 0; k < n; k ++ ) {
+
+					const s = k % 2 ? 1 : - 1, up = ( z ) => Math.max( ease( ( z - z1 ) / 7 ), ease( ( z0 - z ) / 7 ) ), z = ( T ) => at( T, k );
+					const post = S.moving( s * H, 0, 0, ( T ) => ( { z: z( T ) } ) ); post.box( 0, 2.6, 0, 0.5, 0.5, { h: 17, kind: KIND.stem, side: KIND.stem } ).disc( 0, 3, 0, 0.55, { h: 0.4, n: 12, kind: KIND.gate, side: KIND.gate } ); post.group.big = true; post.group.reach = 520;
+					const arm = S.moving( s * H, 0.95, - 0.45, ( T ) => ( { z: z( T ), roll: - s * up( z( T ) ) * 1.5 } ) ); arm.box( - s * ( H - 0.2 ) / 2, 0.7, 0, H - 0.2, 0.36, { h: 1.4, kind: KIND.gate, side: KIND.gate } ); arm.group.big = true; arm.group.reach = 520; arm.group.arm = s;
+
+				}
+				// (how long till the next comes by z, and which side it's on: 1, +x)
+				return ( T, zz ) => { let best = { t: Infinity, s: 0 }; for ( let k = 0; k < n; k ++ ) { const t = ( ( ( from - zz ) / V - T - k * P ) % ( n * P ) + n * P ) % ( n * P ); if ( t < best.t ) best = { t, s: k % 2 ? 1 : - 1 }; } return best; };
+
+			},
 			puffball( x, y, z, { r = 1.1, P = 3.2, phase = 0, v = 13, reach = 3.8 } = {} ) { puffballs.push( { x, y, z, r, P, phase, v, reach } ); return S; },
 			lamp( x, y, z ) { lamps.push( { x, y, z } ); return S; },
 			fireflies( pts, every = 1.4 ) { for ( const p of smoothLine( pts, every ) ) flies.push( [ p[ 0 ], p[ 1 ] + 1, p[ 2 ] ] ); return S; },

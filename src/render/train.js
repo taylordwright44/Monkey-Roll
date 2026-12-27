@@ -7,8 +7,8 @@ import { U, toon } from './shade.js';
 import { poseOf } from '../game/physics.js';
 
 const { sin, cos, PI, abs, max, min, floor, hypot, atan2 } = Math;
-const paint = ( g, c, k = 1 ) => { const p = g.index ? g.toNonIndexed() : g, n = p.attributes.position.count, a = new Float32Array( n * 3 ), q = new THREE.Color( c ).multiplyScalar( k ); for ( let i = 0; i < n; i ++ ) q.toArray( a, i * 3 ); p.setAttribute( 'color', new THREE.BufferAttribute( a, 3 ) ); p.deleteAttribute( 'uv' ); return p; };
-const box = ( w, h, d, x, y, z, c, k ) => paint( new THREE.BoxGeometry( w, h, d ).translate( x, y, z ), c, k );
+export const paint = ( g, c, k = 1 ) => { const p = g.index ? g.toNonIndexed() : g, n = p.attributes.position.count, a = new Float32Array( n * 3 ), q = new THREE.Color( c ).multiplyScalar( k ); for ( let i = 0; i < n; i ++ ) q.toArray( a, i * 3 ); p.setAttribute( 'color', new THREE.BufferAttribute( a, 3 ) ); p.deleteAttribute( 'uv' ); return p; };
+export const box = ( w, h, d, x, y, z, c, k ) => paint( new THREE.BoxGeometry( w, h, d ).translate( x, y, z ), c, k );
 const rod = ( r0, r1, l, x, y, z, c, n = 16 ) => paint( new THREE.CylinderGeometry( r1, r0, l, n ).rotateX( PI / 2 ).translate( x, y, z ), c ); // (along z)
 const wheel = ( r, x, z ) => [ paint( new THREE.CylinderGeometry( r, r, 0.2, 16 ).rotateZ( PI / 2 ).translate( x, r, z ), 0x2a2430 ), paint( new THREE.CylinderGeometry( r * 0.62, r * 0.62, 0.24, 12 ).rotateZ( PI / 2 ).translate( x, r, z ), 0xc8342c ) ];
 const wheels = ( list ) => list.flatMap( ( [ r, z ] ) => [ - 0.95, 0.95 ].flatMap( ( x ) => wheel( r, x, z ) ) );
@@ -26,13 +26,13 @@ const MODELS = {
 	caboose: () => [ ...wheels( [ [ 0.42, - 2.2 ], [ 0.42, - 1.2 ], [ 0.42, 1.2 ], [ 0.42, 2.2 ] ] ), box( 1.9, 0.3, 5.8, 0, 0.85, 0, 0x2a2430 ), box( 2.3, 1.9, 4.6, 0, 1.95, 0, 0xc8342c ), box( 2.6, 0.2, 5.8, 0, 3, 0, 0x5a2a2a ), box( 1.8, 0.8, 1.7, 0, 3.4, 0, 0xc8342c ), box( 2.1, 0.16, 2, 0, 3.85, 0, 0x5a2a2a ), ...[ - 1.4, 0, 1.4 ].map( ( z ) => box( 2.4, 0.7, 0.7, 0, 2.2, z, 0xffe0a0 ) ) ]
 };
 let made = null; // (one of each, for every train there is)
-const models = () => made ??= { mat: toon( { rim: 0.35, colorNode: attribute( 'color', 'vec3' ) } ), ...Object.fromEntries( Object.entries( MODELS ).map( ( [ k, f ] ) => [ k, mergeGeometries( f() ) ] ) ) };
+export const models = () => made ??= { mat: toon( { rim: 0.35, colorNode: attribute( 'color', 'vec3' ) } ), ...Object.fromEntries( Object.entries( MODELS ).map( ( [ k, f ] ) => [ k, mergeGeometries( f() ) ] ) ) };
 const car = ( kind, shadow = false ) => { const m = new THREE.Mesh( models()[ kind ], models().mat ); m.frustumCulled = shadow; m.castShadow = shadow; return m; };
 
 // smoke: puffs left behind where the chimney was, growing and rising: at( how long ago ) → [ x, y, z ]
 const EACH = 22, RATE = 6, M = new THREE.Matrix4();
-const smoke = ( parent, engines ) => { const m = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 1, 1 ), toon( { color: 0xfff6ea, rim: 0 } ), EACH * engines ); m.material.mrtNode = mrt( { normal: vec4( normalView, 1 ) } ); m.frustumCulled = false; parent.add( m ); return m; };
-const puff = ( m, e, T, at ) => { for ( let i = 0; i < EACH; i ++ ) { const age = ( i + ( T * RATE ) % 1 ) / RATE, k = age / ( EACH / RATE ), [ x, y, z ] = at( age ), s = ( 0.35 + 1.25 * Math.sqrt( k ) ) * min( 1, ( 1 - k ) * 2.5 ); m.setMatrixAt( e * EACH + i, M.makeScale( s, s, s ).setPosition( x + 0.5 * sin( floor( T * RATE - i ) * 2.4 ) * k, y + 4 * k, z ) ); } m.instanceMatrix.needsUpdate = true; };
+export const smoke = ( parent, engines ) => { const m = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 1, 1 ), toon( { color: 0xfff6ea, rim: 0 } ), EACH * engines ); m.material.mrtNode = mrt( { normal: vec4( normalView, 1 ) } ); m.frustumCulled = false; parent.add( m ); return m; };
+export const puff = ( m, e, T, at ) => { for ( let i = 0; i < EACH; i ++ ) { const age = ( i + ( T * RATE ) % 1 ) / RATE, k = age / ( EACH / RATE ), [ x, y, z ] = at( age ), s = ( 0.35 + 1.25 * Math.sqrt( k ) ) * min( 1, ( 1 - k ) * 2.5 ); m.setMatrixAt( e * EACH + i, M.makeScale( s, s, s ).setPosition( x + 0.5 * sin( floor( T * RATE - i ) * 2.4 ) * k, y + 4 * k, z ) ); } m.instanceMatrix.needsUpdate = true; };
 
 // a tunnel's mouth: a ring of cut stone on two piers, its lining going back into the rock ( −z, 1 m long: stretched ), and dark a little way in.
 // (whatever goes in goes through the dark, and is gone: the rock over it only has to begin before the lining ends)
