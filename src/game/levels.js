@@ -343,22 +343,28 @@ export const COURSES = [
 			S.route( ...line.map( ( [ x, z ] ) => [ x, z, { v: 2.6, r: 0.6 } ] ), [ 0, 46 ] );
 
 		} },
-		{ name: 'Sliding Doors', make( S ) {
+		{ name: 'Sliding Doors', limit: 75, make( S ) {
 
 			pad( S );
-			S.path( [ [ 0, 0, 3.4, 8 ], [ 0, 0, 37, 8 ] ], { rail: 2, smooth: false } );
-			for ( let k = 0; k < 5; k ++ ) {
+			// (walls across, 7 m apart, each with a gap 2.6 m wide that slides from side to side; between them ice, with holes: one in the
+			// middle, so go through while the gap's at a side; or one at each side, so through the middle)
+			const N = 5, Z = ( k ) => 10 + k * 7, L = 44.5, mid = ( k ) => k % 2 === 1, holes = [];
+			for ( let k = 0; k < N; k ++ ) holes.push( ...( mid( k ) ? [ { x: 0, z: Z( k ) + 3, r: 1.2 } ] : [ - 2.6, 2.6 ].map( ( x ) => ( { x, z: Z( k ) + 3, r: 1.1 } ) ) ) );
+			S.box( 0, 0, ( 3.5 + L ) / 2, 8, L - 3.5, { kind: KIND.ice, holes } );
+			for ( const s of [ - 1, 1 ] ) S.box( s * 4.15, 0.5, ( 3.5 + L ) / 2, 0.3, L - 3.5, { h: 1.3, kind: KIND.rail, side: KIND.rail } );
+			const gap = ( k ) => ( T ) => 2.3 * sin( T * 1.1 + k * 1.3 );
+			for ( let k = 0; k < N; k ++ ) {
 
-				// (a wall across with a gap 2.6 m wide that slides from side to side)
-				const D = S.moving( 0, 0, 9 + k * 6, ( T ) => ( { x: 2.3 * sin( T * 1.1 + k * 1.3 ) } ) );
+				const D = S.moving( 0, 0, Z( k ), ( T ) => ( { x: gap( k )( T ) } ) );
 				D.box( - 4.8, 2, 0, 7, 0.5, { h: 1.9, side: 4 } ); D.box( 4.8, 2, 0, 7, 0.5, { h: 1.9, side: 4 } );
-				S.banana( 0, 0, 12 + k * 6 );
+				if ( mid( k ) ) for ( const x of [ - 2.6, 2.6 ] ) S.banana( x, 0, Z( k ) + 3 ); else S.banana( 0, 0, Z( k ) + 3 );
 
 			}
-			end( S, 0, 0, 40.8, 0, 8 );
-			S.bunch( 3, 0, 36 );
-			const door = ( k ) => ( T ) => abs( 2.3 * sin( ( T + 0.55 ) * 1.1 + k * 1.3 ) ) < 0.75;
-			S.route( ...[ 0, 1, 2, 3, 4 ].map( ( k ) => [ 0, 6.9 + k * 6, { v: 5, r: 0.7, wait: door( k ) } ] ), [ 0, 36, { v: 6 } ], [ 0, 45 ] );
+			end( S, 0, 0, L + 4, 0, 8 );
+			S.bunch( 3, 0, Z( N - 1 ) + 5.4 );
+			// (off from a stand on ice, it's there in about 0.9 s)
+			const open = ( k ) => ( T, b ) => Math.hypot( b.vx, b.vz ) < 1 && [ 0.75, 1, 1.25 ].every( ( d ) => abs( gap( k )( T + d ) - ( mid( k ) ? 2 : 0 ) ) < 0.8 );
+			S.route( ...[ 0, 1, 2, 3, 4 ].flatMap( ( k ) => { const x = mid( k ) ? 2.2 : 0; return [ [ x, Z( k ) - 1.7, { v: 2.5, r: 0.6, wait: open( k ) } ], [ x, Z( k ) + 3, { v: 4, r: 0.8 } ] ]; } ), [ 0, L, { v: 4 } ], [ 0, L + 8 ] );
 
 		} },
 		{ name: 'Half-pipe', make( S ) {
@@ -394,17 +400,18 @@ export const COURSES = [
 		{ name: 'Rocking Tables', make( S ) {
 
 			pad( S );
+			const H = [ [], [ 0 ], [ - 2.2, 2.2 ], [ 0 ] ]; // (holes in the tables: how far across)
 			for ( let k = 0; k < 4; k ++ ) {
 
-				S.moving( 0, 0, 7.7 + k * 9.4, ( T ) => ( { roll: 0.24 * sin( T * 1.2 + k * 1.6 ) } ) ).box( 0, 0, 0, 7, 8 );
+				S.moving( 0, 0, 7.7 + k * 9.4, ( T ) => ( { roll: 0.24 * sin( T * 1.2 + k * 1.6 ) } ) ).box( 0, 0, 0, 7, 8, { holes: H[ k ].map( ( x ) => ( { x, z: 0, r: 1.1 } ) ) } );
 				S.box( 0, 0, 12.4 + k * 9.4, 3, 1.4 );
-				S.bananas( [ - 2, 0, 7.7 + k * 9.4 ], [ 2, 0, 7.7 + k * 9.4 ], 2 );
+				S.bananas( [ - 2, 0, 7.7 + k * 9.4 + ( k === 2 ? 2.4 : 0 ) ], [ 2, 0, 7.7 + k * 9.4 + ( k === 2 ? 2.4 : 0 ) ], 2 );
 
 			}
 			S.path( [ [ 0, 0, 41.2 ], [ 0, 0, 46 ] ], { w: 3 } );
 			end( S, 0, 0, 50 );
-			S.bunch( 0, 0, 35.9 );
-			S.route( ...[ 0, 1, 2, 3 ].flatMap( ( k ) => [ [ 0, 6 + k * 9.4, { v: 5 } ], [ 0, 12.4 + k * 9.4, { v: 5, r: 0.9 } ] ] ), [ 0, 45, { v: 5 } ], [ 0, 54 ] );
+			S.bunch( 0, 0, 38.6 );
+			S.route( ...[ 0, 1, 2, 3 ].flatMap( ( k ) => [ ...( k % 2 ? [ [ 1.4, 5 + k * 9.4, { v: 3, r: 0.7 } ], [ 2, 7.7 + k * 9.4, { v: 3, r: 0.7 } ], [ 1.2, 10 + k * 9.4, { v: 3, r: 0.7 } ] ] : [ [ 0, 6 + k * 9.4, { v: 5 } ] ] ), [ 0, 12.4 + k * 9.4, { v: 5, r: 0.9 } ] ] ), [ 0, 45, { v: 5 } ], [ 0, 54 ] );
 
 		} },
 		{ name: 'Skating Rink', make( S ) {
@@ -412,41 +419,48 @@ export const COURSES = [
 			const ice = { kind: KIND.ice };
 			pad( S );
 			S.path( [ [ 0, 0, 3.5 ], [ 0, 0, 7 ] ], { w: 5 } );
-			S.disc( 0, 0, 19, 12.4, ice );
+			S.disc( 0, 0, 19, 12.4, { ...ice, holes: [ [ 0, 19, 1.5 ], [ - 5.2, 14, 1.2 ], [ 5.2, 14, 1.2 ], [ - 4.9, 24.6, 1.2 ], [ 4.9, 24.6, 1.2 ] ].map( ( [ x, z, r ] ) => ( { x, z, r } ) ) } );
 			for ( const [ x, z ] of [ [ 0, 14 ], [ - 5, 20 ], [ 5, 20 ], [ 0, 25 ] ] ) S.bumper( x, 0, z, 0.9 );
 			S.path( [ [ 0, 0, 31 ], [ 0, 0, 37 ], [ 5, 0, 44 ], [ 5, 0, 52 ] ], { w: 4.4, rail: 2, ...ice } );
 			end( S, 5, 0, 56 );
-			S.ring( 0, 0, 19, 9, 10 ); S.bunch( 0, 0, 19.5 ); S.bananas( [ 2.4, 0, 40.4 ], [ 5, 0, 50 ], 3 );
-			S.route( [ 0, 6, { v: 3 } ], [ 2.7, 11, { v: 3 } ], [ 2.9, 15.6, { v: 3, r: 1 } ], [ 1.9, 20.4, { v: 3, r: 1 } ], [ 2.9, 25, { v: 3, r: 1 } ], [ 0.6, 30, { v: 3, r: 1 } ], [ 0, 36, { v: 4 } ], [ 3, 41, { v: 4 } ], [ 5, 46, { v: 4 } ], [ 5, 60 ] );
+			S.ring( 0, 0, 19, 9, 10 ); S.bunch( 0, 0, 22.2 ); S.bananas( [ 2.4, 0, 40.4 ], [ 5, 0, 50 ], 3 );
+			S.route( [ 0, 6, { v: 3 } ], [ 2.6, 11, { v: 3 } ], [ 2.7, 15.6, { v: 3, r: 0.8 } ], [ 2.7, 20.4, { v: 3, r: 0.8 } ], [ 2.4, 25, { v: 3, r: 0.8 } ], [ 0.6, 30, { v: 3, r: 1 } ], [ 0, 36, { v: 4 } ], [ 3, 41, { v: 4 } ], [ 5, 46, { v: 4 } ], [ 5, 60 ] );
 
 		} },
 		{ name: 'Black Ice', make( S ) {
 
 			const ice = { kind: KIND.ice };
 			pad( S, 0, 7, 0 );
-			// (a run down the ice, leaning into its bends; a strip with no rail; a last slide with a gap to clear)
+			// (a run down the ice, leaning into its bends; a strip with no rail and holes to wind between; a last slide with a gap to clear)
 			S.path( [ [ 0, 7, 3.5, 5, 0 ], [ 0, 6.7, 9, 5, 0 ], [ 6, 5.6, 17, 5, - 0.08 ], [ 5, 4.7, 26, 5, 0.08 ], [ - 5, 3.8, 33, 5, 0.08 ], [ - 6, 3.2, 41, 5, - 0.05 ], [ - 6, 3.2, 45, 5, 0 ] ], { rail: 2, ...ice } );
-			S.path( [ [ - 6, 3.2, 45 ], [ - 6, 3.2, 55 ] ], { w: 3.4, ...ice } );
-			S.disc( - 6, 3.2, 58.6, 4 );
-			S.path( [ [ - 6, 3.2, 62.3 ], [ - 6, 2.4, 66 ], [ - 6, 0.6, 71 ], [ - 6, 0.7, 74 ] ], { w: 4, rail: 2, ...ice } );
-			end( S, - 6, - 0.6, 82, 0, 9 );
-			S.bananas( [ 0, 6.9, 6 ], [ 0, 6.6, 9 ], 2 ); S.banana( 6, 5.6, 17 ); S.banana( 0.4, 4.2, 30 ); S.bananas( [ - 6, 3.2, 47 ], [ - 6, 3.2, 54 ], 4 ); S.bunch( - 3.4, 3.2, 58.6 );
-			S.route( [ 0, 9, { v: 5 } ], [ 3, 13, { v: 5 } ], [ 5.8, 17, { v: 5 } ], [ 6.4, 21.5, { v: 5 } ], [ 5, 26, { v: 4 } ], [ 0.2, 30, { v: 4 } ], [ - 4.6, 33, { v: 4 } ], [ - 6.4, 37.5, { v: 4 } ], [ - 6, 44, { v: 4, r: 0.8 } ], [ - 6, 54, { v: 4, r: 0.8 } ], [ - 6, 61, { v: 5, r: 0.9 } ], [ - 6, 73, { v: 11 } ], [ - 6, 80, { v: 7, r: 2 } ], [ - 6, 87 ] );
+			S.box( - 6, 3.2, 54, 6, 18, { ...ice, holes: [ [ - 5, 48.5 ], [ - 7, 54 ], [ - 5, 59.5 ] ].map( ( [ x, z ] ) => ( { x, z, r: 1.35 } ) ) } );
+			S.disc( - 6, 3.2, 66.6, 4 );
+			S.path( [ [ - 6, 3.2, 70.3 ], [ - 6, 2.4, 74 ], [ - 6, 0.6, 79 ], [ - 6, 0.7, 82 ] ], { w: 4, rail: 2, ...ice } );
+			end( S, - 6, - 0.6, 90, 0, 9 );
+			S.bananas( [ 0, 6.9, 6 ], [ 0, 6.6, 9 ], 2 ); S.banana( 6, 5.6, 17 ); S.banana( 0.4, 4.2, 30 ); for ( const [ x, z ] of [ [ - 7.6, 48.5 ], [ - 6, 51.2 ], [ - 4.4, 54 ], [ - 6, 56.8 ], [ - 7.6, 59.5 ] ] ) S.banana( x, 3.2, z ); S.bunch( - 3.4, 3.2, 66.6 );
+			S.route( [ 0, 9, { v: 5 } ], [ 3, 13, { v: 5 } ], [ 5.8, 17, { v: 5 } ], [ 6.4, 21.5, { v: 5 } ], [ 5, 26, { v: 4 } ], [ 0.2, 30, { v: 4 } ], [ - 4.6, 33, { v: 4 } ], [ - 6.4, 37.5, { v: 4 } ], [ - 6.3, 44, { v: 3, r: 0.8 } ], [ - 7.5, 48.5, { v: 2.6, r: 0.7 } ], [ - 4.5, 54, { v: 2.6, r: 0.7 } ], [ - 7.5, 59.5, { v: 2.6, r: 0.7 } ], [ - 6, 64, { v: 3, r: 0.9 } ], [ - 6, 69, { v: 5, r: 0.9 } ], [ - 6, 81, { v: 11 } ], [ - 6, 88, { v: 7, r: 2 } ], [ - 6, 95 ] );
 
 		} },
-		{ name: 'The Summit', limit: 90, make( S ) {
+		{ name: 'The Summit', limit: 120, make( S ) {
 
+			const ice = { kind: KIND.ice }, hole = ( [ x, z, r = 1.45 ] ) => ( { x, z, r } );
 			pad( S );
-			// up the side of a mountain of a stage: a climb, a lift, a gate of bumpers, a last narrow way
-			S.path( [ [ 0, 0, 3.5 ], [ 0, 0.2, 7 ], [ 6, 1.4, 16 ], [ 6, 2.6, 24 ], [ 6, 2.6, 27 ] ], { w: 4, rail: 1 } );
-			S.moving( 6, 2.6, 30.2, ( T ) => ( { y: 6 * shuttle( T, 3, 2 ) } ) ).box( 0, 0, 0, 5, 6 );
-			S.path( [ [ 6, 8.6, 33.4 ], [ 6, 8.6, 37 ] ], { w: 4 } );
-			S.disc( 6, 8.6, 45, 8.4 );
-			for ( let k = 0; k < 5; k ++ ) S.bumper( 6 + 4.6 * sin( k * 1.2566 + 0.4 ), 8.6, 45 + 4.6 * cos( k * 1.2566 + 0.4 ), 0.8 );
-			S.path( [ [ 14, 8.6, 45 ], [ 20, 8.6, 45 ], [ 26, 9.2, 49 ], [ 28, 9.8, 57 ], [ 28, 9.8, 63 ] ], { w: 2.2 } );
-			end( S, 28, 9.8, 67 );
-			S.bananas( [ 6, 1.6, 17 ], [ 6, 2.6, 24 ], 4 ); S.ring( 6, 8.6, 45, 7, 8 ); S.bunch( 6, 8.6, 45 );
-			S.route( [ 0, 7 ], [ 3.4, 12 ], [ 6, 17 ], [ 6, 25.4, { v: 4, r: 0.8, wait: ( T ) => ( T % 10 ) < 0.8 } ], [ 6, 30.2, { v: 5, r: 0.8, wait: ( T, b ) => b.y > 9 } ], [ 6, 36.4, { v: 4 } ], [ 9.4, 38.9, { v: 3, r: 0.8 } ], [ 12.6, 41.4, { v: 3, r: 0.8 } ], [ 13.2, 45, { v: 3, r: 0.6 } ], [ 19, 45, { v: 3, r: 0.8 } ], [ 23.4, 46.6, { v: 3, r: 0.8 } ], [ 26, 49, { v: 3, r: 0.8 } ], [ 27.6, 53, { v: 3, r: 0.8 } ], [ 28, 57, { v: 3, r: 0.8 } ], [ 28, 64, { v: 4 } ], [ 28, 71 ] );
+			// up the side of a mountain of a stage: a climb, ice with holes to wind between, a lift, a rink of bumpers and holes, a narrow way, and the ice again, up there
+			S.path( [ [ 0, 0, 3.5 ], [ 0, 0.2, 7 ], [ 6, 1.4, 16 ], [ 6, 2.6, 24 ], [ 6, 2.6, 26 ] ], { w: 4, rail: 1 } );
+			S.box( 6, 2.6, 34, 7, 16, { ...ice, holes: [ [ 7.1, 29.5 ], [ 4.9, 34.8 ] ].map( hole ) } );
+			S.moving( 6, 2.6, 45.2, ( T ) => ( { y: 6 * shuttle( T, 3, 2 ) } ) ).box( 0, 0, 0, 5, 6 );
+			S.path( [ [ 6, 2.6, 41.9 ], [ 6, 2.6, 42.1 ] ], { w: 5 } );
+			S.path( [ [ 6, 8.6, 48.4 ], [ 6, 8.6, 52 ] ], { w: 4 } );
+			const at = ( deg, r = 4.8 ) => [ 6 + r * sin( deg * PI / 180 ), 60.4 + r * cos( deg * PI / 180 ) ];
+			S.disc( 6, 8.6, 60.4, 9, { ...ice, holes: [ 30, 150, 270 ].map( ( a ) => hole( [ ...at( a ), 1.3 ] ) ) } );
+			for ( const a of [ 90, 210, 330 ] ) { const [ x, z ] = at( a ); S.bumper( x, 8.6, z, 0.8 ); }
+			S.path( [ [ 14.6, 8.6, 60.4 ], [ 20, 8.6, 60.4 ], [ 26, 9.2, 64.4 ], [ 28, 9.8, 72.4 ], [ 28, 9.8, 75 ] ], { w: 2.4 } );
+			S.box( 28, 9.8, 86, 7, 22, { ...ice, holes: [ [ 29.1, 79 ], [ 26.9, 84.5 ], [ 29.1, 90 ] ].map( hole ) } );
+			end( S, 28, 9.8, 101 );
+			S.bananas( [ 6, 1.6, 17 ], [ 6, 2.6, 24 ], 4 ); S.banana( 4.2, 2.6, 29.5 ); S.banana( 7.8, 2.6, 34.8 ); S.ring( 6, 8.6, 60.4, 7.6, 8 ); S.bunch( 6, 8.6, 60.4 );
+			for ( const [ x, z ] of [ [ 26.2, 79 ], [ 29.8, 84.5 ], [ 26.2, 90 ] ] ) S.banana( x, 9.8, z );
+			const ice1 = { v: 2.6, r: 0.7 };
+			S.route( [ 0, 7 ], [ 3.4, 12 ], [ 6, 17 ], [ 5.8, 25, { v: 3, r: 0.8 } ], [ 4.3, 29.5, ice1 ], [ 7.7, 34.8, ice1 ], [ 6, 39.4, { v: 2.5, r: 0.7, wait: ( T ) => ( T % 10 ) < 0.6 } ], [ 6, 45.2, { v: 5, r: 0.8, wait: ( T, b ) => b.y > 9 } ], [ 6, 51.4, { v: 3, r: 0.8 } ], ...[ 172, 150, 125, 105, 90 ].map( ( a ) => [ ...at( a, 7.3 ), { v: 2.4, r: 0.7 } ] ), [ 15.4, 60.4, { v: 2.4, r: 0.5 } ], [ 19, 60.4, { v: 3, r: 0.8 } ], [ 23.4, 62, { v: 3, r: 0.8 } ], [ 26, 64.4, { v: 3, r: 0.8 } ], [ 27.6, 68.4, { v: 3, r: 0.8 } ], [ 28, 72.4, { v: 3, r: 0.6 } ], [ 27.6, 75, { v: 2.6, r: 0.6 } ], [ 26.3, 79, ice1 ], [ 29.7, 84.5, ice1 ], [ 26.3, 90, ice1 ], [ 28, 96, { v: 4 } ], [ 28, 105 ] );
 
 		} }
 	] },

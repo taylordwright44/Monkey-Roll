@@ -93,3 +93,16 @@ test( 'The Far Side: whichever side of the tube you\'re on, or fallen into it, y
 	for ( const f of [ 0.32, 0.65 ] ) for ( const v of [ 2, 28 ] ) assert.ok( out( f, Math.PI, - 0.9, v ), `inside it, ${ v } m/s` );
 
 } );
+
+test( 'the snow\'s ice and holes: straight on over them, slow or fast, ends in one', () => {
+
+	const ci = COURSES.findIndex( ( c ) => c.theme === 'peaks' ), stage = ( name ) => getStage( ci, COURSES[ ci ].stages.findIndex( ( s ) => s.name === name ) );
+	for ( const [ name, x, y, z, to ] of [ [ 'Black Ice', - 6, 3.2, 46, 63 ], [ 'The Summit', 6, 2.6, 27, 41 ], [ 'The Summit', 28, 9.8, 76, 96 ] ] ) for ( const v of [ 2.5, 5, 7 ] ) {
+
+		const s = stage( name ), C = createCollider( s ), b = newBall( x, y + 0.5, z ); b.vz = v;
+		for ( let t = 0; t < 1200 && b.z < to && b.y > y - 1; t ++ ) stepBall( C, b, { x: 0, z: 0 }, t / 120 );
+		assert.ok( b.y < y - 0.9, `${ name } from ${ z } at ${ v } m/s: got to ${ b.z.toFixed( 1 ) }` );
+
+	}
+
+} );

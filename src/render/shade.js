@@ -1,13 +1,13 @@
 // The cel look, from cel-coop (its world.js and celpost.js): two bands of light, a rim, ink outlines from depth and
 // normals, painted clouds, mottled meadows. Here with a sky of its own a theme, and no weather or night.
 import * as THREE from 'three/webgpu';
-import { uniform, vec2, vec3, float, mix, smoothstep, max, dot, pow, sin, normalize, exp, floor, fract, abs, texture, positionWorld, positionGeometry, normalView, normalWorld, positionViewDirection, cameraPosition, mx_noise_float, perspectiveDepthToViewZ, saturation, neutralToneMapping, fog } from 'three/tsl';
+import { Fn, If, atan, uniform, vec2, vec3, float, mix, smoothstep, max, dot, pow, sin, normalize, exp, floor, fract, abs, texture, positionWorld, positionGeometry, normalView, normalWorld, positionViewDirection, cameraPosition, mx_noise_float, perspectiveDepthToViewZ, saturation, neutralToneMapping, fog } from 'three/tsl';
 
 const C = ( v ) => uniform( new THREE.Color( v ) );
 /** what a theme sets (themes.js) */
 export const U = {
 	sunDir: uniform( new THREE.Vector3( 0.4, 0.7, 0.3 ).normalize() ), sunCol: C( 0xfff0d0 ), zenith: C( 0x3f86d6 ), horizon: C( 0xcfe6f2 ),
-	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), stars: uniform( 0 ),
+	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), stars: uniform( 0 ), aurora: uniform( 0 ),
 	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
 	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ), solar: C( 0xffffff ), solarB: C( 0xffffff ), rock: C( 0xffffff ), rockB: C( 0xffffff ),
 	spook: C( 0xffffff ), spookB: C( 0xffffff ), glow: C( 0xffffff ),
@@ -72,6 +72,28 @@ const starry = ( dir ) => {
 	return vec3( 0.9, 0.95, 1 ).mul( layer( 70, 0.82, 0.16 ) ).add( vec3( 1, 0.86, 0.7 ).mul( layer( 34, 0.9, 0.12 ).mul( 1.5 ) ) ).add( mix( vec3( 0.32, 0.1, 0.55 ), vec3( 0.1, 0.35, 0.6 ), smoothstep( - 0.3, 0.3, mx_noise_float( dir.mul( 1.7 ).add( 9 ) ) ) ).mul( dust ).mul( 0.7 ) );
 
 };
+// northern lights: curtains hung round the sky one behind another, sharp below, in rays above, green to violet; slowly waving
+const aurora = Fn( ( [ dir ] ) => {
+
+	const sum = vec3( 0 ).toVar();
+	If( U.aurora.greaterThan( 0 ).and( dir.y.greaterThan( 0 ) ), () => {
+
+		// (sines alone, whole numbers of them round the sky: cheap, and no seam)
+		const e = dir.y.div( max( dir.xz.length(), 0.05 ) ), a = atan( dir.x, dir.z ), t = U.time, wave = ( n, speed, by ) => sin( a.mul( n ).add( t.mul( speed ) ).add( by ) );
+		for ( const [ at, tall, seed, k ] of [ [ 0.07, 0.15, 3, 0.8 ], [ 0.15, 0.24, 11, 1 ], [ 0.36, 0.45, 23, 0.8 ] ] ) {
+
+			const fold = wave( 3, 0.05, seed ).mul( 0.3 ).add( wave( 7, - 0.08, seed * 2 ).mul( 0.2 ) ).add( wave( 16, 0.13, seed * 3 ).mul( 0.07 ) );
+			const up = e.sub( fold.mul( at ).add( at ) ).div( tall ), rays = sin( a.mul( 41 ).add( fold.mul( 14 ) ).add( t.mul( 0.3 ) ) ).mul( sin( a.mul( 67 ).sub( fold.mul( 9 ) ).sub( t.mul( 0.21 ) ) ) ).mul( 0.3 ).add( sin( a.mul( 149 ).add( fold.mul( 30 ) ) ).mul( 0.12 ) ).add( 0.65 );
+			const there = smoothstep( - 0.7, 0.5, wave( 2, 0.03, seed ).add( wave( 5, - 0.04, seed * 1.7 ).mul( 0.6 ) ) );
+			const glow = smoothstep( - 0.05, 0.07, up ).mul( exp( max( up, 0 ).mul( - 2.6 ) ) ).mul( mix( float( 1 ), rays, smoothstep( 0, 0.35, up ) ) );
+			sum.addAssign( mix( mix( vec3( 0.12, 1, 0.5 ), vec3( 0.08, 0.7, 0.85 ), smoothstep( 0.1, 0.45, up ) ), vec3( 0.65, 0.2, 0.95 ), smoothstep( 0.35, 1, up ) ).mul( glow ).mul( there ).mul( k ) );
+
+		}
+
+	} );
+	return sum.mul( U.aurora );
+
+} );
 const CLOUD_ALT = 1400, EDGE = [ 0.16, 0.22 ];
 const cloudField = ( xz, detail ) => {
 
@@ -88,7 +110,7 @@ export const sky = ( dir, camPos ) => {
 	const far = skyColor( normalize( vec3( dir.x, max( dir.y, 0.02 ).mul( 0.3 ), dir.z ) ) );
 	const cc = mix( mix( lit, shade, thick.mul( 0.85 ) ), far, smoothstep( 3000, 26000, t ).mul( 0.85 ) );
 	const base = skyColor( dir ).add( U.sunCol.mul( 6 ).mul( smoothstep( 0.9993, 0.9996, dot( dir, U.sunDir ) ) ) );
-	return mix( base, cc, smoothstep( EDGE[ 0 ], EDGE[ 1 ], n ).mul( smoothstep( 0, 0.06, dir.y ) ) ).add( starry( dir ).mul( U.stars ) );
+	return mix( base, cc, smoothstep( EDGE[ 0 ], EDGE[ 1 ], n ).mul( smoothstep( 0, 0.06, dir.y ) ) ).add( starry( dir ).mul( U.stars ) ).add( aurora( dir ) );
 
 };
 

@@ -17,6 +17,7 @@ const lump = ( r, seed, d = 2 ) => { const i0 = new THREE.IcosahedronGeometry( r
 const cone = ( r0, r1, h, n, y ) => new THREE.CylinderGeometry( r0, r1, h, n, 1, true ).translate( 0, y, 0 );
 // (striped: every other side the colour of its own, the rest white)
 const striped = ( g, n ) => { const p = g.toNonIndexed(), P = p.attributes.position, own = new Float32Array( P.count ); for ( let t = 0; t < P.count; t += 3 ) { let x = 0, z = 0; for ( let k = 0; k < 3; k ++ ) { x += P.getX( t + k ); z += P.getZ( t + k ); } if ( Math.floor( ( Math.atan2( x, z ) / Math.PI + 1 ) / 2 * n ) % 2 ) own.fill( 1, t, t + 3 ); } p.deleteAttribute( 'uv' ); p.setAttribute( 'color', new THREE.BufferAttribute( new Float32Array( P.count * 3 ).fill( 1 ).map( ( v, i ) => ( own[ Math.floor( i / 3 ) ] ? 1 : [ 1, 0.94, 0.84 ][ i % 3 ] ) ), 3 ) ); p.setAttribute( 'own', new THREE.BufferAttribute( own, 1 ) ); return p; };
+const faceted = ( g ) => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; };
 // (a light in it: brighter than any sun would have it)
 const lit = ( g ) => { const p = part( g, 0xffc24a, 0 ), c = p.attributes.color.array; for ( let i = 0; i < c.length; i ++ ) c[ i ] *= 3.2; return p; };
 const KINDS = {
@@ -47,6 +48,18 @@ const KINDS = {
 	pumpkin: () => [ ...Array.from( { length: 8 }, ( _, i ) => part( new THREE.SphereGeometry( 0.62, 9, 8 ).scale( 0.8, 1.25, 1 ).translate( 0, 0.7, 0.55 ).rotateY( i * Math.PI / 4 ), i % 2 ? 0xe8711c : 0xf58a2a, 0 ) ), part( new THREE.CylinderGeometry( 0.1, 0.17, 0.5, 6 ).translate( 0.05, 1.6, 0 ), 0x4f6a35, 0 ), ...[ - 1, 1 ].map( ( s ) => lit( new THREE.ConeGeometry( 0.2, 0.3, 3 ).scale( 1, 1, 0.5 ).translate( s * 0.34, 0.98, 1.1 ) ) ), lit( new THREE.BoxGeometry( 0.8, 0.16, 0.2 ).translate( 0, 0.5, 1.13 ) ), ...[ - 0.25, 0.1 ].map( ( x ) => lit( new THREE.BoxGeometry( 0.15, 0.2, 0.2 ).translate( x, 0.6, 1.13 ) ) ) ],
 	manor: () => { const roof = ( w, h, d, x, y, z ) => part( new THREE.ConeGeometry( 0.72, 1, 4 ).rotateY( Math.PI / 4 ).scale( w, h, d ).translate( x, y + h / 2, z ), 0x2a2145, 0 ), win = ( x, y, z, w = 0.7, h = 1.1 ) => lit( new THREE.BoxGeometry( w, h, 0.14 ).translate( x, y, z ) ); return [ part( new THREE.BoxGeometry( 6, 5.4, 5 ).translate( 0, 2.5, 0 ), 0x5d4a78, 0 ), roof( 7, 3.4, 6, 0, 5.2, 0 ), part( new THREE.BoxGeometry( 2.5, 8.6, 2.5 ).translate( 3, 4.1, 1.4 ), 0x6a5588, 0 ), roof( 3.3, 4.4, 3.3, 3, 8.4, 1.4 ), part( new THREE.BoxGeometry( 0.7, 2.4, 0.7 ).translate( - 1.9, 7.2, - 0.6 ), 0x453a5e, 0 ), part( new THREE.BoxGeometry( 1.2, 2.1, 0.2 ).translate( - 0.4, 1, 2.52 ), 0x2b1d33, 0 ), win( - 2, 3.7, 2.5 ), win( - 0.4, 3.7, 2.5 ), win( - 2.1, 1.5, 2.5 ), win( 3, 6.6, 2.65 ), win( 3, 3.6, 2.65, 0.8, 1.4 ), ...[ - 1.4, 1 ].map( ( x ) => win( x, 3.4, - 2.5 ) ) ]; },
 	fence: () => [ ...Array.from( { length: 9 }, ( _, i ) => part( new THREE.CylinderGeometry( 0.05, 0.05, 1.7, 5 ).translate( - 2 + i * 0.5, 0.8, 0 ), 0x221a35, 0 ) ), ...Array.from( { length: 9 }, ( _, i ) => part( new THREE.ConeGeometry( 0.1, 0.3, 5 ).translate( - 2 + i * 0.5, 1.78, 0 ), 0x221a35, 0 ) ), ...[ 0.45, 1.35 ].map( ( y ) => part( new THREE.BoxGeometry( 4.2, 0.08, 0.08 ).translate( 0, y, 0 ), 0x221a35, 0 ) ) ],
+	// (the snow: spires of ice, an igloo with a fire in, a snowman in a hat and scarf; doors and faces to +z)
+	crystals: () => [ [ 0, 0, 0.62, 5.2, 0, 0 ], [ 0.75, 0.25, 0.45, 3.5, 0.32, 0.1 ], [ - 0.7, 0.3, 0.42, 3.1, - 0.36, 0.14 ], [ 0.15, - 0.7, 0.4, 2.7, 0.06, - 0.4 ], [ - 0.2, 0.85, 0.34, 1.9, - 0.1, 0.5 ], [ 1.2, - 0.4, 0.28, 1.5, 0.6, - 0.2 ] ].flatMap( ( [ x, z, w, h, lx, lz ], i ) => [ [ w, w * 0.8, h * 0.74, h * 0.37 - 0.2, 0xffffff, 1 ], [ 0, w, h * 0.26, h * 0.87 - 0.2, 0xeafaff, 0 ] ].map( ( [ r1, r0, k, y, c, own ] ) => part( faceted( new THREE.CylinderGeometry( r1, r0, k, 6, 1, true ).rotateY( i ).translate( 0, y, 0 ).rotateZ( - lx ).rotateX( lz ).translate( x, 0, z ) ), c, own ) ) ),
+	igloo: () => {
+
+		const R = 3.1, rows = 6, bits = [], block = ( g, i ) => bits.push( part( faceted( g ), [ 0xf6fbff, 0xd3e4f6, 0xe6f1fc ][ i % 3 ], 0 ) );
+		for ( let j = 0; j < rows; j ++ ) { const n = [ 16, 15, 13, 10, 7, 4 ][ j ], a = Math.PI * 2 / n, t = Math.PI / 2 / rows; for ( let i = 0; i < n; i ++ ) block( new THREE.SphereGeometry( R, 2, 1, ( i + j * 0.5 ) * a, a, Math.PI / 2 - ( j + 1 ) * t, t ), i * 2 + j ); }
+		for ( let i = 0; i < 7; i ++ ) for ( let k = 0; k < 2; k ++ ) block( new THREE.CylinderGeometry( 1.35, 1.35, 0.95, 1, 1, true, - Math.PI / 2 + i * Math.PI / 7, Math.PI / 7 ).rotateX( - Math.PI / 2 ).scale( 1, 1.15, 1 ).translate( 0, 0, 2.95 + k * 0.95 ), i + k );
+		bits.push( part( new THREE.RingGeometry( 0.95, 1.36, 14, 1, 0, Math.PI ).scale( 1, 1.15, 1 ).translate( 0, 0, 4.37 ), 0xf6fbff, 0 ), lit( new THREE.CircleGeometry( 0.97, 14, 0, Math.PI ).scale( 1, 1.15, 1 ).translate( 0, 0, 4.34 ) ) );
+		return bits.map( ( g ) => g.translate( 0, 0.1, 0 ) );
+
+	},
+	snowman: () => { const ball = ( r, y ) => part( new THREE.SphereGeometry( r, 14, 9 ).translate( 0, y, 0 ), 0xf8fcff, 0 ), dot3 = ( r, x, y, z, c = 0x1c2233 ) => part( new THREE.IcosahedronGeometry( r, 0 ).translate( x, y, z ), c, 0 ); return [ ball( 1.15, 0.95 ), ball( 0.82, 2.45 ), ball( 0.6, 3.6 ), dot3( 0.09, - 0.21, 3.75, 0.54 ), dot3( 0.09, 0.21, 3.75, 0.54 ), ...[ - 0.26, - 0.13, 0, 0.13, 0.26 ].map( ( x ) => dot3( 0.05, x, 3.3 + x * x * 1.6, 0.53 ) ), dot3( 0.09, 0, 2.75, 0.78 ), dot3( 0.09, 0, 2.4, 0.83 ), part( new THREE.ConeGeometry( 0.12, 0.75, 8 ).rotateX( Math.PI / 2 ).translate( 0, 3.58, 0.88 ), 0xff8a2b, 0 ), part( new THREE.TorusGeometry( 0.56, 0.17, 6, 14 ).rotateX( Math.PI / 2 ).translate( 0, 3.08, 0 ), 0xffffff, 1 ), part( new THREE.BoxGeometry( 0.3, 1, 0.14 ).rotateX( - 0.12 ).translate( 0.32, 2.6, 0.84 ), 0xffffff, 1 ), part( new THREE.CylinderGeometry( 0.78, 0.78, 0.09, 18 ).translate( 0, 4.02, 0 ), 0x252a44, 0 ), part( new THREE.CylinderGeometry( 0.5, 0.46, 0.75, 18 ).translate( 0, 4.42, 0 ), 0x252a44, 0 ), part( new THREE.CylinderGeometry( 0.49, 0.49, 0.18, 18, 1, true ).translate( 0, 4.16, 0 ), 0xffffff, 1 ), ...[ - 1, 1 ].flatMap( ( s ) => [ [ 1.3, 0.055, 1.25, 2.95, 0.95 ], [ 0.4, 0.04, 1.6, 3.35, 0.2 ] ].map( ( [ l, r, x, y, a ] ) => part( new THREE.CylinderGeometry( r, r * 1.4, l, 5 ).rotateZ( - s * a ).translate( s * x, y, 0 ), 0x5a3b28, 0 ) ) ) ]; },
 	rock: () => [ part( lump( 2.4, 12, 1 ).scale( 1, 1.5, 0.9 ).translate( 0, 1.6, 0 ), 0xffffff, 1 ), part( lump( 1.5, 7, 1 ).translate( 2.2, 0.6, 0.8 ), 0xffffff, 1 ) ]
 };
 
@@ -241,7 +254,7 @@ export function createLand( scene ) {
 					return ( land + ( low - land ) * step( 13, 6, bank ) ) * ( 1 - out ) + low * out;
 
 				}
-				return roll + ( T.land === 'peaks' ? hills * 0.7 + step( 110, 520, d ) * ( 60 + 260 * mt * mt ) : hills + step( 300, 850, d ) * 210 * mt * mt );
+				return roll + ( T.land === 'peaks' ? hills * 0.22 + step( 190, 640, d ) * 95 * mt * mt /* (low enough to leave the sky its lights) */ : hills + step( 300, 850, d ) * 210 * mt * mt );
 
 			};
 			const G = new THREE.Color( T.ground ), K = new THREE.Color( T.rock ), S = new THREE.Color( T.cap );
@@ -294,19 +307,21 @@ export function createLand( scene ) {
 			}
 			for ( const w of wheels.children ) w.position.y = heightAt( w.position.x, w.position.z ) + WR * 1.32;
 			// (at a fair everything has its own ground, tents most: nothing grows through a tent)
-			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3, lolly: 2.1, cane: 2.4, gumdrops: 2.5, floss: 2.4, cupcake: 2.6, bare: 3.4, grave: 2.6, pumpkin: 1.5, manor: 6.5, fence: 2.4 }, put = [];
+			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3, lolly: 2.1, cane: 2.4, gumdrops: 2.5, floss: 2.4, cupcake: 2.6, bare: 3.4, grave: 2.6, pumpkin: 1.5, manor: 6.5, fence: 2.4, snowpine: 2, crystals: 1.9, igloo: 4.6, snowman: 1.7 }, put = [];
 			const count = Object.fromEntries( Object.keys( trees ).map( ( k ) => [ k, 0 ] ) );
 			for ( let i = 0; i < ( none ? 0 : 2600 ); i ++ ) {
 
-				const d = 26 + 430 * r() ** 1.5, a = r() * 6.283, x = Math.sin( a ) * d, z = Math.cos( a ) * d, by = T.near && Math.abs( x ) < 32 && Math.abs( z ) < 85 + more ? T.near : T.trees, kind = by[ Math.floor( r() * by.length ) ], big = 0.75 + r() * 0.6;
+				const d = 26 + 430 * r() ** 1.5, a = r() * 6.283, x = Math.sin( a ) * d, z = Math.cos( a ) * d, by = T.near && Math.abs( x ) < 32 && Math.abs( z ) < 85 + more ? T.near : T.trees, kind = by[ Math.floor( r() * by.length ) ], big = ( 0.75 + r() * 0.6 ) * ( kind === 'crystals' && d > 75 ? 2.1 : 1 ), faces = kind === 'igloo' || kind === 'snowman';
 				if ( n( x * 0.02, 20, z * 0.02 ) < 0.02 - ( T.thick ?? 0 ) || count[ kind ] >= MAX ) continue;
 				const y = heightAt( x, z ); if ( T.sea !== undefined && y < T.sea + 1.4 ) continue;
 				if ( Math.abs( heightAt( x + 1.5, z ) - y ) > 1.4 || Math.abs( heightAt( x, z + 1.5 ) - y ) > 1.4 || ( T.land !== 'mesas' && T.land !== 'peaks' && y > 80 ) ) continue;
+				if ( kind === 'snowman' && d > 170 ) continue; // (too far to see)
+				if ( kind === 'igloo' && [ [ 4, 0 ], [ - 4, 0 ], [ 0, 4 ], [ 0, - 4 ] ].some( ( [ a, b ] ) => Math.abs( heightAt( x + a, z + b ) - y ) > 0.9 ) ) continue; // (on the level)
 				if ( kind === 'shroom' && by === T.near && Math.abs( x ) < 20 ) continue; // (not up through the stage)
 				if ( T.land === 'fair' && wide.some( ( [ a, b ] ) => Math.hypot( x - a, z - b ) < 15 ) ) continue;
 				if ( T.land === 'fair' || T.apart ) { const w = WIDE[ kind ] * big; if ( put.some( ( o ) => Math.hypot( x - o[ 0 ], z - o[ 1 ] ) < w + o[ 2 ] ) ) continue; put.push( [ x, z, w ] ); }
-				const m = trees[ kind ], c = count[ kind ] ++, tints = [ 'tent', 'stall', 'balloons' ].includes( kind ) ? T.bright : kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
-				m.setMatrixAt( c, m4.compose( v.set( x, y - 0.2, z ), q.setFromAxisAngle( up, r() * 6.283 ), s3.setScalar( big ) ) );
+				const m = trees[ kind ], c = count[ kind ] ++, tints = [ 'tent', 'stall', 'balloons', 'snowman' ].includes( kind ) ? T.bright : kind === 'crystals' ? T.crystal : kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
+				m.setMatrixAt( c, m4.compose( v.set( x, y - 0.2, z ), q.setFromAxisAngle( up, faces ? Math.atan2( - x, - 45 ) + r() - 0.5 : r() * 6.283 ), s3.setScalar( big ) ) ); // (faces: to whoever comes rolling)
 				cc.set( tints[ Math.floor( r() * tints.length ) ] ).toArray( m.geometry.attributes.tint.array, c * 3 );
 
 			}

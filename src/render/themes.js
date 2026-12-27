@@ -14,9 +14,10 @@ export const THEMES = {
 		tiles: { tileA: 0xe8623c, tileB: 0xffe2b8, moveA: 0x2fb5a8, moveB: 0xc9fff3, side: 0x8e3626, stem: 0xc79a4e, rail: 0xffc53d, wall: 0x3a6ea5, bumper: 0x8f4dff }
 	},
 	peaks: {
-		sun: [ 0.3, 0.5, - 0.6 ], sunCol: 0xfff4e4, strength: 2.7, zenith: 0x2a5fb8, horizon: 0xe3eefc, golden: 0, cover: 0.44, mottle: 0.12, haze: 380, fill: [ 0xb8d2ff, 0x8fa4c4, 1.5 ],
+		sun: [ 0.3, 0.5, - 0.6 ], sunCol: 0xffeadc, strength: 2.4, zenith: 0x0c1a52, horizon: 0x6f8fd6, golden: 0, cover: - 1, stars: 0.6, aurora: 1, mottle: 0.12, haze: 480, fill: [ 0xa9c4ff, 0x8a9cd0, 1.5 ], apart: true, // (a polar evening)
 		ground: 0xe4edf8, rock: 0x6f7c92, cap: 0xffffff, capAt: 30, grass: 0xd3e4f2, blades: 0.5, land: 'peaks',
-		trees: [ 'snowpine' ], leaves: [ 0xeaf3ff ], pines: [ 0x2f6652, 0x3a7560 ],
+		trees: [ ...Array( 12 ).fill( 'snowpine' ), 'crystals', 'igloo', 'snowman' ], near: [ ...Array( 6 ).fill( 'snowpine' ), 'crystals', 'crystals', 'igloo', 'snowman', 'snowman' ], thick: 0.1, leaves: [ 0xeaf3ff ], pines: [ 0x2f6652, 0x3a7560 ],
+		crystal: [ 0x7fe3ff, 0x9fc4ff, 0xb9a8ff ], bright: [ 0xe8362f, 0x2f7fe8, 0xffb52e, 0x21b8a6, 0xff5fa2 ],
 		tiles: { tileA: 0x7a5cff, tileB: 0xece6ff, moveA: 0xff5fa2, moveB: 0xffd9ea, side: 0x3b2f8f, rail: 0x59e0ff, wall: 0x2f7fe0, bumper: 0xff8a2b }
 	},
 	jungle: {
