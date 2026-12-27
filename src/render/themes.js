@@ -2,9 +2,9 @@
 export const TILES = { ice: 0x9fdcff, iceB: 0xd9f3ff, pad: 0x3556e8, padB: 0x6fd0ff, cap: 0xa13be0, spot: 0xfff2fb, stem: 0xf3e3cf, solar: 0x1d3fb8, solarB: 0x8fc4ff, rock: 0x8d8496, rockB: 0x5c5468, boost: 0xe8362f, boostB: 0xffe14a, spook: 0x1d6f66, spookB: 0x2f9a86, glow: 0x9dffb8 }; // (unless a place has its own)
 export const THEMES = {
 	meadow: {
-		sun: [ 0.45, 0.72, 0.35 ], sunCol: 0xfff0d0, strength: 3, zenith: 0x2f7fdc, horizon: 0xcfeaf6, golden: 0, cover: 0.52, haze: 420, fill: [ 0xa8cff5, 0x58704a, 1.35 ],
+		sun: [ 0.45, 0.72, 0.35 ], sunCol: 0xffebc0, strength: 3.1, zenith: 0x1c6ae0, horizon: 0xc6e8fa, golden: 0.04, cover: 0.49, haze: 480, fill: [ 0xa8cff5, 0x6a7a4a, 1.4 ], river: - 2.6, apart: true,
 		ground: 0x5b8f35, rock: 0x8a8f86, cap: 0xf4f8ff, capAt: 95, grass: 0x6aa23a, blades: 1, land: 'hills',
-		trees: [ 'round', 'round', 'pine' ], leaves: [ 0x5f9e38, 0x7fb53e, 0x4c8a3a, 0x93b847 ], pines: [ 0x2c6a3c, 0x37763f ],
+		trees: [ 'round', 'round', 'round', 'pine', 'pine' ], thick: 0.02, flowers: [ 0xe83a2f, 0xffd23f, 0xffffff, 0x4f7ff0, 0xa56be8, 0xff7fb0 ], leaves: [ 0x5f9e38, 0x7fb53e, 0x4c8a3a, 0x93b847 ], pines: [ 0x2c6a3c, 0x37763f ],
 		tiles: { tileA: 0x3fb6e8, tileB: 0xe9f7ff, moveA: 0xff9d2e, moveB: 0xffe3ab, side: 0x2b6fb0, rail: 0xffd23f, wall: 0xf25c54, bumper: 0xff4d8d }
 	},
 	canyon: {

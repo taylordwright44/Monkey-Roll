@@ -27,6 +27,18 @@ test( 'a trampoline and a cap throw as high whatever falls on them; the rim and 
 	assert.ok( stem.vy < 6 && ! stem.sprung );
 
 } );
+test( 'a trampoline that stands on a floor has a ramp round it: rolled up onto with next to no speed lost', () => {
+
+	const C = made( ( S ) => { S.box( 0, 0, 0, 30, 60 ); S.trampoline( 0, 0.02, 0, 2.4, 13, { floor: 0.02 } ); } );
+	for ( const [ v, push, least ] of [ [ 2, 1, 1.9 ], [ 5, 1, 4.9 ], [ 8, 1, 7.9 ], [ 5, 0, 2.5 ], [ 8, 0, 6 ] ] ) {
+
+		const b = newBall( 0, 0.5, - 6 ); b.vz = v; let low = v;
+		for ( let t = 0; t < 600 && ! b.sprung; t ++ ) { low = Math.min( low, b.vz ); stepBall( C, b, { x: 0, z: push }, t / 120 ); }
+		assert.ok( b.sprung && low > least, `at ${ v } m/s${ push ? ', pushing' : '' }: ${ low.toFixed( 1 ) } at the slowest` );
+
+	}
+
+} );
 test( 'a jump and a super jump: how high, off the floor only, once; a boost: faster, to a point', () => {
 
 	const C = made( ( S ) => S.box( 0, 0, 0, 40, 400 ) );

@@ -1036,7 +1036,7 @@ export const COURSES = [
 			const PITS = [ [ - 5, 33, 'star' ], [ 5, 47, 'round' ], [ - 5, 75, 'round' ], [ 5, 103, 'star' ] ];
 			S.box( 0, 0, 67, W, 116, { holes: PITS.map( ( [ x, z, flat ] ) => ( { x, z, flat, r: 1.5 } ) ) } );
 			const ROWS = [ 26, 40, 54, 68, 82, 96, 110 ].map( ( z, i ) => ( { z, xs: i % 2 ? [ 0 ] : [ - 4, 4 ] } ) ), PADS = ROWS.flatMap( ( { z, xs } ) => xs.map( ( x ) => [ x, z ] ) );
-			for ( const [ x, z ] of PADS ) S.trampoline( x, 0.02, z, 2.4, 13 );
+			for ( const [ x, z ] of PADS ) S.trampoline( x, 0.02, z, 2.4, 13, { floor: 0.02 } );
 			// (null: a low one. Else its holes: across, shape, size)
 			const K = [ [ [ - 2.6, 'round', 1.9 ] ], null, [ [ - 3.6, 'heart', 2.4 ], [ 3.4, 'star', 2.6 ] ], null, [ [ 1.4, 'square', 1.5 ] ], [ [ - 1.8, 'monkey', 2.2 ] ], null, [ [ 3.8, 'flower', 2 ] ] ], N = K.length, ALL = N * EVERY, ON = ( FAR - NEAR ) / V;
 			const wall = ( k, T ) => {
@@ -1890,7 +1890,7 @@ export const LOBBY = { name: 'Playground', theme: 'meadow', make( S ) {
 	S.moving( 8, 0.12, 3, ( T ) => ( { yaw: T * 0.7 } ) ).disc( 0, 0, 0, 3.6, { h: 0.12 } );
 	S.box( 0, 1.5, 11.2, 5, 3, { h: 1.5 } ); S.box( 0, 0.76, 7.1, 5, 5.6, { h: 0.3, pitch: - 0.28 } );
 	S.bunch( 0, 1.5, 11.2 );
-	S.trampoline( - 4.5, 0.12, - 3.5, 1.7, 11 ); S.banana( - 4.5, 2.6, - 3.5 );
+	S.trampoline( - 4.5, 0.12, - 3.5, 1.7, 11, { floor: 0.12 } ); S.banana( - 4.5, 2.6, - 3.5 );
 	S.mine( 9.5, 0, - 6 ); S.mine( 11.4, 0, - 5 ); // (to try)
 
 } };

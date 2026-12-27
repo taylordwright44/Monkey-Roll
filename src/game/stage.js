@@ -10,7 +10,7 @@
 //   S.box( x, y, z, w, d, { h, yaw, pitch, kind, holes } )   S.disc( x, y, z, r, { hole, h, kind, holes } )   (holes: cut.js; kind: KIND.ice …; KIND.ride, on a path or a pipe: held to, fast, whichever way up)   S.wall( x, y, z, w, d, h )
 //   S.path( [ [ x, y, z, w?, bank? ], … ], { w, rail, smooth, kind } )   (bank > 0: its +x side up, going +z)
 //   S.pipe( points, { r, arc, mouth, gaps: [ [ f0, f1, t0, t1 ], … ] } )   a half-pipe (arc 2: nearly closed; π: a tunnel; gaps: pipeLine)         S.bumper( x, y, z, r )
-//   S.trampoline( x, y, z, r, v )   S.mushroom( x, y, z, r, { v, h } )   they throw the ball up at v m/s ( v² / 42 m high )
+//   S.trampoline( x, y, z, r, v, { floor } )   (floor: how far below it the floor it stands on is: a ramp all round from there, to roll up)   S.mushroom( x, y, z, r, { v, h } )   they throw the ball up at v m/s ( v² / 42 m high )
 //   S.cloud( x, y, z, r, v )   throws the ball up too, off its puffs   S.lollipop( x, y, z, { r, speed, phase } )   on its stick, turning: past its side
 //   S.spiral( x, y, z, { R, w, P, turns, speed, hand, pops: [ [ turn, across, turned ], … ] } )   a ribbon wound about the way ahead, turning like a screw: what's at its
 //        bottom (y) is taken along at P · speed / 2π m/s; pops: lollipops that stand on it and come round with it, with a hole to go through (turned: 0 square across the ribbon … π / 2 facing back along the way)
@@ -317,9 +317,17 @@ export function buildStage( level ) {
 				return S;
 
 			},
-			trampoline( x, y, z, r = 2.2, v = 13 ) {
+			trampoline( x, y, z, r = 2.2, v = 13, { floor = null } = {} ) {
 
-				builder( sprung( x, y, z, v ) ).disc( 0, 0, 0, r, { h: 0.35, kind: KIND.pad } ).disc( 0, 0.12, 0, r + 0.35, { hole: r, h: 0.6, kind: KIND.rail, side: KIND.rail } );
+				const m = sprung( x, y, z, v );
+				builder( m ).disc( 0, 0, 0, r, { h: 0.35, kind: KIND.pad } ).disc( 0, 0.12, 0, r + 0.35, { hole: r, h: 0.6, kind: KIND.rail, side: KIND.rail } );
+				if ( floor !== null ) { // (1 in 8, gentler at its foot and its top)
+
+					const n = 40, up = floor + 0.12, R = r + 0.35, line = [ [ 0, 0 ], [ 0.25, 0.15 ], [ 0.75, 0.85 ], [ 1, 1 ] ].map( ( [ t, h ] ) => [ R + ( 1 - t ) * up * 8, up * h - floor ] ), p = ( k, [ q, yy ] ) => [ Math.sin( k / n * Math.PI * 2 ) * q, yy, Math.cos( k / n * Math.PI * 2 ) * q ];
+					m.pieces.push( m.kind.length );
+					for ( let k = 0; k < n; k ++ ) for ( let j = 0; j < 3; j ++ ) m.quad( p( k, line[ j ] ), p( k + 1, line[ j ] ), p( k + 1, line[ j + 1 ] ), p( k, line[ j + 1 ] ), KIND.rail );
+
+				}
 				return S;
 
 			},
