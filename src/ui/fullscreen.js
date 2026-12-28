@@ -8,6 +8,10 @@ import { outerPage } from './outer.js';
 
 const GO = 'solo, host, start, again, next, resume, fold'.split( ', ' ).map( ( a ) => `[data-a=${ a }]` ).join() + ',.join button';
 
+/** the way up to hold the picture, from how it's now: that one alone. ('landscape' would let it turn over whenever the phone's tipped past flat.)
+    Upright it's as the frame lies in it: sideways.js */
+export const wayUp = ( type ) => ( /^landscape-/.test( type ?? '' ) ? type : 'landscape-primary' );
+
 export function createFullscreen( { isTouch, saved, save } ) {
 
 	// (in the sideways frame it's the outer page that goes full screen: the frame stays as it lies until the phone has turned)
@@ -15,7 +19,10 @@ export function createFullscreen( { isTouch, saved, save } ) {
 	const el = doc.documentElement, ask = el.requestFullscreen ?? el.webkitRequestFullscreen, leave = doc.exitFullscreen ?? doc.webkitExitFullscreen;
 	const app = outer.matchMedia( '(display-mode: standalone), (display-mode: fullscreen)' ).matches || outer.navigator.standalone === true, on = () => !! ( doc.fullscreenElement ?? doc.webkitFullscreenElement );
 	let wanted = saved( 'full', true ), left = false;
-	const wide = async () => { if ( outer.sideways ) try { await outer.screen.orientation.lock( 'landscape' ); } catch { /* (can't: the frame lies on its side) */ } };
+	let up = null; // (the same one each time)
+	const wide = async () => { if ( outer.sideways ) for ( const way of [ up ??= wayUp( outer.screen.orientation?.type ), 'landscape' ] ) try { await outer.screen.orientation.lock( way ); return; } catch { /* (can't: the frame lies on its side) */ } };
+	// (run as an app there's no going full screen to do it at: right away, and at the first tap if that's too soon)
+	if ( app ) { wide(); addEventListener( 'click', wide, { once: true, capture: true } ); }
 	const go = async () => { if ( on() || app || ! ask ) return; try { await ask.call( el, { navigationUI: 'hide' } ); await wide(); } catch { /* (not let: it plays on as it is) */ } };
 	const full = {
 		can: !! ask && ! app,

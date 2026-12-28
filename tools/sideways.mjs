@@ -9,7 +9,7 @@ try {
 	const t = await c.tab( 'about:blank' ), size = ( w, h ) => t.send( 'Emulation.setDeviceMetricsOverride', { width: w, height: h, screenWidth: w, screenHeight: h, deviceScaleFactor: 1, mobile: true, screenOrientation: w < h ? { type: 'portraitPrimary', angle: 0 } : { type: 'landscapePrimary', angle: 90 } } );
 	await size( W, H ); await t.send( 'Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 } ); await t.send( 'Page.enable' );
 	// (as an iPhone does it: only from a tap that counts)
-	await t.send( 'Page.addScriptToEvaluateOnNewDocument', { source: `DeviceOrientationEvent.requestPermission = async () => { window.asked = ( window.asked ?? 0 ) + 1; if ( ! navigator.userActivation.isActive ) throw new Error( 'no tap' ); return 'granted'; };` } );
+	await t.send( 'Page.addScriptToEvaluateOnNewDocument', { source: `DeviceOrientationEvent.requestPermission = async () => { window.asked = ( window.asked ?? 0 ) + 1; if ( ! navigator.userActivation.isActive ) throw new Error( 'no tap' ); return 'granted'; }; ScreenOrientation.prototype.lock = async ( way ) => { ( window.locks ??= [] ).push( way ); };` } );
 	await t.send( 'Page.navigate', { url: 'http://localhost:5181/?webgl&t=loop&name=Monkey' } );
 	const F = `document.querySelector( 'iframe' ).contentWindow`; await t.until( `!! document.querySelector( 'iframe' ) && !! ${ F }.__mr`, 60000 );
 	const g = ( x ) => t.ev( `${ F }.eval( ${ JSON.stringify( x ) } )` ), shot = ( n ) => out && t.shot( `${ out }-${ n }.png` );
@@ -19,8 +19,8 @@ try {
 	const tap = async ( s ) => { await g( `document.querySelector( ${ JSON.stringify( s ) } ).scrollIntoView( { block: 'center' } ), 1` ); const [ x, y ] = await g( `( ( b ) => [ b.left + b.width / 2, b.top + b.height / 2 ] )( document.querySelector( ${ JSON.stringify( s ) } ).getBoundingClientRect() )` ); await touch( 'touchStart', at( x, y ) ); await touch( 'touchEnd' ); await sleep( 350 ); };
 	ok( await g( `innerWidth === ${ H } && innerHeight === ${ W } && document.body.classList.contains( 'touch' )` ), 'held upright: the game is wide' ); await shot( 'title' );
 	ok( await g( `! window.asked && __mr.G.input.gyro.state === 'tap'` ), 'tilting is the usual, but nothing\'s asked before a tap' );
-	await tap( '#menu-btn' ); ok( await g( `! document.querySelector( '#menu' ).hidden` ), 'a tap lands on the button it\'s on' ); ok( await t.ev( '!! document.fullscreenElement' ), 'and the first one goes full screen' );
-	const tilt = ( beta, gamma ) => g( `dispatchEvent( new DeviceOrientationEvent( 'deviceorientation', { alpha: 0, beta: ${ beta }, gamma: ${ gamma } } ) ), __mr.G.input.gyro.turn + 0` );
+	await tap( '#menu-btn' ); ok( await g( `! document.querySelector( '#menu' ).hidden` ), 'a tap lands on the button it\'s on' ); ok( await t.ev( '!! document.fullscreenElement' ), 'and the first one goes full screen' ); ok( await t.ev( `String( window.locks ) === 'landscape-primary'` ), 'held the one way up, not either' );
+	const tilt = ( beta, gamma ) => g( `( () => { for ( let k = 0; k < 90; k ++ ) dispatchEvent( new DeviceOrientationEvent( 'deviceorientation', { alpha: 0, beta: ${ beta }, gamma: ${ gamma } } ) ); } )(), __mr.G.input.gyro.turn + 0` );
 	await tilt( 0, 0 ); await sleep( 200 ); ok( await g( `window.asked === 1 && __mr.G.input.gyro.state === 'on'` ), 'the first tap asked, and it\'s on' );
 	await tap( '[data-a=gyro]' ); ok( await g( `__mr.G.input.gyro.state === 'off'` ), 'the switch turns it off' );
 	await tap( '[data-a=gyro]' ); await tilt( 0, 0 ); await sleep( 200 ); ok( await g( `window.asked === 2 && __mr.G.input.gyro.state === 'on' && document.querySelector( '[data-a=gyro]' ).ariaChecked === 'true'` ), 'and on again' ); await shot( 'menu' );
@@ -32,9 +32,12 @@ try {
 	ok( v.z > 1.2 && Math.abs( v.x ) < 0.6, `left thumb up the picture: rolls ahead (${ v.z.toFixed( 1 ) }, ${ v.x.toFixed( 1 ) } m/s)` );
 	const yaw = () => g( '__mr.G.cam.yaw' ), a = await yaw(); await tilt( 30, 0 ); await sleep( 700 ); const b = await yaw(); ok( b < a - 0.1, `tilted right: turns right (${ ( b - a ).toFixed( 2 ) } rad)` ); await tilt( 0, 0 );
 	// rolling by it: held at 45°, then its top (the phone's right side, as it's turned) tipped away, and back
-	await tap( '#menu-btn' ); await tap( '[data-a=gyroRoll]' ); await shot( 'rolls' ); await tilt( 0, - 45 ); await tap( '[data-a=resume]' ); await sleep( 200 );
+	await tap( '#menu-btn' ); await tap( '[data-a=gyroRoll]' ); await tilt( 0, - 45 ); await tap( '[data-a=gyroLevel]' ); await shot( 'rolls' ); ok( await g( `Math.abs( JSON.parse( localStorage.getItem( 'monkey-roll.gyroLevel' ) ) - Math.PI / 4 ) < 0.02` ), 'set as level, and kept' ); await tap( '[data-a=resume]' ); await sleep( 200 );
 	const rolled = async ( gamma ) => { await tilt( 0, gamma ); await sleep( 500 ); await g( `Object.assign( __mr.G.ball, { vx: 0, vz: 0 }, __mr.G.hud.stage.start, { y: __mr.G.hud.stage.start.y + 0.5 } ), __mr.G.cam.yaw = 0, 1` ); await sleep( 600 ); return g( '__mr.G.ball.vz' ); };
 	const f = await rolled( - 25 ), l = await rolled( - 45 ), r = await rolled( - 65 ); ok( f > 0.8 && Math.abs( l ) < 0.1 && r < - 0.8, `tipped away, level, towards you: ${ [ f, l, r ].map( ( q ) => q.toFixed( 1 ) ) } m/s` ); await tilt( 0, - 45 );
+	// (begun again while still tipped away: level's where it was)
+	await tilt( 0, - 25 ); const n0 = await g( '__mr.G.M.state.n' ); await tap( '#reset-btn' ); await t.until( `${ F }.__mr.G.M.state.n > ${ n0 } && ${ F }.__mr.G.M.state.phase === 'play'`, 15000 );
+	const still = await g( '__mr.G.input.gyro.roll + 0' ); await tilt( 0, - 45 ); const back = await g( '__mr.G.input.gyro.roll + 0' ); ok( still > 0.8 && Math.abs( back ) < 0.01, `the next stage begun while tipped away: level hasn't moved (${ still.toFixed( 2 ) }, ${ back.toFixed( 2 ) })` );
 	// (rolling, and turned: the ball goes round with the view, not on the old way)
 	await tilt( 0, - 45 ); await g( `Object.assign( __mr.G.ball, { vx: 0, vz: 6 }, __mr.G.hud.stage.start, { y: __mr.G.hud.stage.start.y + 0.5 } ), __mr.G.cam.yaw = 0, 1` ); await tilt( 14, - 45 ); await sleep( 500 );
 	const w = await g( `( { v: Math.hypot( __mr.G.ball.vx, __mr.G.ball.vz ), way: Math.atan2( __mr.G.ball.vx, __mr.G.ball.vz ), yaw: __mr.G.cam.yaw } )` ); ok( w.yaw < - 0.1 && Math.abs( w.way - w.yaw ) < 0.35 && w.v > 3.5, `tilted while rolling: the ball turns too (view ${ w.yaw.toFixed( 2 ) }, ball ${ w.way.toFixed( 2 ) } rad, ${ w.v.toFixed( 1 ) } m/s)` ); await tilt( 0, - 45 );

@@ -1,7 +1,8 @@
 // Turning by the phone's tilt; who's watched; the chat kept
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lean, turnOf, pitchOf, rollOf } from '../src/game/tilt.js';
+import { wayUp } from '../src/ui/fullscreen.js';
+import { createTilt, lean, turnOf, pitchOf, rollOf } from '../src/game/tilt.js';
 import { steer, meant } from '../src/game/steer.js';
 import { newBall } from '../src/game/physics.js';
 import { createAwake } from '../src/ui/awake.js';
@@ -35,6 +36,29 @@ test( 'tilt to roll: the top tipped away rolls ahead, from however it\'s held', 
 test( 'tilt: tipped as far as is set for all of it, and rolling two thirds of that', () => {
 
 	for ( const tip of [ 10, 30, 60 ] ) { near( turnOf( tip * D, tip ), 1 ); assert.ok( turnOf( tip * 0.8 * D, tip ) < 0.95 ); near( rollOf( 0, tip * 2 / 3 * D, tip ), 1 ); assert.ok( rollOf( 0, tip * 0.5 * D, tip ) < 0.95 ); }
+
+} );
+test( 'tilt: what\'s level is found once and stays: not by how the next stage is begun, nor by switching off and on; only when asked', async () => {
+
+	const on = {}, was = [ globalThis.window, globalThis.addEventListener, globalThis.removeEventListener ];
+	const w = { screen: { orientation: { angle: 90 } }, addEventListener: ( k, f ) => { on[ k ] = f; }, removeEventListener: ( k ) => { delete on[ k ]; } }; w.self = w.top = w.parent = w;
+	Object.assign( globalThis, { window: w, addEventListener: w.addEventListener, removeEventListener: w.removeEventListener } );
+	const t = createTilt(); t.rolls = true;
+	// (held wide, its picture leaning back d degrees)
+	const hold = ( d, n = 80 ) => { for ( let k = 0; k < n; k ++ ) { on.deviceorientation( { beta: 0, gamma: - d } ); if ( ready ) t.settle(); } }; let ready = true;
+	await t.start( true ); hold( 80 ); ready = false; t.settled(); assert.equal( Math.abs( t.roll ), 0 );
+	hold( 60 ); assert.ok( t.roll > 0.9 ); ready = true; hold( 60 ); ready = false; t.settled(); assert.ok( t.roll > 0.9, 'still tipped ahead as the next begins' );
+	hold( 80 ); assert.ok( Math.abs( t.roll ) < 1e-9, 'held as at first: still' );
+	on.devicemotion( { accelerationIncludingGravity: { x: 0, y: 0, z: 9.8 } } ); assert.ok( Math.abs( t.roll ) < 1e-9, 'one sensor, not two by turns' );
+	t.stop(); await t.start( true ); hold( 60 ); assert.ok( t.roll > 0.9, 'off and on' );
+	const kept = t.level(); assert.ok( Math.abs( t.roll ) < 0.01 ); t.stop();
+	const u = createTilt(); u.rolls = true; u.fix( kept ); await u.start( true ); on.deviceorientation( { beta: 0, gamma: - 60 } ); u.settle(); assert.ok( Math.abs( u.roll ) < 0.01, 'kept for next time' ); u.stop();
+	[ globalThis.window, globalThis.addEventListener, globalThis.removeEventListener ] = was;
+
+} );
+test( 'full screen: held the one way up it\'s in', () => {
+
+	assert.deepEqual( [ 'landscape-primary', 'landscape-secondary', 'portrait-primary', undefined ].map( wayUp ), [ 'landscape-primary', 'landscape-secondary', 'landscape-primary', 'landscape-primary' ] );
 
 } );
 test( 'watching: on and back, round at the ends; stays with who it was; the first when they\'re gone', () => {

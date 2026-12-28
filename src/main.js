@@ -41,7 +41,7 @@ try {
 	say( 'Fetching the monkeys' );
 	const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } );
 	await G.warm( say );
-	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); input.gyro.rolls = saved( 'gyroRoll', true ); input.bare = saved( 'bare', true ); Object.assign( input.gyro.set, saved( 'gyroSet', {} ) );
+	setVolume( saved( 'volume', 0.6 ) ); input.speed = saved( 'mouse', 1 ); input.gyro.rolls = saved( 'gyroRoll', true ); input.bare = saved( 'bare', true ); Object.assign( input.gyro.set, saved( 'gyroSet', {} ) ); input.gyro.fix( saved( 'gyroLevel', null ) );
 	// (a phone is tilted, unless its player said not to; one that gives no tilt has its sticks: input.js)
 	if ( saved( 'gyro', true ) && input.touch ) input.gyro.start( false );
 	 G.cam.leans = + saved( 'leans', ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ); // (it was on or off once)
@@ -116,13 +116,14 @@ try {
 		gyroSet( k, v ) { input.gyro.set[ k ] = v; save( 'gyroSet', input.gyro.set ); },
 		usual() { // (the sliders as they were to start with; what's switched on stays on)
 
-			input.speed = 1; Object.assign( input.gyro.set, USUAL ); G.cam.leans = + ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
-			save( 'mouse', 1 ); save( 'gyroSet', USUAL ); save( 'leans', G.cam.leans );
+			input.speed = 1; Object.assign( input.gyro.set, USUAL ); input.gyro.fix( null ); G.cam.leans = + ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+			save( 'mouse', 1 ); save( 'gyroSet', USUAL ); save( 'gyroLevel', null ); save( 'leans', G.cam.leans );
 
 		},
 		bare() { save( 'bare', input.bare = ! input.bare ); },
 		install() { full.add(); },
-		gyroRoll() { save( 'gyroRoll', input.gyro.rolls = ! input.gyro.rolls ); input.gyro.level(); },
+		gyroRoll() { save( 'gyroRoll', input.gyro.rolls = ! input.gyro.rolls ); },
+		gyroLevel() { save( 'gyroLevel', input.gyro.level() ); },
 		gyro() { const v = input.gyro.state === 'off'; save( 'gyro', v ); if ( v ) input.gyro.start( true ); else input.gyro.stop(); },
 		mouse( v ) { input.speed = v; save( 'mouse', v ); },
 		auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },

@@ -136,7 +136,7 @@ export function createGame( { engine, models, input, me } ) {
 		if ( choose && input.locked ) had = true; else if ( had && ! choose ) { had = false; if ( S.phase === 'ready' ) { input.wanted = true; input.lock(); } }
 		input.wanted = ! title && S.phase !== 'final' && ! choose;
 		if ( ! input.wanted ) input.unlock();
-		if ( S.phase === 'ready' ) input.gyro.level(); // (however the phone's held as it starts: that's level)
+		if ( ! title ) { if ( S.phase === 'ready' ) input.gyro.settle(); else if ( S.phase === 'play' ) input.gyro.settled(); } // (however the phone's held as the first stage starts: that's level, for all of them)
 		// ---- tipping the floor
 		const inp = input.read( dt ), go = ! title && ( S.phase === 'lobby' || S.phase === 'play' ) && st === 'roll';
 		// (on a track there's no turning, only across it: a phone tipped to a side goes that way, not the camera)

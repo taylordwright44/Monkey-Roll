@@ -97,7 +97,7 @@ export function createInput( el ) {
 		get touch() { return phone.matches || touched; },
 		set sticks( v ) {
 
-			v &&= api.touch; if ( v && ! shown ) gyro.level(); shown = v;
+			v &&= api.touch; shown = v;
 			// (put away, only while tilting really does what the stick would)
 			const bare = api.bare && gyro.state === 'on';
 			for ( const [ side, s ] of Object.entries( pads ) ) { const h = ! v || bare && ( side === 'right' || gyro.rolls ); if ( h !== s.k.hidden ) { letGo( s ); s.k.hidden = h; } }
