@@ -6,6 +6,7 @@ import { uniform, max, mrt, vec2, vec3, vec4, float, mix, pow, dot, sin, smooths
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { createRailway } from './train.js';
 import { createHollow, hollowKinds } from './hollow.js';
+import { createCity } from './city.js';
 import { createCaterpillar } from './caterpillar.js';
 import { createTemple, templeKinds } from './temple.js';
 import { U, glowing, toon, mottled, strata, sway } from './shade.js';
@@ -234,21 +235,7 @@ export function createLand( scene ) {
 	};
 	sky.add( puffs, aloft, plane, wake ); root.add( sky );
 
-	// ---- the city: towers with their windows lit and bands of neon, streets of light far below
-	const city = new THREE.Group(), towers = new THREE.InstancedMesh( new THREE.BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 ), new THREE.MeshBasicNodeMaterial(), 190 ), streets = new THREE.Mesh( new THREE.PlaneGeometry( 1, 1 ).rotateX( - Math.PI / 2 ), new THREE.MeshBasicNodeMaterial() );
-	towers.geometry.setAttribute( 'tint', new THREE.InstancedBufferAttribute( new Float32Array( 570 ), 3 ) );
-	{
-
-		const w = positionWorld, u = mix( w.x, w.z, smoothstep( 0.4, 0.6, normalGeometry.x.abs() ) ), side = float( 1 ).sub( smoothstep( 0.4, 0.6, normalGeometry.y.abs() ) ), at = vec2( u.div( 3.2 ), w.y.div( 4 ) ), f = at.fract(), id = at.floor(), tint = attribute( 'tint', 'vec3' );
-		const pane = smoothstep( 0.16, 0.22, f.x ).mul( smoothstep( 0.84, 0.78, f.x ) ).mul( smoothstep( 0.22, 0.3, f.y ) ).mul( smoothstep( 0.8, 0.72, f.y ) ), on = smoothstep( 0.45, 0.5, sin( dot( id, vec2( 12.9898, 78.233 ) ) ).mul( 43758.5453 ).fract() );
-		const h = positionGeometry.y, neon = smoothstep( 0.972, 0.978, h ).add( smoothstep( 0.02, 0.012, h.sub( 0.8 ).abs() ) ).clamp( 0, 1 ), far = smoothstep( 520, 140, w.xz.sub( cameraPosition.xz ).length() );
-		towers.material.colorNode = mix( color( 0x35105c ), mix( color( 0x1a0c38 ), mix( color( 0xffd58a ), tint, 0.35 ), pane.mul( on ).mul( 0.75 ) ).add( tint.mul( neon ).mul( side ).mul( 1.2 ) ), far.mul( 0.75 ).add( 0.25 ) );
-		const g = w.xz.div( 46 ).fract().sub( 0.5 ).abs(), road = smoothstep( 0.45, 0.49, g.x.max( g.y ) );
-		streets.material.colorNode = mix( color( 0x35105c ), mix( color( 0x120726 ), color( 0xff5fb8 ), road.mul( 0.8 ) ), far );
-		for ( const o of [ towers, streets ] ) { o.material.mrtNode = mrt( { normal: vec4( normalView, 0 ) } ); o.frustumCulled = false; }
-
-	}
-	city.add( towers, streets ); root.add( city );
+	const city = createCity( root, { part } );
 
 	let theme = null, longer = 0, placed = '', heightAt = () => 0;
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3( 0, 1, 0 ), v = new THREE.Vector3(), s3 = new THREE.Vector3(), cc = new THREE.Color();
@@ -266,6 +253,7 @@ export function createLand( scene ) {
 		/** what stands on it, for the tests: { kind: [ [ x, z, how big, y ], … ] } */
 		get standing() { return Object.fromEntries( Object.entries( trees ).filter( ( [ , m ] ) => m.count ).map( ( [ k, m ] ) => [ k, Array.from( { length: m.count }, ( _, i ) => { m.getMatrixAt( i, m4 ); return [ m4.elements[ 12 ], m4.elements[ 14 ], Math.hypot( m4.elements[ 0 ], m4.elements[ 2 ] ), m4.elements[ 13 ] ]; } ) ] ) ); },
 		/** where the jungle's waterfall comes down (about the root) */
+		get city() { return city.plan; },
 		get falls() { return temple.foot; },
 		get smoker() { return smoker.spot; },
 		get heightAt() { return ( x, z ) => heightAt( x - root.position.x, z - root.position.z ) + root.position.y; },
@@ -283,12 +271,13 @@ export function createLand( scene ) {
 				wide.push( [ x * k, z * k ] );
 
 			}
+			if ( T.land === 'casino' ) city.place( stage, DEEP );
 			const as = wide.join() + ( T.temple ? temple.plan( stage ) : '' ) + ( T.hollow ? smoker.plan( stage, DEEP ) : '' );
 			if ( theme === T && longer === more && placed === as ) return;
 			theme = T; longer = more; placed = as;
 			wide.forEach( ( [ x, z ], i ) => { wheels.children[ i ].position.x = x; wheels.children[ i ].position.z = z; } );
 			const none = T.land === 'space' || T.land === 'sky' || T.land === 'casino';
-			ground.visible = grass.visible = ! none; space.visible = T.land === 'space'; sky.visible = T.land === 'sky'; city.visible = T.land === 'casino'; wheels.visible = T.land === 'fair';
+			ground.visible = grass.visible = ! none; space.visible = T.land === 'space'; sky.visible = T.land === 'sky'; city.show( T.land === 'casino' ); wheels.visible = T.land === 'fair';
 			if ( sky.visible ) {
 
 				const r = mulberry32( 17 ); floats.length = 0;
@@ -301,19 +290,6 @@ export function createLand( scene ) {
 				puffs.instanceMatrix.needsUpdate = true;
 				for ( let i = 0; i < 16; i ++ ) { const x = ( i % 2 ? 1 : - 1 ) * ( 55 + 130 * r() ), z = ( ( i + 0.5 ) / 16 * 2 - 1 ) * ( 150 + more ); floats.push( [ x, - 8 + 50 * r(), z, 0.9 + 0.9 * r() ] ); cc.set( [ 0xf4583e, 0x2f7fe8, 0x8f4dff, 0x21b8a6, 0xff5fa2, 0xff8a1f ][ i % 6 ] ).toArray( aloft.geometry.attributes.tint.array, i * 3 ); }
 				aloft.geometry.attributes.tint.needsUpdate = true; drifting(); flying();
-
-			}
-			if ( city.visible ) {
-
-				const r = mulberry32( 77 );
-				for ( let i = 0; i < 190; i ++ ) {
-
-					const a = r() * 6.283, d = 120 + 330 * r(), x = Math.sin( a ) * d, z = Math.cos( a ) * d, w = 14 + 18 * r(), tall = 60 + 130 * r() * Math.min( 1, d / 260 );
-					towers.setMatrixAt( i, m4.makeScale( w, tall, 14 + 18 * r() ).setPosition( x, - 95, z + Math.sign( z ) * more ) ); cc.set( [ 0xff2f92, 0x35d6ff, 0xffc73a, 0x9d5cff, 0x3dffa2 ][ i % 5 ] ).toArray( towers.geometry.attributes.tint.array, i * 3 );
-
-				}
-				towers.instanceMatrix.needsUpdate = towers.geometry.attributes.tint.needsUpdate = true;
-				streets.position.y = - 95; streets.scale.set( 1100, 1, 1100 + more * 2 );
 
 			}
 			if ( space.visible ) { // (rocks about the stage, none near it)
@@ -466,7 +442,7 @@ export function createLand( scene ) {
 
 		},
 		/** under this stage */
-		update( b = null ) { temple.update(); if ( theme?.hollow ) { hollow.near( b, root.position ); smoker.update( b, root.position ); } if ( sky.visible ) { drifting(); flying(); } if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); if ( pump.visible ) { line.update(); fan.rotation.z = U.time.value * 1.3; } if ( mills.visible ) { mills.children.forEach( ( w, i ) => { w.userData.sails.rotation.z = U.time.value * 0.45 + i; } ); } },
+		update( b = null ) { temple.update(); city.update(); if ( theme?.hollow ) { hollow.near( b, root.position ); smoker.update( b, root.position ); } if ( sky.visible ) { drifting(); flying(); } if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); if ( pump.visible ) { line.update(); fan.rotation.z = U.time.value * 1.3; } if ( mills.visible ) { mills.children.forEach( ( w, i ) => { w.userData.sails.rotation.z = U.time.value * 0.45 + i; } ); } },
 		under( stage ) { const b = stage.box; root.position.set( ( b.x0 + b.x1 ) / 2, b.y0 - DEEP, ( b.z0 + b.z1 ) / 2 ); if ( theme?.hollow ) hollow.swarm( stage, root.position, drawnAt ); }
 	};
 	return api;
