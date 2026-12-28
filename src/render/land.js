@@ -202,14 +202,34 @@ export function createLand( scene ) {
 	}
 	root.add( wheels );
 
-	// ---- the sky: clouds far below and about, balloons between them
+	// ---- the sky: clouds far below and about, balloons between them, a plane
 	const sky = new THREE.Group(), puff = mergeGeometries( [ [ 0, 0, 0, 1 ], [ 1.05, - 0.12, 0.1, 0.72 ], [ - 1, - 0.15, - 0.1, 0.76 ], [ 0.3, - 0.1, 0.75, 0.68 ], [ - 0.35, - 0.12, - 0.7, 0.66 ], [ 1.75, - 0.25, - 0.1, 0.42 ], [ - 1.7, - 0.28, 0.15, 0.45 ] ].map( ( [ x, y, z, r ] ) => new THREE.IcosahedronGeometry( r, 3 ).scale( 1, 0.72, 1 ).translate( x, y, z ) ) );
 	const puffs = new THREE.InstancedMesh( puff, toon( { rim: 0.3, colorNode: mix( color( 0xb9d3f2 ), color( 0xffffff ), smoothstep( - 0.5, 0.25, normalGeometry.y ) ) } ), 360 );
 	const gore = Array.from( { length: 10 }, ( _, i ) => part( new THREE.SphereGeometry( 5, 3, 14, i * Math.PI / 5, Math.PI / 5, 0, 2.5 ).scale( 1, 1.12, 1 ).translate( 0, 9, 0 ), 0xffffff, i % 2 ) );
 	const aloft = new THREE.InstancedMesh( mergeGeometries( [ ...gore, part( new THREE.CylinderGeometry( 3, 1, 2.6, 14, 1, true ).translate( 0, 3.4, 0 ), 0xffc93d, 0 ), part( new THREE.BoxGeometry( 1.7, 1.3, 1.7 ), 0x9a5b34, 0 ), ...[ - 0.7, 0.7 ].flatMap( ( x ) => [ - 0.7, 0.7 ].map( ( z ) => part( new THREE.CylinderGeometry( 0.05, 0.05, 2, 4 ).translate( x, 1.4, z ), 0x6b4529, 0 ) ) ) ] ), treeMat, 16 );
 	aloft.geometry.setAttribute( 'tint', new THREE.InstancedBufferAttribute( new Float32Array( 48 ), 3 ) ); puffs.frustumCulled = aloft.frustumCulled = false; const floats = [];
 	const drifting = () => { const t = U.time.value; floats.forEach( ( [ x, y, z, k ], i ) => aloft.setMatrixAt( i, m4.makeScale( k, k, k ).setPosition( x + 5 * Math.sin( t * 0.05 + i ), y + 2 * Math.sin( t * 0.3 + i * 2 ), z ) ) ); aloft.instanceMatrix.needsUpdate = true; };
-	sky.add( puffs, aloft ); root.add( sky );
+	// a little plane that flies round it all, its propeller turning and a trail of puffs behind it
+	const plane = new THREE.Group(), prop = new THREE.Mesh( mergeGeometries( [ 0, 1 ].map( ( k ) => part( new THREE.BoxGeometry( 0.28, 5, 0.1 ).rotateZ( k * Math.PI / 2 ), 0x3a4152, 0 ) ) ), treeMat );
+	plane.add( prop, new THREE.Mesh( mergeGeometries( [
+		part( new THREE.CylinderGeometry( 1.15, 0.45, 8.4, 14 ).rotateX( Math.PI / 2 ), 0xf4583e, 0 ), part( new THREE.CylinderGeometry( 1.25, 1.2, 1.5, 14 ).rotateX( Math.PI / 2 ).translate( 0, 0, 4.7 ), 0xffd23f, 0 ), part( new THREE.SphereGeometry( 0.42, 10, 8 ).translate( 0, 0, 5.6 ), 0xffffff, 0 ),
+		...[ - 0.75, 2 ].map( ( y ) => part( new THREE.BoxGeometry( 13, 0.24, 2.1 ).translate( 0, y, 1.6 ), 0xffd23f, 0 ) ), ...[ - 4.6, 4.6 ].flatMap( ( x ) => [ 1, 2.2 ].map( ( z ) => part( new THREE.CylinderGeometry( 0.09, 0.09, 2.7, 5 ).translate( x, 0.62, z ), 0xffffff, 0 ) ) ),
+		part( new THREE.BoxGeometry( 4.8, 0.2, 1.4 ).translate( 0, 0.2, - 3.8 ), 0xffd23f, 0 ), part( new THREE.BoxGeometry( 0.2, 1.9, 1.5 ).translate( 0, 1.1, - 3.9 ), 0xffd23f, 0 ),
+		part( new THREE.SphereGeometry( 0.62, 10, 8 ).translate( 0, 1.25, - 0.6 ), 0x9a5b34, 0 ), ...[ - 1.1, 1.1 ].map( ( x ) => part( new THREE.CylinderGeometry( 0.55, 0.55, 0.35, 12 ).rotateZ( Math.PI / 2 ).translate( x, - 1.75, 2.6 ), 0x3a4152, 0 ) )
+	] ), treeMat ) );
+	prop.position.z = 5.55; plane.rotation.order = 'YXZ'; plane.scale.setScalar( 2.4 ); for ( const o of plane.children ) o.geometry.setAttribute( 'tint', new THREE.BufferAttribute( new Float32Array( o.geometry.attributes.position.count * 3 ), 3 ) );
+	const wake = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 1, 2 ), puffs.material, 16 ); wake.frustumCulled = false;
+	const flight = ( t, o ) => { const a = t * 0.13; return o.set( Math.sin( a ) * 210, 34 + 8 * Math.sin( a * 2 + 1 ), Math.cos( a ) * ( 210 + longer ) ); /* (outside the balloons) */ }, p0 = new THREE.Vector3(), p1 = new THREE.Vector3();
+	const flying = () => {
+
+		const t = U.time.value; flight( t, p0 ); flight( t + 0.1, p1 ).sub( p0 ); plane.position.copy( p0 ); prop.rotation.z = t * 26;
+		plane.rotation.set( - Math.atan2( p1.y, Math.hypot( p1.x, p1.z ) ), Math.atan2( p1.x, p1.z ), - 0.38 + 0.06 * Math.sin( t * 0.9 ) );
+		// (each puff stays where it was let go, and swells, and is gone)
+		for ( let i = 0; i < 16; i ++ ) { const age = ( ( t * 4 ) % 1 + i ) / 4, k = Math.max( 1e-3, ( 0.8 + 0.8 * age ) * Math.min( 1, ( 4 - age ) * 1.5 ) ); flight( t - 0.4 - age, p1 ); wake.setMatrixAt( i, m4.makeScale( k, k, k ).setPosition( p1 ) ); }
+		wake.instanceMatrix.needsUpdate = true;
+
+	};
+	sky.add( puffs, aloft, plane, wake ); root.add( sky );
 
 	// ---- the city: towers with their windows lit and bands of neon, streets of light far below
 	const city = new THREE.Group(), towers = new THREE.InstancedMesh( new THREE.BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 ), new THREE.MeshBasicNodeMaterial(), 190 ), streets = new THREE.Mesh( new THREE.PlaneGeometry( 1, 1 ).rotateX( - Math.PI / 2 ), new THREE.MeshBasicNodeMaterial() );
@@ -274,7 +294,7 @@ export function createLand( scene ) {
 				}
 				puffs.instanceMatrix.needsUpdate = true;
 				for ( let i = 0; i < 16; i ++ ) { const x = ( i % 2 ? 1 : - 1 ) * ( 55 + 130 * r() ), z = ( ( i + 0.5 ) / 16 * 2 - 1 ) * ( 150 + more ); floats.push( [ x, - 8 + 50 * r(), z, 0.9 + 0.9 * r() ] ); cc.set( [ 0xf4583e, 0x2f7fe8, 0x8f4dff, 0x21b8a6, 0xff5fa2, 0xff8a1f ][ i % 6 ] ).toArray( aloft.geometry.attributes.tint.array, i * 3 ); }
-				aloft.geometry.attributes.tint.needsUpdate = true; drifting();
+				aloft.geometry.attributes.tint.needsUpdate = true; drifting(); flying();
 
 			}
 			if ( city.visible ) {
@@ -430,7 +450,7 @@ export function createLand( scene ) {
 
 		},
 		/** under this stage */
-		update( b = null ) { if ( theme?.hollow ) hollow.near( b, root.position ); if ( sky.visible ) drifting(); if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); if ( pump.visible ) { line.update(); fan.rotation.z = U.time.value * 1.3; } if ( mills.visible ) { mills.children.forEach( ( w, i ) => { w.userData.sails.rotation.z = U.time.value * 0.45 + i; } ); } },
+		update( b = null ) { if ( theme?.hollow ) hollow.near( b, root.position ); if ( sky.visible ) { drifting(); flying(); } if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); if ( pump.visible ) { line.update(); fan.rotation.z = U.time.value * 1.3; } if ( mills.visible ) { mills.children.forEach( ( w, i ) => { w.userData.sails.rotation.z = U.time.value * 0.45 + i; } ); } },
 		under( stage ) { const b = stage.box; root.position.set( ( b.x0 + b.x1 ) / 2, b.y0 - DEEP, ( b.z0 + b.z1 ) / 2 ); if ( theme?.hollow ) hollow.swarm( stage, root.position, drawnAt ); }
 	};
 	return api;

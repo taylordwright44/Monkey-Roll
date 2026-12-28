@@ -192,17 +192,19 @@ function puffed( C, b, T, dt ) {
 export const stormAt = ( s, t ) => s.r * ( 0.4 + 0.6 * Math.max( 0, Math.min( 1, t ) ) ** 1.4 );
 // in a fan's stream: taken along the way it blows, up to its speed. Upward it blows weaker the higher, so the ball comes to float there, and can
 // be steered off; one that carries holds it up in its middle too. → how hard, 0 … 1
+const STREAM = 30; // m/s: no faster than this down a stream that carries, however hard it's pushed: what comes after is built for it
+const CATCH = 2.2; // m: a stream that carries takes in whoever's this far outside it too
 export function blown( C, b, T, dt ) {
 
 	let most = 0;
-	b.rush = Math.max( 0, ( b.rush ?? 0 ) - 2.5 * dt );
+	b.rush = Math.max( 0, ( b.rush ?? 0 ) - 2.5 * dt ); b.held = Math.max( 0, ( b.held ?? 0 ) - 2 * dt ); b.storm = null;
 	for ( const f of C.fans ) {
 
 		const p = f.blow ? f.blow( T ) : 1; if ( p < 0.02 ) continue;
 		const x = b.x - f.x, y = b.y - f.y, z = b.z - f.z, [ fx, fy, fz ] = f.f, d = x * fx + y * fy + z * fz;
 		if ( d < - 0.4 || d > f.len ) continue;
 		const ox = x - fx * d, oy = f.up || f.carry || y < - f.r - 0.4 ? y - fy * d : Math.max( 0, y ), oz = z - fz * d;
-		if ( Math.hypot( ox, oy, oz ) > f.r + 0.2 || f.lee.some( ( [ x0, x1, z0, z1 ] ) => b.x > x0 && b.x < x1 && b.z > z0 && b.z < z1 ) ) continue;
+		if ( Math.hypot( ox, oy, oz ) > f.r + ( f.carry ? CATCH : 0.2 ) || f.lee.some( ( [ x0, x1, z0, z1 ] ) => b.x > x0 && b.x < x1 && b.z > z0 && b.z < z1 ) ) continue;
 		const v = b.vx * fx + b.vy * fy + b.vz * fz, a = Math.min( f.push, Math.max( 0, 6 * ( f.v * p * ( f.up ? 1 - d / f.len : 1 ) - v ) ) ) * dt;
 		if ( b.ride ) { // (held to a track: along it, not off it; and faster than a track goes by itself, for a while after too)
 
@@ -212,10 +214,12 @@ export function blown( C, b, T, dt ) {
 
 		}
 		b.vx += fx * a; b.vy += fy * a; b.vz += fz * a;
-		if ( f.up ) { const k = 1 - 1.2 * p * dt; b.vx *= k; b.vz *= k; } // (floating: it doesn't slide about)
+		if ( f.up ) { const h = Math.hypot( b.vx, b.vz ), k = 1 - 1.2 * p * dt - ( h > 4 ? Math.min( 0.5, 22 * p * dt ) * ( 1 - 4 / h ) : 0 ); b.vx *= k; b.vz *= k; } // (floating: it doesn't slide about; and whoever comes in fast is caught, not blown over the far side)
+		else b.held = Math.max( b.held, f.carry ? 1 : p * Math.abs( Math.sin( ( b.look ?? 0 ) - Math.atan2( fx, fz ) ) ) );
 		if ( f.carry ) { // (toward its middle, hardly swinging about it; gravity taken off)
 
-			const k = 6 * p * dt, c = 5 * p * dt, g = b.vx * fx + b.vy * fy + b.vz * fz;
+			const fast = Math.max( 0, v - STREAM ) * Math.min( 1, 3 * dt ); b.vx -= fx * fast; b.vy -= fy * fast; b.vz -= fz * fast;
+			const g = b.vx * fx + b.vy * fy + b.vz * fz, k = 8 * p * dt, c = ( 5 + Math.min( 7, 0.5 * Math.hypot( b.vx - fx * g, b.vy - fy * g, b.vz - fz * g ) ) ) * p * dt; // (across it at speed, off another stream: caught sooner)
 			b.vx -= ox * k + ( b.vx - fx * g ) * c; b.vz -= oz * k + ( b.vz - fz * g ) * c;
 			b.vy += C.g * p * dt - oy * k - ( b.vy - fy * g ) * c;
 
@@ -231,10 +235,10 @@ export function blown( C, b, T, dt ) {
 		const x = b.x - s.x, z = b.z - s.z, d = Math.hypot( x, z ) || 1e-6, t = ( b.y - s.y ) / s.h, q = stormAt( s, t ) + 0.8;
 		if ( t < - 0.06 || t > 1.15 || d > q + 1.7 ) continue;
 		const nx = x / d, nz = z / d, tx = nz * s.hand, tz = - nx * s.hand, k = Math.min( 1, 6 * dt ), v = b.vx * tx + b.vz * tz, r = b.vx * nx + b.vz * nz;
-		if ( t > 0.9 && v > s.v * 0.7 && tx * Math.sin( s.out ) + tz * Math.cos( s.out ) > 0.995 ) { b.vx = Math.sin( s.out ) * 16; b.vz = Math.cos( s.out ) * 16; b.vy = 8; b.calm = 1.5; b.flung = s; return 1; }
+		if ( t > 0.9 && v > s.v * 0.7 && tx * Math.sin( s.out ) + tz * Math.cos( s.out ) > 0.995 ) { b.vx = Math.sin( s.out ) * 16; b.vz = Math.cos( s.out ) * 16; b.vy = 8; b.calm = 1.5; b.aim = s.out; b.flung = s; return 1; }
 		const dv = ( s.v - v ) * k, dr = ( 4 * ( q - d ) - r ) * k - v * v / d * dt;
 		b.vx += tx * dv + nx * dr; b.vz += tz * dv + nz * dr; b.vy += ( Math.min( s.lift, ( 1 - t ) * s.h * 2 ) - b.vy ) * k + C.g * dt;
-		most = 1;
+		most = 1; b.storm = s;
 
 	}
 	return most;
@@ -244,7 +248,7 @@ export function blown( C, b, T, dt ) {
 export function stepBall( C, b, lean, T, dt = DT ) {
 
 	if ( b.crushed ) { b.y -= 5 * dt; b.ground = b.ice = b.loop = false; b.hit = b.bumped = b.sprung = b.wind = b.ride = 0; b.boosted = b.warped = null; return; } // (flat, under a card)
-	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) * ( b.ice ? ICE : C.g < G && b.air > 0.1 ? AIR : 1 ) : 0;
+	const l = Math.min( 1, Math.hypot( lean.x, lean.z ) ), a = l * TILT, s = l > 1e-4 ? Math.sin( a ) / Math.hypot( lean.x, lean.z ) * ( b.storm ? 0 : b.calm && b.air > 0.1 ? 0.35 : b.ice ? ICE : C.g < G && b.air > 0.1 ? AIR : 1 ) : 0; // (a tornado has it, and throws it where it will: tipping's no help and no harm)
 	b.ride = Math.max( 0, b.ride - dt );
 	if ( b.ride ) { // (its own up and down: tipping steers across the track, wherever that is, and gravity only pulls along it)
 
@@ -525,6 +529,14 @@ export function clearWay( C, T, a, b, open = 0, r = 0.2 ) {
 
 	}
 	return 1;
+
+}
+
+/** a banana q rolled through, or near enough, on the way from a to b (all of that way: at full speed it's a metre and more from one picture to the next) */
+export function takes( q, a, b ) {
+
+	const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dy * dy + dz * dz, f = l > 16 || l < 1e-9 ? 1 : Math.max( 0, Math.min( 1, ( ( q.x - a.x ) * dx + ( q.y - a.y ) * dy + ( q.z - a.z ) * dz ) / l ) ); // (further than that: it's been put there)
+	return Math.hypot( q.x - a.x - dx * f, ( q.y - a.y - dy * f ) * 0.8, q.z - a.z - dz * f ) < R + 0.7 + ( q.worth > 1 ? 0.2 : 0 );
 
 }
 

@@ -10,9 +10,9 @@ import { createFx } from '../render/fx.js';
 import { COURSES, getStage } from './levels.js';
 import { startSpot } from './stage.js';
 import { COLORS } from './colors.js';
-import { steer, meant, TURN } from './steer.js';
+import { steer, meant, viewTo, TURN } from './steer.js';
 import { watched } from './watch.js';
-import { createCollider, newBall, stepBall, throughGoal, clearWay, jumpBall, boostBall, toFrame, fallen, R, DT, puffAt } from './physics.js';
+import { takes, createCollider, newBall, stepBall, throughGoal, clearWay, jumpBall, boostBall, toFrame, fallen, R, DT, puffAt } from './physics.js';
 import { createMatch, READY } from './match.js';
 import { createBumps } from './bump.js';
 import { createMines, blast, BLAST } from './mines.js';
@@ -116,6 +116,7 @@ export function createGame( { engine, models, input, me } ) {
 
 	}
 	// (what my monkey just did, for the others to see: a number that's new each time, the act its last two bits)
+	const came = { x: 0, y: 0, z: 0 }; // (where the ball was a picture ago)
 	let deed = 0, way = null; // (way: where a phone's player means to go)
 	const does = ( act ) => { mine.play( act ); deed = ( ( deed >> 2 ) + 1 & 1023 ) << 2 | act; };
 	const knocked = ( h ) => { if ( h > 2.5 ) does( ACT.hit ); sound.knock( h + 3 ); fx.burst( b.x, b.y + 0.3, b.z, { n: 10, speed: 5, colors: [ me.color, 0xffffff ] } ); };
@@ -188,11 +189,12 @@ export function createGame( { engine, models, input, me } ) {
 		for ( const i of asked ) gone[ i ] = 1;
 		if ( st === 'roll' && ! title && ( S.phase === 'play' || S.phase === 'lobby' ) ) stage.bananas.forEach( ( q, i ) => {
 
-			if ( gone[ i ] || Math.hypot( q.x - b.x, ( q.y - b.y ) * 0.8, q.z - b.z ) > R + 0.45 + ( q.worth > 1 ? 0.2 : 0 ) ) return;
+			if ( gone[ i ] || ! takes( q, came, b ) ) return;
 			if ( S.phase === 'play' ) { asked.add( i ); act( { type: 'banana', n: S.n, i } ); } else playground.set( i, now );
 			gone[ i ] = 1; sound.banana( q.worth > 1 ); fx.burst( q.x, q.y, q.z, { n: q.worth > 1 ? 24 : 9 } );
 
 		} );
+		came.x = b.x; came.y = b.y; came.z = b.z;
 		view.update( T - DT, now / 1000, gone, false, dt, title ? 0 : b.open );
 		trains.update( T - DT ); past.update( T - DT );
 		for ( const c of stage.crossings ) { // (its bell, and the whistle as the train sets off)
@@ -264,7 +266,10 @@ export function createGame( { engine, models, input, me } ) {
 			// (held to a track: it goes the way that goes, whoever turns it)
 			if ( b.ride && ! cam.watch ) { const w = Math.atan2( b.head[ 0 ], b.head[ 1 ] ); if ( cam.head !== null ) cam.yaw += w - cam.head; cam.head = w; cam.yaw += Math.atan2( Math.sin( w - cam.yaw ), Math.cos( w - cam.yaw ) ) * Math.min( 1, dt * 4 ); } else cam.head = null;
 			// (looking with the mouse: only the mouse turns it. Else it comes round behind)
-			if ( v > 1.2 && ! inp.turn && ! input.locked && cam.wide < 0.2 && ! power.flung && ! b.ride ) { const d = Math.atan2( Math.sin( Math.atan2( vx, vz ) - cam.yaw ), Math.cos( Math.atan2( vx, vz ) - cam.yaw ) ); cam.yaw += d * Math.min( 1, dt * Math.min( 3, 0.5 + v * 0.22 ) * ( Math.abs( d ) > 2.5 ? 0.25 : 1 ) ); }
+			// (taken round by a tornado: not round and round with it, but toward where it'll throw her)
+			const to = input.locked || b.ride || cam.watch ? null : viewTo( b );
+			if ( to !== null ) cam.yaw += Math.atan2( Math.sin( to - cam.yaw ), Math.cos( to - cam.yaw ) ) * Math.min( 1, dt * 4 );
+			else if ( v > 1.2 && ! inp.turn && ! input.locked && cam.wide < 0.2 && ! power.flung && ! b.ride ) { const d = Math.atan2( Math.sin( Math.atan2( vx, vz ) - cam.yaw ), Math.cos( Math.atan2( vx, vz ) - cam.yaw ) ); cam.yaw += d * Math.min( 1, dt * Math.min( 3, 0.5 + v * 0.22 ) * ( Math.abs( d ) > 2.5 ? 0.25 : 1 ) ); }
 
 		}
 		if ( S.phase === 'ready' && ! title ) { // (a sweep down over the stage to the start)

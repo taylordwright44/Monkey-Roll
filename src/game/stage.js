@@ -665,7 +665,7 @@ export function buildStage( level ) {
 			},
 			gust( x, y, z, { yaw = 0, r = 3.2, len = 30, v = 20, blow = null, lee = [], carry = true } = {} ) {
 
-				const g = S.moving( x, y, z, ( T ) => ( { roll: 0.6 * T } ), yaw ).group; g.turned = true;
+				const g = S.moving( x, y, z, ( T ) => ( { roll: 0.6 * T } ), yaw ).group; g.turned = g.deco = true; // (nothing to hit: whoever clips it at speed would be knocked right off)
 				hoop( g, r, r + 0.4, - 0.3, 0.3, KIND.rail, 36 ); for ( let k = 0; k < 8; k ++ ) blade( g, k * Math.PI / 4, r + 0.4, r + 1.3, 0.5, 0.9, 0.12, 0.2, k % 2 ? KIND.wall : KIND.bumper );
 				fans.push( { x, y, z, f: [ Math.sin( yaw ), 0, Math.cos( yaw ) ], up: false, r, v, len, push: 26, carry, blow, lee } );
 				return S;
