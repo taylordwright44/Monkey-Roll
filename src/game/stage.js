@@ -34,6 +34,9 @@
 //        down is into it for whoever's on it. pad: a trampoline of it instead (w: across; v m/s; to: [ x, y, z ], a point of the floor across from it: it throws there). A path or a box can be haunted too: kind: KIND.spook; a path's bank may go right round (one width all along: straight on follows its edges)
 //   S.button( x, y, z, id, up )   rolled over: opens S.part( x, y, z, { lock: id } ) and makes S.part( x, y, z, { need: id } ) be there, for whoever did, till they fall (ids 1 … 9)
 //   S.wagon( kind, z0, z1, y )   a wagon standing under a roof at y: caboose, coach, box (hollow), coal, flat, tank, safe, engine   S.signals( { P, V, z0, z1 } )   the land rushes by at V m/s, and with it signals whose arms sweep one half of the train, then the other, every P s. → next( T, z ): { t: s till one comes by there, s: its side }
+//   S.boulder( [ [ x, y, z ], … ], { r, P, phase, v } )   a round rock that rolls along that line on the floor, over its end and down, again every P s: shoves whoever's in its way. → { near( T, x, z, d ) }: one within d m of there
+//   S.trapdoor( x, y, z, w, d, { P, phase } )   two leaves flush with the floor that shake, drop open for a second and shut again, every P s. → firm( T, s ): shut for that much longer
+//   S.crusher( x, y, z, w, d, { P, phase, h } )   a block that hangs h up, shakes and slams down on the floor: whoever's under it is out. → up( T, s ): out of the way for that much longer
 //   S.puffball( x, y, z, { r, P, phase, v, reach } )   lies there and swells; bursts every P s and shoves whoever's within reach away at v m/s (physics.js: puffAt)
 //   S.lamp( x, y, z )   a little mushroom that lights up once the ball's touched it, and shows what's of KIND.dim about it (a floor that's dark otherwise)   S.fireflies( [ [ x, y, z ], … ] )   they hang along that line, a m up: the way to go
 //   S.stalk( x, z, y0, y1, r, { doors } )   a hollow stalk, standing
@@ -748,6 +751,50 @@ export function buildStage( level ) {
 				}
 				// (how long till the next comes by z, and which side it's on: 1, +x)
 				return ( T, zz ) => { let best = { t: Infinity, s: 0 }; for ( let k = 0; k < n; k ++ ) { const t = ( ( ( from - zz ) / V - T - k * P ) % ( n * P ) + n * P ) % ( n * P ); if ( t < best.t ) best = { t, s: k % 2 ? 1 : - 1 }; } return best; };
+
+			},
+			boulder( pts, { r = 1.5, P = 5, phase = 0, v = 7 } = {} ) {
+
+				const L = smoothLine( pts, 0.4 ), far = [ 0 ]; for ( let i = 1; i < L.length; i ++ ) far.push( far[ i - 1 ] + Math.hypot( ...sub( L[ i ], L[ i - 1 ] ) ) );
+				const len = far.at( - 1 ), over = 1.4, life = len / v + over, n = Math.ceil( life / P ), [ x, y, z ] = L[ 0 ], end = unit( sub( L.at( - 1 ), L.at( - 2 ) ) );
+				const age = ( k, T ) => ( ( ( T + phase - k * P ) % ( n * P ) ) + n * P ) % ( n * P );
+				const at = ( t ) => { // (along it; then over the end, falling)
+
+					const s = t * v; if ( s >= len ) { const d = s - len, q = t - len / v; return { p: [ L.at( - 1 )[ 0 ] + end[ 0 ] * d, L.at( - 1 )[ 1 ] + end[ 1 ] * d - G / 2 * q * q, L.at( - 1 )[ 2 ] + end[ 2 ] * d ], yaw: Math.atan2( end[ 0 ], end[ 2 ] ), s }; }
+					let lo = 0, hi = L.length - 1; while ( hi - lo > 1 ) { const m = lo + hi >> 1; if ( far[ m ] <= s ) lo = m; else hi = m; }
+					const f = ( s - far[ lo ] ) / ( far[ hi ] - far[ lo ] ), a = sub( L[ hi ], L[ Math.max( 0, lo - 1 ) ] ), b = sub( L[ Math.min( L.length - 1, hi + 1 ) ], L[ lo ] ); return { p: L[ lo ].map( ( q, i ) => q + ( L[ hi ][ i ] - q ) * f ), yaw: Math.atan2( a[ 0 ] * ( 1 - f ) + b[ 0 ] * f, a[ 2 ] * ( 1 - f ) + b[ 2 ] * f ), s };
+
+				};
+				for ( let k = 0; k < n; k ++ ) {
+
+					const gone = ( T ) => age( k, T ) >= life, move = ( T ) => { if ( gone( T ) ) return { y: - 400 }; const { p, yaw, s } = at( age( k, T ) ); return { x: p[ 0 ] - x, y: p[ 1 ] + r - y, z: p[ 2 ] - z, yaw, pitch: s / r }; };
+					const B = S.moving( x, y, z, move ); B.unseen( () => B.orb( r ) ); Object.assign( B.group, { gone, big: true } );
+					S.asteroid( x, y, z, r * 0.97, move ); Object.assign( groups.at( - 1 ), { deco: true, big: true } ); // (what's seen: rough)
+
+				}
+				return { near: ( T, X, Z, d ) => { for ( let k = 0; k < n; k ++ ) { const t = age( k, T ); if ( t < life ) { const { p } = at( t ); if ( Math.hypot( p[ 0 ] - X, p[ 2 ] - Z ) < d ) return true; } } return false; } };
+
+			},
+			trapdoor( x, y, z, w, d, { P = 4.5, phase = 0 } = {} ) {
+
+				const time = ( T ) => ( ( T + phase ) % P + P ) % P, from = P - 1.7, ease = ( t ) => { t = Math.max( 0, Math.min( 1, t ) ); return t * t * ( 3 - 2 * t ); };
+				const open = ( T ) => { const t = time( T ) - from; return 1.4 * ( ease( t / 0.22 ) - ease( ( t - 1.15 ) / 0.5 ) ); };
+				for ( const s of [ - 1, 1 ] ) {
+
+					const M = S.moving( x + s * w / 2, y, z, ( T ) => ( { roll: s * open( T ) } ) ); M.box( - s * w / 4, 0, 0, w / 2 - 0.03, d - 0.06, { h: 0.3 } );
+					M.group.look = ( T ) => { const t = time( T ) - from + 0.8; return { roll: s * ( open( T ) + ( t > 0 && t < 0.8 ? 0.05 * Math.abs( Math.sin( t * 26 ) ) * ( 0.4 + t ) : 0 ) ) }; };
+
+				}
+				return ( T, need = 0.6 ) => time( T ) < from - need;
+
+			},
+			crusher( x, y, z, w, d, { P = 4.2, phase = 0, h = 4 } = {} ) {
+
+				const fall = 0.24, hold = 0.7, lift = 1.1, time = ( T ) => ( ( T + phase ) % P + P ) % P, from = P - fall - hold - lift;
+				const M = S.moving( x, y, z, ( T ) => { const t = time( T ) - from; return { y: 0.03 + h * ( t < 0 ? 1 : t < fall ? 1 - ( t / fall ) ** 2 : t < fall + hold ? 0 : ( t - fall - hold ) / lift ) }; } );
+				M.box( 0, 2.6, 0, w, d, { h: 2.6, kind: KIND.wall, side: KIND.wall } ).box( 0, 0.4, 0, w + 0.12, d + 0.12, { h: 0.36, kind: KIND.bumper, side: KIND.bumper } ); Object.assign( M.group, { crush: true, big: true } );
+				M.group.look = ( T ) => { const t = time( T ) - from; return { ...M.group.move( T ), x: t > - 0.7 && t < 0 ? 0.09 * Math.sin( t * 55 ) : 0 }; };
+				return ( T, need = 0.6 ) => time( T ) < from - need && time( T ) > 0.05;
 
 			},
 			puffball( x, y, z, { r = 1.1, P = 3.2, phase = 0, v = 13, reach = 3.8 } = {} ) { puffballs.push( { x, y, z, r, P, phase, v, reach } ); return S; },

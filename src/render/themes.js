@@ -21,9 +21,9 @@ export const THEMES = {
 		tiles: { tileA: 0x7a5cff, tileB: 0xece6ff, moveA: 0xff5fa2, moveB: 0xffd9ea, side: 0x3b2f8f, rail: 0x59e0ff, wall: 0x2f7fe0, bumper: 0xff8a2b }
 	},
 	jungle: {
-		sun: [ 0.35, 0.8, - 0.25 ], sunCol: 0xfff1b8, strength: 2.9, zenith: 0x2b8fc0, horizon: 0xd6f2c4, golden: 0.12, cover: 0.5, haze: 210, fill: [ 0xb9e6c0, 0x3f6a35, 1.4 ],
-		ground: 0x3f7d2c, rock: 0x6f7a5a, cap: 0x4d8c38, capAt: 60, grass: 0x4f9a2e, blades: 1, land: 'jungle', seed: 51,
-		trees: [ 'canopy', 'canopy', 'palm', 'fern', 'fern' ], near: [ 'fern', 'palm' ], thick: 0.55, leaves: [ 0x2f8a34, 0x4aa53a, 0x237a3c, 0x7bbf3a ], pines: [ 0x2c6a3c ],
+		sun: [ 0.35, 0.8, - 0.25 ], sunCol: 0xfff1b8, strength: 2.9, zenith: 0x2b8fc0, horizon: 0xd6f2c4, golden: 0.12, cover: 0.5, haze: 260, fill: [ 0xb9e6c0, 0x3f6a35, 1.4 ], river: - 2.6, water: [ 0x178f86, 0x37bfa8 ], sand: 0xb3a262, temple: true, // (a lost one: temple.js)
+		ground: 0x3f7d2c, rock: 0x6f7a5a, cap: 0x4d8c38, capAt: 60, grass: 0x4f9a2e, blocks: true, blades: 1, land: 'jungle', seed: 51,
+		trees: [ 'canopy', 'canopy', 'palm', 'fern', 'fern' ], near: [ 'fern', 'palm', 'blossom' ], thick: 0.55, flowers: [ 0xff5fa2, 0xffd23f, 0xff7a2f, 0xffffff ], bright: [ 0xff3f6e, 0xffa02e, 0xff5fc0, 0xb35cff ], leaves: [ 0x2f8a34, 0x4aa53a, 0x237a3c, 0x7bbf3a ], pines: [ 0x2c6a3c ],
 		tiles: { tileA: 0x2fa66a, tileB: 0xf3e7b0, moveA: 0xb5702c, moveB: 0xe6b56a, side: 0x6b4a2b, rail: 0x8fd14a, wall: 0x9aa184, bumper: 0xff5d3b, cap: 0xf0503c, stem: 0x8a6238, pad: 0x2f9e4a, padB: 0xc6ef6a }
 	},
 	shrooms: { // (a hollow in an old wood by night: all the light there is, the moon's and the mushrooms' own)

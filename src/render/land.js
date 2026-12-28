@@ -6,6 +6,8 @@ import { uniform, max, mrt, vec2, vec3, vec4, float, mix, pow, dot, sin, smooths
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { createRailway } from './train.js';
 import { createHollow, hollowKinds } from './hollow.js';
+import { createCaterpillar } from './caterpillar.js';
+import { createTemple, templeKinds } from './temple.js';
 import { U, glowing, toon, mottled, strata, sway } from './shade.js';
 
 const RINGS = 92, SEGS = 144, FAR = 950, DEEP = 11; // DEEP: m from the stage's lowest point down to the valley
@@ -86,12 +88,13 @@ const KINDS = {
 };
 
 Object.assign( KINDS, hollowKinds( { part, lump, lit } ) );
+{ const { hung, vine, ...more } = templeKinds( { part, lump, lit } ), crown = KINDS.canopy; Object.assign( KINDS, more, { canopy: () => hung( crown() ) } ); } // (the jungle's trees: hung with vines)
 
 export function createLand( scene ) {
 
 	const root = new THREE.Group();
 	scene.add( root );
-	const hollow = createHollow( root );
+	const hollow = createHollow( root ), temple = createTemple( root, { part, bend, toWater } ), smoker = createCaterpillar( root, { part, bend, toWater } );
 	// ---- the ground: rings, wider apart further out
 	const N = RINGS * ( SEGS + 1 ), pos = new Float32Array( N * 3 ), col = new Float32Array( N * 3 ), idx = [];
 	for ( let i = 0; i < RINGS - 1; i ++ ) for ( let j = 0; j < SEGS; j ++ ) { const a = i * ( SEGS + 1 ) + j, b = a + SEGS + 1; idx.push( a, b, a + 1, a + 1, b, b + 1 ); }
@@ -262,6 +265,9 @@ export function createLand( scene ) {
 		root, ground, line,
 		/** what stands on it, for the tests: { kind: [ [ x, z, how big, y ], … ] } */
 		get standing() { return Object.fromEntries( Object.entries( trees ).filter( ( [ , m ] ) => m.count ).map( ( [ k, m ] ) => [ k, Array.from( { length: m.count }, ( _, i ) => { m.getMatrixAt( i, m4 ); return [ m4.elements[ 12 ], m4.elements[ 14 ], Math.hypot( m4.elements[ 0 ], m4.elements[ 2 ] ), m4.elements[ 13 ] ]; } ) ] ) ); },
+		/** where the jungle's waterfall comes down (about the root) */
+		get falls() { return temple.foot; },
+		get smoker() { return smoker.spot; },
 		get heightAt() { return ( x, z ) => heightAt( x - root.position.x, z - root.position.z ) + root.position.y; },
 		/** stage: for one longer than the valley, that's drawn out as far */
 		set( T, stage = null ) {
@@ -277,7 +283,7 @@ export function createLand( scene ) {
 				wide.push( [ x * k, z * k ] );
 
 			}
-			const as = wide.join();
+			const as = wide.join() + ( T.temple ? temple.plan( stage ) : '' ) + ( T.hollow ? smoker.plan( stage, DEEP ) : '' );
 			if ( theme === T && longer === more && placed === as ) return;
 			theme = T; longer = more; placed = as;
 			wide.forEach( ( [ x, z ], i ) => { wheels.children[ i ].position.x = x; wheels.children[ i ].position.z = z; } );
@@ -336,6 +342,7 @@ export function createLand( scene ) {
 
 			};
 			if ( T.railway ) heightAt = line.lay( more, heightAt, ( x, z ) => Math.abs( x ) > 20 && toWater( x, z ) > 17 && ! TOWN.some( ( [ , a, b ] ) => Math.hypot( x - a, z - b ) < 24 ), stage?.crossings.length ? 124 : 63 ); // (wide of a stage's own rocks)
+			if ( T.temple ) heightAt = temple.level( heightAt );
 			const level = T.sea ?? T.river, sand = new THREE.Color(), G = new THREE.Color( T.ground ), K = new THREE.Color( T.rock ), S = new THREE.Color( T.cap );
 			for ( let i = 0; i < RINGS; i ++ ) for ( let j = 0; j <= SEGS; j ++ ) {
 
@@ -387,7 +394,7 @@ export function createLand( scene ) {
 			}
 			for ( const w of wheels.children ) w.position.y = heightAt( w.position.x, w.position.z ) + WR * 1.32;
 			// (at a fair everything has its own ground, tents most: nothing grows through a tent)
-			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3, lolly: 2.1, cane: 2.4, gumdrops: 2.5, floss: 2.4, cupcake: 2.6, bare: 3.4, grave: 2.6, pumpkin: 1.5, manor: 6.5, fence: 2.4, snowpine: 2, crystals: 1.9, igloo: 4.6, snowman: 1.7, pine: 1.9, sheep: 1.3, bale: 1.4, cottage: 5, cactus: 1.7, bush: 1.2, rock: 3.6, palm: 2, saloon: 6.5, store: 4.5, tower: 3.5, mine: 5, arch: 7, bridge: 9, reeds: 0.1, lily: 0.1, shroom: 2.2, puffs: 1.6, giant: 5, trunk: 8, house: 5.5, lantern: 1.4, snail: 1.6, frog: 0.8, stone: 0.1, cascade: 8 }, put = [];
+			const WIDE = { tent: 5.6, stall: 2.6, balloons: 1.8, round: 3, lolly: 2.1, cane: 2.4, gumdrops: 2.5, floss: 2.4, cupcake: 2.6, bare: 3.4, grave: 2.6, pumpkin: 1.5, manor: 6.5, fence: 2.4, snowpine: 2, crystals: 1.9, igloo: 4.6, snowman: 1.7, pine: 1.9, sheep: 1.3, bale: 1.4, cottage: 5, cactus: 1.7, bush: 1.2, rock: 3.6, palm: 2, saloon: 6.5, store: 4.5, tower: 3.5, mine: 5, arch: 7, bridge: 9, reeds: 0.1, lily: 0.1, shroom: 2.2, puffs: 1.6, giant: 5, trunk: 8, house: 5.5, lantern: 1.4, snail: 1.6, frog: 0.8, stone: 0.1, cascade: 8, temple: 24, totem: 2.4, totem2: 2.4, column: 1.6, stump: 2.6, ruin: 5.5, head: 4, cliff: 14, torch: 1, canopy: 2.6, fern: 1, blossom: 1.2 }, put = [];
 			const count = Object.fromEntries( Object.keys( trees ).map( ( k ) => [ k, 0 ] ) );
 			flowers.visible = !! T.flowers; mills.visible = !! T.farm; pump.visible = line.root.visible = !! T.railway; layered.value = T.strata ?? 0;
 			const set = ( kind, x, z, yaw = r() * 6.283, big = 1, y = drawnAt( x, z ) - 0.1, c = 0xffffff ) => { const m = trees[ kind ], i = count[ kind ] ++; m.setMatrixAt( i, m4.compose( v.set( x, y, z ), q.setFromAxisAngle( up, yaw ), s3.setScalar( big ) ) ); cc.set( c ).toArray( m.geometry.attributes.tint.array, i * 3 ); put.push( [ x, z, WIDE[ kind ] * big ] ); };
@@ -412,7 +419,14 @@ export function createLand( scene ) {
 				for ( let i = 0; i < 2600 && count.reeds < 170; i ++ ) { const x = ( r() - 0.5 ) * 130, z = ( r() - 0.5 ) * 200, y = heightAt( x, z ); if ( y > level - 0.5 && y < level + 0.35 && n( x * 0.07, 50, z * 0.07 ) > - 0.05 ) set( 'reeds', x, z, undefined, 0.8 + 0.6 * r() ); }
 
 			}
+			smoker.show( !! T.hollow ); if ( T.hollow ) smoker.furnish( { put, ground: drawnAt } );
 			if ( T.hollow ) hollow.furnish( { set, put, ground: drawnAt, wet: toWater, bend, POND, level, more, leaves: T.leaves } );
+			temple.show( !! T.temple ); if ( T.temple ) {
+
+				temple.furnish( { set, put, ground: drawnAt, level } );
+				for ( let i = 0; i < 9; i ++ ) { const a = i * 2.4, d = 3 + 6 * r(); set( 'lily', POND[ 0 ] + d * Math.sin( a ), POND[ 1 ] + d * Math.cos( a ), undefined, 0.8 + 0.6 * r(), level + 0.12, i % 2 ? 0xff7fb8 : 0xffffff ); }
+
+			}
 			if ( flowers.visible ) {
 
 				let f = 0; const tint = flowers.geometry.attributes.tint;
@@ -440,17 +454,19 @@ export function createLand( scene ) {
 				if ( T.land === 'fair' && wide.some( ( [ a, b ] ) => Math.hypot( x - a, z - b ) < 15 ) ) continue;
 				if ( T.railway ) { const off = line.off( x, z ); if ( off < 2.6 + WIDE[ kind ] * big || off < 26 && y > line.Y - 2 ) continue; } // (off the line, and off the sides of its cuttings)
 				if ( T.land === 'fair' || T.apart ) { const w = WIDE[ kind ] * big; if ( put.some( ( o ) => Math.hypot( x - o[ 0 ], z - o[ 1 ] ) < w + o[ 2 ] ) ) continue; put.push( [ x, z, w ] ); }
-				const m = trees[ kind ], c = count[ kind ] ++, tints = [ 'tent', 'stall', 'balloons', 'snowman' ].includes( kind ) ? T.bright : kind === 'crystals' ? T.crystal : kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
+				if ( T.temple ) { const w = kind === 'canopy' ? 4 * big : WIDE[ kind ] * big; if ( put.some( ( o ) => Math.hypot( x - o[ 0 ], z - o[ 1 ] ) < w + o[ 2 ] ) ) continue; } // (nothing up through the ruins, nor before them)
+				const m = trees[ kind ], c = count[ kind ] ++, tints = kind === 'blossom' ? T.bright : [ 'tent', 'stall', 'balloons', 'snowman' ].includes( kind ) ? T.bright : kind === 'crystals' ? T.crystal : kind === 'pine' || kind === 'snowpine' || kind === 'rock' ? T.pines : T.leaves;
 				m.setMatrixAt( c, m4.compose( v.set( x, drawnAt( x, z ) - 0.2, z ), q.setFromAxisAngle( up, faces ? Math.atan2( - x, - 45 ) + r() - 0.5 : r() * 6.283 ), s3.setScalar( big ) ) ); // (faces: to whoever comes rolling)
 				cc.set( tints[ Math.floor( r() * tints.length ) ] ).toArray( m.geometry.attributes.tint.array, c * 3 );
 
 			}
 			for ( const [ k, m ] of Object.entries( trees ) ) { m.count = count[ k ]; m.visible = count[ k ] > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.tint.needsUpdate = true; }
-			if ( T.hollow ) hollow.shine( trees, count, more, [ [ POND[ 0 ], POND[ 1 ], 17, 0.5, 0x2fe0d0 ] ] ); else hollow.off();
+			if ( T.temple ) temple.sling( api.standing.canopy ?? [] );
+			if ( T.hollow ) hollow.shine( trees, count, more, [ [ POND[ 0 ], POND[ 1 ], 17, 0.5, 0x2fe0d0 ], ...( smoker.spot ? [ [ smoker.spot.x, smoker.spot.z, 15, 0.9, 0xff6ad0 ] ] : [] ) ] ); else hollow.off();
 
 		},
 		/** under this stage */
-		update( b = null ) { if ( theme?.hollow ) hollow.near( b, root.position ); if ( sky.visible ) { drifting(); flying(); } if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); if ( pump.visible ) { line.update(); fan.rotation.z = U.time.value * 1.3; } if ( mills.visible ) { mills.children.forEach( ( w, i ) => { w.userData.sails.rotation.z = U.time.value * 0.45 + i; } ); } },
+		update( b = null ) { temple.update(); if ( theme?.hollow ) { hollow.near( b, root.position ); smoker.update( b, root.position ); } if ( sky.visible ) { drifting(); flying(); } if ( wheels.visible ) for ( const w of wheels.children ) w.userData.turn(); if ( pump.visible ) { line.update(); fan.rotation.z = U.time.value * 1.3; } if ( mills.visible ) { mills.children.forEach( ( w, i ) => { w.userData.sails.rotation.z = U.time.value * 0.45 + i; } ); } },
 		under( stage ) { const b = stage.box; root.position.set( ( b.x0 + b.x1 ) / 2, b.y0 - DEEP, ( b.z0 + b.z1 ) / 2 ); if ( theme?.hollow ) hollow.swarm( stage, root.position, drawnAt ); }
 	};
 	return api;

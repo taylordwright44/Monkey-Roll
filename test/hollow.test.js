@@ -48,3 +48,19 @@ test( 'what stands in the hollow: on the ground, none of it up through a road, n
 	}
 
 } );
+
+test( 'the caterpillar: on his own mushroom in every stage, in sight of the start and looking down on it, clear of the road, the water and all else', () => {
+
+	const land = createLand( new THREE.Scene() );
+	COURSES[ ci ].stages.forEach( ( { name }, i ) => {
+
+		const s = getStage( ci, i ); land.set( THEMES.shrooms, s ); land.under( s ); const o = land.root.position, c = land.smoker, { x, y, z, yaw } = s.start; assert.ok( c, name );
+		const X = c.x + o.x, Y = c.y + o.y, Z = c.z + o.z, d = Math.hypot( X - x, Z - z ), a = Math.atan2( X - x, Z - z ) - yaw, side = Math.abs( Math.atan2( Math.sin( a ), Math.cos( a ) ) );
+		assert.ok( side < 0.65 && d < 74, `${ name }: ${ d.toFixed( 0 ) } m off, ${ side.toFixed( 2 ) } aside` ); assert.ok( Y > y && land.heightAt( X, Z ) < Y - 6, `${ name }: his cap's not over the ground` );
+		for ( const g of s.groups ) if ( ! g.deco && ! g.move ) for ( let k = 0; k < g.pos.length; k += 3 ) assert.ok( Math.hypot( g.pos[ k ] + g.x - X, g.pos[ k + 2 ] + g.z - Z ) > 5.3, `${ name }: over the road` );
+		for ( const [ kind, w ] of [ [ 'giant', 5 ], [ 'trunk', 5 ], [ 'house', 3.8 ], [ 'shroom', 3.1 ] ] ) for ( const [ x1, z1, b ] of land.standing[ kind ] ?? [] ) assert.ok( Math.hypot( x1 - c.x, z1 - c.z ) > 5 + w * b * 0.6, `${ name }: a ${ kind } in him` );
+
+	} );
+	land.update( { x: 0, y: 0, z: 0 } ); land.set( THEMES.jungle, null ); land.update( null );
+
+} );

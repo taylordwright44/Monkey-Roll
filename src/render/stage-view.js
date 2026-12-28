@@ -1,6 +1,6 @@
 // A stage drawn: its tiles, its moving parts, the bananas, the goal.
 import * as THREE from 'three/webgpu';
-import { attribute, uv, vec2, vec3, vec4, fract, abs, fwidth, smoothstep, mix, float, step, max, sin, atan, positionLocal, positionWorld, normalLocal, normalView, texture, mrt, mx_noise_float, cameraPosition, modelWorldMatrixInverse } from 'three/tsl';
+import { attribute, uv, vec2, vec3, vec4, fract, abs, fwidth, smoothstep, mix, float, step, max, min, sin, atan, positionLocal, positionWorld, normalLocal, normalView, texture, mrt, mx_noise_float, cameraPosition, modelWorldMatrixInverse } from 'three/tsl';
 import { U, LAMPS, only, toon, strata } from './shade.js';
 import { faces } from './faces.js';
 import { poseOf, GOAL } from '../game/physics.js';
@@ -44,8 +44,18 @@ const tileMaterial = () => {
 	const dim = mix( U.tileA, U.tileB, check ), shown = only( is( 28 ).greaterThan( 0.5 ), () => LAMPS.reduce( ( s, l, i ) => s.add( smoothstep( i ? 13 : 4.5, i ? 3 : 0.5, positionWorld.sub( l.xyz ).length() ).mul( l.w ) ), float( 0 ) ).min( 1 ).toVec3() ).x;
 	// a great stalk: fibres up it, and lights running in its veins
 	const onStalk = is( 29 ).greaterThan( 0.5 ), stalk = only( onStalk, () => { const fibre = smoothstep( - 0.25, 0.25, sin( uv().x.mul( 3 ).add( sin( uv().y.mul( 0.4 ) ).mul( 0.9 ) ) ).add( sin( uv().x.mul( 7.3 ).sub( uv().y.mul( 0.2 ) ) ).mul( 0.6 ) ) ); return mix( vec3( 0.6, 0.38, 0.66 ), vec3( 0.86, 0.66, 0.8 ), fibre ); } ), veins = only( onStalk, () => { const sap = smoothstep( 0.075, 0.03, abs( sin( uv().x.mul( 0.5 ).add( sin( uv().y.mul( 0.45 ) ).mul( 0.9 ) ).add( sin( uv().y.mul( 1.1 ).add( uv().x.mul( 0.7 ) ) ).mul( 0.35 ) ) ) ) ); return vec3( 0.08, 0.95, 0.85 ).mul( sap ).mul( sin( uv().y.mul( 0.9 ).sub( U.time.mul( 2 ) ) ).mul( 0.35 ).add( 0.65 ) ); } );
+	// a wall of cut stone (a temple's): courses, each block its own shade, moss in the joints
+	const wn = abs( normalLocal ), wx = mix( positionLocal.x, positionLocal.z, step( 0.7, wn.x ) ), wy = mix( positionLocal.y, positionLocal.z, step( 0.7, wn.y ) ).add( 100 ).div( 0.9 ), wf = fwidth( wx ).add( fwidth( wy ) ).max( 1e-4 ).toVar(); // (how fine: worked out for all, a branch can't)
+	const walls = only( is( 3 ).greaterThan( 0.5 ), () => {
+
+		const row = wy.floor(), q = wx.div( 1.7 ).add( fract( row.mul( 0.5 ) ) ).add( sin( row.mul( 12.9 ) ).mul( 0.12 ) ), own = fract( sin( q.floor().mul( 12.7 ).add( row.mul( 78.2 ) ) ).mul( 437.5 ) );
+		const edge = min( float( 0.5 ).sub( abs( fract( q ).sub( 0.5 ) ) ).mul( 1.7 ), float( 0.5 ).sub( abs( fract( wy ).sub( 0.5 ) ) ).mul( 0.9 ) ), joint = float( 1 ).sub( smoothstep( float( 0.03 ), float( 0.035 ).add( wf ), edge ) ).mul( float( 1 ).sub( smoothstep( 0.1, 0.35, wf ) ) );
+		const moss = smoothstep( 0.12, 0.2, mx_noise_float( positionWorld.mul( 0.55 ) ).add( float( 1 ).sub( smoothstep( 0, 0.16, edge ) ).mul( 0.16 ) ) ), cut = mix( mix( U.wall.mul( own.mul( 0.3 ).add( 0.85 ) ), U.grass.mul( 0.85 ), moss.mul( 0.7 ) ), U.wall.mul( 0.4 ), joint );
+		return mix( U.wall, cut, U.blocks );
+
+	} );
 	const pics = texture( faces(), uv() ).rgb;
-	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( rideway.mul( is( 12 ).add( is( 16 ) ) ) ).add( planks.mul( is( 13 ) ) ).add( cells.mul( is( 14 ) ) ).add( rocky.mul( is( 15 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( U.wall.mul( is( 3 ) ) ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
+	const m = toon( { rim: 0.12, colorNode: mix( U.tileA, U.tileB, check ).mul( is( 0 ) ).add( earth.mul( is( 1 ) ) ).add( track.mul( is( 10 ) ) ).add( arrows.mul( is( 11 ) ) ).add( rideway.mul( is( 12 ).add( is( 16 ) ) ) ).add( planks.mul( is( 13 ) ) ).add( cells.mul( is( 14 ) ) ).add( rocky.mul( is( 15 ) ) ).add( U.rail.mul( is( 2 ) ) ).add( walls ).add( mix( U.moveA, mix( U.moveA, U.moveB, check ), top ).mul( is( 4 ) ) ).add( mix( U.bumper, U.tileB, smoothstep( 0.42, 0.44, positionLocal.y ).mul( smoothstep( 0.66, 0.64, positionLocal.y ) ) ).mul( is( 5 ) ) )
 		.add( ice.mul( is( 6 ).add( is( 24 ) ) ) ).add( mix( U.pad, U.padB, rings ).mul( is( 7 ) ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ) ).add( U.stem.mul( is( 9 ) ) ).add( candy.mul( is( 17 ) ) ).add( cane.mul( is( 18 ) ) ).add( cloud.mul( is( 19 ) ) ).add( haunted.mul( is( 20 ) ) ).add( ghostly.mul( is( 21 ) ) ).add( gores.mul( is( 22 ) ) ).add( pics.mul( is( 23 ) ) ).add( railway.mul( is( 25 ) ) ).add( warning.mul( is( 26 ) ) ).add( strata( positionWorld ).mul( is( 27 ) ) ).add( dim.mul( shown.mul( 0.5 ).add( 0.06 ) ).mul( is( 28 ) ) ).add( stalk.mul( is( 29 ) ) ).add( vec3( 0.045, 0.04, 0.06 ).mul( is( 30 ) ) ) } );
 	m.emissiveNode = m.emissiveNode.add( haunted.mul( is( 20 ) ).add( ghostly.mul( is( 21 ) ) ).mul( 0.42 ) ).add( pics.mul( is( 23 ) ).mul( 0.16 ) ).add( mix( U.cap, U.spot, spots ).mul( is( 8 ) ).mul( U.lume ).mul( 0.5 ) ).add( U.stem.mul( vec3( 0.75, 0.6, 0.8 ) ).mul( is( 9 ) ).mul( U.lume ).mul( 0.28 ) ).add( dim.mul( vec3( 1, 0.86, 0.6 ) ).mul( shown ).mul( is( 28 ) ).mul( 0.55 ) ).add( veins.add( stalk.mul( 0.12 ) ).mul( is( 29 ) ) ); // (its own light: walls and ceilings are out of the moon's)
 	// (pieces lying in one another: each layer drawn nearer the camera along its own line of sight, so it covers the same

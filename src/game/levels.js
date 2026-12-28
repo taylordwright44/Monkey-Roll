@@ -614,6 +614,69 @@ export const COURSES = [
 			S.bunch( - 7.6, 9.6, 25 );
 			S.route( [ 0, 5 ], ...r, [ - 4, 31, { v: 4 } ], [ - 4, 35.4, { land: 9 } ], [ - 2, 43, { land: 10.6 } ], [ - 4, 50.6, { land: 12.2 } ], [ - 4, 58, { land: 14, r: 1.6 } ], [ - 4, 65 ] );
 
+		} },
+		{ name: 'The Lost Temple', limit: 150, make( S ) {
+
+			const route = [], stone = { kind: KIND.wall, side: KIND.wall }, side = ( z0, z1, w = 9, h = 2.4, y = 0 ) => { for ( const s of [ - 1, 1 ] ) S.wall( s * ( w / 2 + 0.35 ), y - 0.5, ( z0 + z1 ) / 2, 0.7, z1 - z0, h + 0.5 ); };
+			const arch = ( z, y, w, h, x = 0, a = 3, k = 3.4 ) => S.wall( 0, y - 0.5, z, w, 1, h + 0.5, 0, [ { x, y, z, arch: a, h: k } ] );
+			pad( S );
+			// ---- the hall of pits: trapdoors over two trenches, holes between
+			for ( const [ a, b, holes ] of [ [ 3.5, 10 ], [ 13, 21, [ { x: - 2.7, z: 17, r: 1.25 }, { x: 2.7, z: 17, r: 1.25 } ] ], [ 24, 32, [ { x: 0, z: 27.4, flat: 'monkey', r: 1.5, yaw: PI } ] ] ] ) S.box( 0, 0, ( a + b ) / 2, 9, b - a, { holes } );
+			side( 6.5, 31.5 ); arch( 7, 0, 10.4, 5 ); arch( 31, 0, 10.4, 4.6, 0, 3.4, 3.4 );
+			const doors = [ 11.5, 22.5 ].map( ( z, j ) => [ 0, 1, 2 ].map( ( k ) => S.trapdoor( ( k - 1 ) * 3, 0, z, 3, 3, { P: 5.1, phase: k * 1.7 + j * 0.8 } ) ) );
+			route.push( [ 0, 9, { v: 5, r: 0.7, wait: ( T ) => doors[ 0 ][ 1 ]( T, 1.5 ) } ], [ 0, 15 ], [ 0, 19.8, { v: 5, r: 0.7, wait: ( T ) => doors[ 1 ][ 1 ]( T, 1.6 ) } ], [ 0, 24.6, { r: 0.8 } ], [ - 2.7, 26.6, { v: 5 } ], [ - 2.6, 28.8, { v: 5 } ] );
+			for ( const [ x, z ] of [ [ - 3, 11.5 ], [ 3, 11.5 ], [ 0, 17 ], [ - 3, 22.5 ], [ 3, 22.5 ], [ 2.9, 27.4 ], [ - 2.9, 27.4 ] ] ) S.banana( x, 0, z );
+			// ---- the chase: down a passage as wide as the boulder that comes after you; nooks in its sides, and at its end a way out to the side
+			const z0 = 32, z1 = 67, k = 0.16, tip = Math.atan( k ), Y = ( z ) => - ( z - z0 ) * k, slab = ( x, a, b, w, up, h, o ) => S.box( x + sin( 0 ), Y( ( a + b ) / 2 ) + up, ( a + b ) / 2, w, ( b - a ) / cos( tip ), { h, pitch: tip, ...o } );
+			slab( 0, z0, z1, 11, 0, 0.5 );
+			for ( const [ s, list ] of [ [ - 1, [ [ 32, 43 ], [ 47, 67 ] ] ], [ 1, [ [ 32, 51 ], [ 55, 60.4 ], [ 65.6, 67 ] ] ] ] ) for ( const [ a, b ] of list ) slab( s * 4.1, a, b, 2.8, 2.6, 2.9, stone );
+			for ( const [ s, list ] of [ [ - 1, [ [ 36, 43 ], [ 47, 67 ] ] ], [ 1, [ [ 36, 51 ], [ 55, 60.4 ], [ 65.6, 67 ] ] ] ] ) for ( const [ a, b ] of list ) slab( s * 2.45, a, b, 0.7, 0.9, 1.2, stone ); // (a step along its foot: no squeezing by in the corner)
+			slab( - 5.75, 42.6, 47.4, 0.5, 2.6, 2.9, stone ); slab( 5.75, 50.6, 55.4, 0.5, 2.6, 2.9, stone );
+			// (it comes out of a gatehouse over the way in, along a ledge, and drops)
+			for ( const s of [ - 1, 1 ] ) S.wall( s * 4.95, - 0.5, 23.5, 1.1, 4, 7.5 );
+			S.box( 0, 13, 23.5, 11, 4, { h: 6.4, ...stone } ); S.path( [ [ 0, 6.7, 25 ], [ 0, 6.3, 31.5 ] ], { w: 5.8, smooth: false } );
+			const chase = S.boulder( [ [ 0, 6.7, 23.6 ], [ 0, 6.4, 30 ], [ 0, 6.1, 32 ], [ 0, 3.4, 34.4 ], [ 0, Y( 36.4 ), 36.4 ], [ 0, Y( 38 ), 38 ], [ 0, Y( 50 ), 50 ], [ 0, Y( z1 ), z1 ] ], { r: 2.55, P: 9, v: 7.4 } );
+			const passed = ( T ) => chase.near( T, 0, 43, 1.5 );
+			route.push( [ 0, 29, { v: 4, r: 0.8, wait: passed } ], [ 0, 60, { v: 6.4, r: 1.6 } ], [ 1, 63, { v: 5, r: 1 } ], [ 6.6, 63, { v: 5 } ] );
+			for ( const z of [ 38, 41, 49, 57 ] ) S.banana( 0, Y( z ), z ); S.banana( - 4.3, Y( 45 ), 45 ); S.bunch( 4.4, Y( 53 ), 53 );
+			// ---- the twisting climb, blades swinging over it
+			slab( 7.4, 60.4, 65.6, 4, 0, 0.5 );
+			const e = Y( 63 ), way = [ [ 9.3, e, 63, 5, tip ], [ 12, e + 0.05, 63, 4.4, 0.1 ], [ 17, e + 0.5, 65.4, 4.2, 0.24 ], [ 20, e + 1.1, 71, 4.2, 0.16 ], [ 19, e + 1.8, 77, 4.2, 0.2 ], [ 14, e + 2.5, 81.6, 4.2, 0.22 ], [ 8, e + 3, 84, 4.2, 0 ], [ 2.6, e + 3.5, 87.4, 4.2, - 0.22 ], [ 0, e + 4, 93, 4.4, - 0.06 ], [ 0, e + 4.1, 97, 6, 0 ] ], line = smoothLine( way );
+			S.path( way, { rail: 2 } );
+			const near = ( x, z ) => line.reduce( ( a, b, i ) => ( Math.hypot( b[ 0 ] - x, b[ 2 ] - z ) < Math.hypot( line[ a ][ 0 ] - x, line[ a ][ 2 ] - z ) ? i : a ), 0 );
+			const blade = ( x, z, w, o ) => {
+
+				const i = near( x, z ), p = line[ i ], a = line[ i - 2 ], b = line[ i + 2 ], yaw = Math.atan2( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), at = ( T ) => 0.95 * sin( T * w + o ), M = S.moving( p[ 0 ], p[ 1 ] + 7, p[ 2 ], ( T ) => ( { roll: at( T ) } ), yaw );
+				M.box( 0, 0, 0, 0.24, 0.24, { h: 5.4, kind: KIND.stem, side: KIND.stem } ).box( 0, - 5, 0, 2.2, 0.3, { h: 1, kind: KIND.wall, side: KIND.wall } ).box( 0, - 6, 0, 2.9, 0.22, { h: 0.55, kind: KIND.bumper, side: KIND.bumper } );
+				S.box( p[ 0 ], p[ 1 ] + 7.4, p[ 2 ], 6.4, 0.5, { h: 0.5, yaw, kind: KIND.stem, side: KIND.stem } ); for ( const s of [ - 1, 1 ] ) S.box( p[ 0 ] + s * 3 * cos( yaw ), p[ 1 ] + 7, p[ 2 ] - s * 3 * sin( yaw ), 0.45, 0.45, { h: 9, yaw, kind: KIND.stem, side: KIND.stem } );
+				const q = line[ i - 5 ]; // (stood 3 m before it: off when it's just gone over)
+				return [ q[ 0 ], q[ 2 ], { v: 4, r: 0.8, wait: ( T ) => [ 0.35, 0.5, 0.65, 0.8, 0.95 ].every( ( d ) => abs( at( T + d ) ) > 0.5 ) } ];
+
+			};
+			const cuts = [ blade( 20, 71, 1.7, 0 ), blade( 11, 82.8, 1.9, 1 ), blade( 0.4, 91.6, 2.1, 2 ) ], pts = ( i, j ) => line.slice( i, j ).filter( ( _, q ) => q % 5 === 4 ).map( ( p ) => [ p[ 0 ], p[ 2 ], { v: 5, r: 1.1 } ] ), I = cuts.map( ( c ) => near( c[ 0 ], c[ 1 ] ) );
+			route.push( ...pts( 3, I[ 0 ] - 2 ), cuts[ 0 ], ...pts( I[ 0 ] + 4, I[ 1 ] - 2 ), cuts[ 1 ], ...pts( I[ 1 ] + 4, I[ 2 ] - 2 ), cuts[ 2 ], ...pts( I[ 2 ] + 4 ) );
+			for ( const [ x, z ] of [ [ 13.5, 63.4 ], [ 19, 68 ], [ 20, 74 ], [ 16, 80 ], [ 8, 84 ], [ 1.6, 89 ] ] ) S.banana( ...line[ near( x, z ) ].slice( 0, 3 ) );
+			// ---- the hill: two files of boulders come down it, blocks to wait behind at its edges
+			const h0 = e + 4.1, a0 = 97, a1 = 127, g = 0.17, lean = Math.atan( g ), H = ( z ) => h0 + max( 0, min( a1, z ) - 101 ) * g, top = H( a1 );
+			S.box( 0, h0, 99, 11, 4 ); S.box( 0, H( 114 ), 114, 11, 26 / cos( lean ), { pitch: - lean } ); S.box( 0, top, 131.5, 11, 9 );
+			for ( const s of [ - 1, 1 ] ) S.box( s * 5.85, H( 115 ) + 1.6, 115, 0.7, 24 / cos( lean ), { h: 2.1, pitch: - lean, ...stone } );
+			const blocks = [ 105.5, 112.5, 119.5 ]; for ( const z of blocks ) for ( const s of [ - 1, 1 ] ) S.wall( s * 4.65, H( z ) - 0.8, z, 1.7, 1.5, 2.8 );
+			// (out of two towers, along a ledge over the way in, and down)
+			for ( const s of [ - 1, 1 ] ) S.wall( s * 7.6, top - 6, 129.5, 4.2, 4.6, 16 );
+			S.box( 0, top + 5, 129.5, 11, 4.4, { h: 0.8, ...stone } ); arch( 131.2, top, 11, 4.2, 0, 3.2, 3.4 );
+			const files = [ - 1, 1 ].map( ( s ) => S.boulder( [ [ s * 7.6, top + 5, 129.8 ], [ s * 4, top + 5, 129.8 ], [ s * 2.1, top + 5, 128.6 ], [ s * 1.95, top + 4.6, 126.6 ], [ s * 1.95, H( 123.6 ), 123.6 ], [ s * 1.95, H( 121 ), 121 ], [ s * 1.95, H( 108 ), 108 ], [ s * 2.6, H( 103.4 ), 103.4 ], [ s * 5.6, h0, 100.2 ], [ s * 7, h0, 99.8 ] ], { r: 1.5, P: 5.2, phase: s * 1.3, v: 7 } ) );
+			// (round a block: none in that file near it, now or in the next while)
+			const clear = ( s, z, need ) => ( T ) => { for ( let d = 0; d <= need; d += 0.1 ) if ( files[ s > 0 ? 1 : 0 ].near( T + d, s * 1.95, z + min( 5, d * 4 ) - 1, 3.6 ) ) return false; return true; };
+			route.push( [ 0, 98, { v: 4, r: 0.8, wait: clear( 1, 102.5, 1.7 ) } ], [ 4.6, 103.3, { v: 7, r: 0.6, wait: clear( 1, 104.5, 1.5 ) } ], [ 2.9, 105.6, { v: 7, r: 0.6 } ], [ 4.6, 108, { v: 7, r: 0.7 } ], [ 4.6, 110.3, { v: 5, r: 0.6, wait: clear( 1, 111.5, 1.5 ) } ], [ 2.9, 112.6, { v: 7, r: 0.6 } ], [ 4.6, 115, { v: 7, r: 0.7 } ], [ 4.6, 117.3, { v: 5, r: 0.6, wait: clear( 1, 118.5, 1.5 ) } ], [ 2.9, 119.6, { v: 7, r: 0.6 } ], [ 4.6, 122, { v: 7, r: 0.7 } ], [ 4.6, 125.6, { v: 7, r: 0.7 } ], [ 3.4, 129, { v: 6 } ], [ 0, 129.8, { v: 4, r: 0.8 } ] );
+			for ( const z of [ 103, 109, 116, 122.6 ] ) S.banana( z % 2 ? 0 : 0, H( z ), z ); S.bunch( - 4.7, H( 116 ), 116 );
+			// ---- crushers, and the goal
+			S.box( 0, top, 142.5, 7, 13 ); side( 136, 148, 7, 7, top );
+			const slams = [ [ 139, 0 ], [ 144.4, 1.9 ] ].map( ( [ z, p ] ) => S.crusher( 0, top, z, 6.9, 3, { P: 4.4, phase: p } ) );
+			route.push( [ 0, 133 ], [ 0, 136.4, { v: 4, r: 0.6, wait: ( T ) => slams[ 0 ]( T, 1.2 ) } ], [ 0, 141.7, { v: 8, r: 0.5, wait: ( T ) => slams[ 1 ]( T, 1.2 ) } ], [ 0, 148, { v: 8 } ], [ 0, 158 ] );
+			S.banana( 0, top, 139 ); S.banana( 0, top, 144.4 );
+			S.box( 0, top, 153, 9, 8 ); S.goal( 0, top, 153, 0 ); S.banana( - 3, top, 151 ); S.banana( 3, top, 151 );
+			S.route( ...route );
+
 		} }
 	] },
 	{ name: 'Mushroom Hollow', level: 'Bouncy', theme: 'shrooms', stages: [
