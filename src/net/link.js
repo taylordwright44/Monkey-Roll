@@ -51,7 +51,8 @@ export function link( session, M ) {
 				if ( o.fresh ) { // (a new word from it: what it's off by, let go of bit by bit)
 
 					o.fresh = false;
-					s.ex = s.x - tx; s.ey = s.y - ty; s.ez = s.z - tz;
+					// (it's from a picture ago: moved on by that much, or it would always lag)
+					s.ex = s.x + ( s.vx ?? 0 ) * dt - tx; s.ey = s.y + ( s.vy ?? 0 ) * dt - ty; s.ez = s.z + ( s.vz ?? 0 ) * dt - tz;
 					if ( Math.hypot( s.ex, s.ey, s.ez ) > 4 ) s.ex = s.ey = s.ez = 0;
 
 				}
