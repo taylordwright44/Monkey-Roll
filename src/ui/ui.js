@@ -158,7 +158,7 @@ export function createUI( { me, on } ) {
 		/** in a game: the chat it had, if this browser was in it before */
 		chatOf( code ) { log.innerHTML = ''; for ( const l of kept.open( code ) ) put( ...l, true ); },
 		toast( text ) { const d = document.createElement( 'div' ); d.textContent = text; $( '#toasts' ).append( d ); setTimeout( () => d.remove(), 3500 ); },
-		status( text ) { $( '#title .status' ).textContent = text; },
+		status( text ) { $( '#title .status' ).textContent = text; }, reload() { const b = document.createElement( 'button' ); b.dataset.a = 'reload'; b.textContent = 'Reload'; $( '#title .status' ).append( ' ', b ); },
 		busy( b ) { for ( const x of root.querySelectorAll( '#title button' ) ) x.disabled = b; },
 		set code( c ) { code.value = c; },
 		menu( open = $( '#menu' ).hidden ) { $( '#menu' ).hidden = ! open; },

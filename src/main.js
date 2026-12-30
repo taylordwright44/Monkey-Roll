@@ -68,6 +68,7 @@ try {
 		s.on( 'request', ( id, r ) => ui.ask( r.name, () => s.accept( id ), () => s.deny( id ) ) );
 		s.on( 'owner', ( id ) => { ui.clearAsks(); ui.say( '', id === s.me ? 'You\'re the host now' : `${ s.member( id )?.name ?? 'Someone else' } is the host now` ); } );
 		s.on( 'direct', ( id, d ) => G.direct( id, d ) );
+		s.on( 'mismatch', ( n, whose ) => ui.say( '', whose === 'mine' ? `${ n } couldn't join: this page is an older version than theirs. Reload it and host again` : `${ n } couldn't join: they're on an older version, and have to reload` ) );
 		s.on( 'ended', ( why ) => { online = null; voice?.close(); voice = null; G.stopped(); ui.over( why[ 0 ].toUpperCase() + why.slice( 1 ) + '.' ); } );
 		let known = new Map( s.members.map( ( m ) => [ m.id, m.name ] ) );
 		s.on( 'roster', ( list ) => { const now = new Map( list.map( ( m ) => [ m.id, m.name ] ) ); for ( const [ id, n ] of now ) if ( ! known.has( id ) && id !== s.me ) ui.say( '', `${ n } joined` ); for ( const [ id, n ] of known ) if ( ! now.has( id ) && id !== s.me ) ui.say( '', `${ n } left` ); known = now; } );
@@ -77,7 +78,8 @@ try {
 		if ( other ) ui.say( '', 'Someone already has your color, so you got a new one' );
 
 	};
-	const failed = ( e ) => { ui.status( e?.message ? e.message[ 0 ].toUpperCase() + e.message.slice( 1 ) + '.' : 'Something went wrong.' ); ui.busy( false ); };
+	let retry = ''; // (the code to come back with)
+	const failed = ( e ) => { ui.status( e?.message ? e.message[ 0 ].toUpperCase() + e.message.slice( 1 ) + '.' : 'Something went wrong.' ); if ( e?.old ) { retry = e.old; ui.reload(); } ui.busy( false ); };
 	const open = async ( pub ) => { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { public: pub, voice: pub ? false : saved( 'voice', true ) } } ) ); advertise(); };
 	// into someone's game. patient: the host may be asked first; otherwise there's an answer soon, or nobody's there
 	const reach = async ( code, patient ) => {
@@ -86,7 +88,7 @@ try {
 		ui.status( 'Waiting to be let in…' );
 		await new Promise( ( done, fail ) => {
 
-			const no = ( why ) => { clearTimeout( timer ); s.finish( why ); t.close(); fail( new Error( why ) ); }, timer = patient ? 0 : setTimeout( () => no( 'that game isn\'t answering' ), 10000 );
+			const no = ( why ) => { clearTimeout( timer ); s.finish( why ); t.close(); fail( Object.assign( new Error( why ), { old: s.outdated === 'mine' && code.trim().toUpperCase() } ) ); }, timer = patient ? 0 : setTimeout( () => no( 'that game isn\'t answering' ), 10000 );
 			s.on( 'denied', no ); s.on( 'ended', ( why ) => { if ( online !== s ) no( why ); } ); s.on( 'welcome', ( w ) => { clearTimeout( timer ); G.M.stop(); G.M.apply( w.snap, true ); enter( s ); done(); } );
 
 		} );
@@ -102,6 +104,7 @@ try {
 		solo() { G.play( null ); },
 		async host() { ui.busy( true ); ui.status( 'Making a game…' ); try { await open( false ); } catch ( e ) { failed( e ); } },
 		async join( code ) { if ( ! code.trim() ) { ui.status( 'Type the code your friend gave you.' ); return; } ui.busy( true ); ui.status( 'Joining…' ); try { await reach( code, true ); } catch ( e ) { failed( e ); } },
+		reload() { location.assign( `${ location.pathname }?join=${ encodeURIComponent( retry ) }&fresh=${ Date.now() }${ outerPage() ? '&in=1' : '' }` ); }, // (fresh: not a copy the browser kept)
 		// ---- open games
 		find( v ) { if ( v ) finder.open(); else finder.close(); }, nofind() { ui.finder.close(); },
 		async joinGame( code ) { const g = seen.find( ( x ) => x.code === code ); ui.finder.close(); ui.busy( true ); ui.status( 'Joining…' ); try { await reach( code, g?.ask ); } catch ( e ) { failed( e ); } },

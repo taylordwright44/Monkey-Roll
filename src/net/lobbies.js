@@ -10,10 +10,10 @@
 // host's machine died stays with them in it. So a host says "still here" ( at ) every half minute.
 // What's listed was written by strangers: cut to size here, and shown as plain text only.
 
-import { PROTOCOL } from './session.js';
+import { PROTOCOL, BUILD } from './session.js';
 
 /** who can play together: the same rules on the wire, and the same build (another may have other tracks) */
-export const VERSION = `${ PROTOCOL }.${ typeof __BUILD__ === 'undefined' ? '' : __BUILD__ }`;
+export const VERSION = `${ PROTOCOL }.${ BUILD.id }`;
 export const STILL_MS = 30000, GONE_MS = 180000; // (a hidden tab's timers may run once a minute)
 const line = ( t, n ) => ( typeof t === 'string' ? t.replace( /[\s\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ' ).trim().slice( 0, n ) : '' );
 

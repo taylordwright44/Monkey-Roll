@@ -386,3 +386,17 @@ test( 'chaos (' + label + '): random tab switches and network stalls: nobody\'s 
 	}
 
 } );
+
+test( 'another build isn\'t let in, and both sides are told whose is older', async () => {
+
+	for ( const [ his, whose, said ] of [ [ { id: 'old', time: 1 }, 'mine', /you're on an older/ ], [ { id: 'new', time: 9 }, 'theirs', /host is on an older/ ], [ { id: 'now', time: 5 }, null, null ] ] ) {
+
+		const hub = new Hub(), A = player( hub, 'A' ), E = player( hub, 'E' ), told = [];
+		A.wire( await Session.host( { transport: A.t, name: 'A', seed: 1, now, visibility: A.visibility, build: { id: 'now', time: 5 } } ) ); A.s.on( 'mismatch', ( n, w ) => told.push( n, w ) ); A.s.setReady();
+		E.wire( await Session.join( { transport: E.t, code: 'CODE', name: 'E', now, visibility: E.visibility, build: his } ) ); hub.flush();
+		assert.equal( E.s.outdated, whose ); assert.equal( A.s.members.length, whose ? 1 : 2 ); if ( ! whose ) { assert.equal( E.denied, undefined ); continue; }
+		assert.match( E.denied, said ); assert.deepEqual( told, [ 'E', whose === 'mine' ? 'theirs' : 'mine' ] );
+
+	}
+
+} );

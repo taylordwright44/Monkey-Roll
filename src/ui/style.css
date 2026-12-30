@@ -211,3 +211,4 @@ svg.with { width: 19px; height: 19px; flex: none; vertical-align: -4px; --cut: v
 @media (max-width: 480px) { #finder li { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; } #finder li span:not(.n) { display: none; } }
 @media (max-height: 480px) { #finder .card { gap: 8px; padding: 10px 14px; } #finder h2 { font-size: 17px; } #finder input { padding: 5px 10px; } #finder p { font-size: 13px; } #finder .go .big { padding: 7px 12px; font-size: 16px; } #title .go { gap: 7px 10px; } #title .go button { padding: 6px 10px; } }
 @media (max-height: 340px) { #title { gap: 6px; } #title h1 { font-size: 34px; } }
+#title .status button { color: var(--ink); text-shadow: none; padding: 5px 14px; margin-left: 6px; }

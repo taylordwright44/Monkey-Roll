@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sortOut, quickest, search, VERSION, GONE_MS } from '../src/net/lobbies.js';
-import { Session } from '../src/net/session.js';
+import { Session, older } from '../src/net/session.js';
 
 const NOW = 1e9, one = ( code, o = {}, d = {} ) => ( { code, playerCount: 2, maxPlayers: 12, public: true, ...o, customData: { v: VERSION, name: code, host: 'Ann', where: 'Snail Trail', how: 'Fast', busy: false, at: NOW, ...d } } );
 const codes = ( l ) => sortOut( l, NOW ).games.map( ( g ) => g.code );
@@ -38,5 +38,13 @@ test( 'the host says it when it changes and now and then; private says nothing m
 	s.setConfig( { public: false } ); say( 'y', 0 ); say( 'z' ); assert.deepEqual( said.slice( 3 ), [ [ false, undefined ] ] );
 	s.members.push( { id: 'B', name: 'B', order: 1 } ); s.setConfig( { public: true } ); say( 'z' ); s.passHost( 'B' ); said.length = 0; say( 'w' ); assert.equal( said.length, 0, 'not the host: silent' );
 	s.newHost( 'A', 9 ); say( 'z' ); assert.equal( said.length, 1, 'host again: said afresh' ); s.finish( 'x' ); say( 'q' ); assert.equal( said.length, 1 );
+
+} );
+
+test( 'whose version is older: by the rules on the wire, then by when it was built', () => {
+
+	const g = ( v, id, time ) => ( { v, b: id && { id, time } } );
+	assert.equal( older( g( 5, 'a', 10 ), g( 5, 'a', 10 ) ), null ); assert.equal( older( g( 5, 'a', 10 ), g( 5, 'b', 20 ) ), 'mine' ); assert.equal( older( g( 5, 'b', 20 ), g( 5, 'a', 10 ) ), 'theirs' );
+	assert.equal( older( g( 5, 'a', 10 ), g( 4 ) ), 'theirs' ); assert.equal( older( g( 4, 'z', 99 ), g( 5, 'a', 10 ) ), 'mine' ); assert.equal( older( g( 5, 'a', 10 ), {} ), 'theirs' ); assert.equal( older( g( 5, 'a', 10 ), g( 'x', 'b', 'y' ) ), 'theirs' );
 
 } );

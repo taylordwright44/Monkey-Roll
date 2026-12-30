@@ -11,7 +11,8 @@
 //
 // Events
 //   welcome( { seed, config, snap } )     joiner admitted: build the world from seed, then load snap (may be null)
-//   denied( reason )                       joiner turned away
+//   denied( reason )                       joiner turned away; s.outdated: 'mine' or 'theirs' (the host's), if it's an old version
+//   mismatch( name, whose )                owner: turned away for being on another version; whose is older
 //   request( id, { name } )                owner: someone asks to join → s.accept( id ) / s.deny( id )
 //   roster( members )                      [ { id, name, look, order } ]
 //   authority( { id, term, mine } )        who runs the simulation now (id null: nobody — paused)
@@ -39,7 +40,11 @@ import { MAX_PLAYERS } from '../game/name.js';
 
 const HEARTBEAT_MS = 500;
 const CLAIM_WAIT_MS = 1500; // the election names me but the current authority is alive: it should hand over by then
-export const PROTOCOL = 3; // (3: places packed)
+export const PROTOCOL = 4; // (3: places packed; 4: builds compared)
+/** this build: its commit, and when that was made (vite.config.js; a check in node has neither). Another build may have other stages: no mixing */
+export const BUILD = typeof __BUILD__ === 'undefined' ? { id: '', time: 0 } : __BUILD__;
+/** two greetings: null, the same version; or whose is older, 'mine' or 'theirs' */
+export const older = ( mine, theirs ) => { if ( mine.v === theirs.v && mine.b?.id === theirs.b?.id ) return null; const n = ( x ) => ( Number.isFinite( x ) ? x : 0 ), d = n( mine.v ) - n( theirs.v ) || n( mine.b?.time ) - n( theirs.b?.time ); return d > 0 ? 'theirs' : 'mine'; };
 const LOST_MS = 20000; // the host gone for me but not for others, this long: it's my connection
 export const CHAT_MAX = 200;
 // one line of plain text (shown with textContent, never as HTML), at most CHAT_MAX characters
@@ -47,9 +52,10 @@ const cleanChat = ( t ) => ( typeof t === 'string' ? t.replace( /[\s\u0000-\u001
 
 export class Session {
 
-	constructor( { transport, name, look = null, tag = null, now = () => performance.now(), visibility = null } ) {
+	constructor( { transport, name, look = null, tag = null, build = BUILD, now = () => performance.now(), visibility = null } ) {
 
 		this.t = transport;
+		this.build = build; this.outdated = null;
 		this.name = name;
 		this.look = look;
 		this.now = now;
@@ -138,7 +144,7 @@ export class Session {
 	connected( id ) {
 
 		// everyone greets a new connection; only the owner answers a stranger's greeting
-		this.sendTo( id, { t: 'hello', name: this.name, look: this.look, v: PROTOCOL, tag: this.tag } );
+		this.sendTo( id, { t: 'hello', name: this.name, look: this.look, v: PROTOCOL, b: this.build, tag: this.tag } );
 
 	}
 
@@ -195,7 +201,10 @@ export class Session {
 				return;
 
 			case 'deny':
-				if ( ! this.admitted ) this.finish( m.reason ?? 'the host said no', 'denied' );
+				if ( this.admitted ) return;
+				// (the host's greeting came first: who has to reload is plain from that)
+				if ( this.strangers.has( from ) ) this.outdated = older( { v: PROTOCOL, b: this.build }, this.strangers.get( from ) );
+				this.finish( this.outdated === 'mine' ? 'you\'re on an older version of the game' : this.outdated ? 'the host is on an older version of the game. Ask them to reload the page and send you the new code' : m.reason ?? 'the host said no', 'denied' );
 				return;
 
 		}
@@ -319,7 +328,8 @@ export class Session {
 
 		const tag = this.tags.get( id );
 		if ( this.banned.has( id ) || ( tag && this.bans.some( ( b ) => b.tag === tag ) ) ) { this.sendTo( id, { t: 'deny', reason: 'the host doesn\'t want you in this game' } ); this.t.drop( id ); return; }
-		if ( m.v !== PROTOCOL ) { this.sendTo( id, { t: 'deny', reason: 'a different version of the game: reload the page' } ); this.t.drop( id ); return; }
+		const whose = older( { v: PROTOCOL, b: this.build }, m ); if ( whose ) this.emit( 'mismatch', String( m.name ?? 'Someone' ).slice( 0, 24 ), whose );
+		if ( whose ) { this.sendTo( id, { t: 'deny', reason: 'a different version of the game: reload the page' } ); this.t.drop( id ); return; }
 		if ( this.members.length >= MAX_PLAYERS ) { this.sendTo( id, { t: 'deny', reason: 'the session is full' } ); this.t.drop( id ); return; }
 		this.pending.set( id, { name: String( m.name ?? 'player' ).slice( 0, 24 ), look: m.look ?? null } );
 		if ( this.autoAccept ) this.accept( id ); else this.emit( 'request', id, this.pending.get( id ) );
@@ -395,7 +405,7 @@ export class Session {
 			this.sendAll( { t: 'roster', members: this.members } );
 			for ( const [ k, m ] of [ ...this.strangers ] ) { this.strangers.delete( k ); if ( ! this.member( k ) ) this.request( k, m ); }
 
-		} else { for ( const [ k, p ] of this.pending ) this.strangers.set( k, { ...p, v: PROTOCOL } ); this.pending.clear(); }
+		} else { for ( const [ k, p ] of this.pending ) this.strangers.set( k, { ...p, v: PROTOCOL, b: this.build } ); this.pending.clear(); }
 		this.emit( 'owner', id, was );
 		this.reconcile();
 
