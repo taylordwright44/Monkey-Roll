@@ -8,6 +8,8 @@
 //   t.id                              my peer id
 //   await t.create( { maxPlayers } )  a new lobby → its code
 //   await t.join( code )
+//   await t.publish( open, data )     (in a lobby) in everyone's list with this said of it, or not listed
+//   await t.list()                    the open ones: [ { code, playerCount, maxPlayers, customData } ]   (net/lobbies.js)
 //   t.send( peerId, channel, data )   channel: 'reliable' | 'unreliable'; data: a string
 //   t.broadcast( channel, data )
 //   t.drop( peerId )                  close the connection to one peer
@@ -56,9 +58,14 @@ export class NetlibTransport extends Emitter {
 	async create( { maxPlayers = 8 } = {} ) {
 
 		await this.ready;
-		return this.net.create( { maxPlayers, public: false, codeFormat: 'short' } );
+		// (anyone in it may change how it's listed: Netlib's leader isn't always our host, once that's handed on)
+		return this.net.create( { maxPlayers, public: false, codeFormat: 'short', canUpdateBy: 'anyone' } );
 
 	}
+
+	async publish( open, data ) { const r = await this.net.setLobbySettings( { public: open, customData: data } ); if ( r !== true ) throw r; }
+	// (nobody in it: left behind by the server. Filters: only on its own columns, or it hangs up)
+	async list() { await this.ready; return this.net.list( { playerCount: { $gte: 1 } }, { createdAt: - 1 }, 100 ); }
 
 	async join( code ) {
 
@@ -102,6 +109,9 @@ export class LoopbackTransport extends Emitter {
 		this.dropped = new Set();
 		this.bc = null;
 		this.ready = Promise.resolve();
+		this.ad = null;
+		this.board = new BroadcastChannel( GAME_ID + '-lobbies' ); // (who's open? each host answers)
+		this.board.onmessage = ( { data: m } ) => { if ( m.k === 'who' && this.ad && this.bc ) this.board.postMessage( { k: 'me', to: m.from, l: { code: this.code, playerCount: this.peers.size + 1, maxPlayers: this.most, customData: this.ad } } ); else if ( m.k === 'me' && m.to === this.id ) this.found?.push( m.l ); };
 		addEventListener( 'pagehide', () => this.leave() );
 
 	}
@@ -134,12 +144,14 @@ export class LoopbackTransport extends Emitter {
 
 	}
 
-	async create() { const code = Math.random().toString( 36 ).slice( 2, 6 ).toUpperCase(); this.open( code ); return code; }
+	async publish( open, data ) { this.ad = open ? data : null; }
+	async list() { this.found = []; this.board.postMessage( { k: 'who', from: this.id } ); await new Promise( ( r ) => setTimeout( r, 200 ) ); return this.found; }
+	async create( { maxPlayers = 8 } = {} ) { this.most = maxPlayers; const code = Math.random().toString( 36 ).slice( 2, 6 ).toUpperCase(); this.open( code ); return code; }
 	async join( code ) { this.open( code.trim().toUpperCase() ); return this.code; }
 	send( peerId, channel, data ) { this.bc?.postMessage( { k: 'msg', from: this.id, to: peerId, channel, data } ); }
 	broadcast( channel, data ) { this.bc?.postMessage( { k: 'msg', from: this.id, channel, data } ); }
 	drop( peerId ) { this.dropped.add( peerId ); this.bc?.postMessage( { k: 'bye', from: this.id, to: peerId } ); if ( this.peers.delete( peerId ) ) this.emit( 'disconnected', peerId ); }
 	async leave() { if ( ! this.bc ) return; this.bc.postMessage( { k: 'bye', from: this.id } ); this.bc.close(); this.bc = null; this.peers.clear(); }
-	close() { this.leave(); }
+	close() { this.leave(); this.board.close(); }
 
 }

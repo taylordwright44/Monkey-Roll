@@ -39,7 +39,7 @@ import { MAX_PLAYERS } from '../game/name.js';
 
 const HEARTBEAT_MS = 500;
 const CLAIM_WAIT_MS = 1500; // the election names me but the current authority is alive: it should hand over by then
-const PROTOCOL = 3; // (3: places packed)
+export const PROTOCOL = 3; // (3: places packed)
 const LOST_MS = 20000; // the host gone for me but not for others, this long: it's my connection
 export const CHAT_MAX = 200;
 // one line of plain text (shown with textContent, never as HTML), at most CHAT_MAX characters
@@ -79,6 +79,7 @@ export class Session {
 		this.currentTick = () => this.provider()?.tick ?? 0; // (the game gives a cheap one: checked on every snapshot)
 		this.claimWaitSince = 0;
 		this.nextOrder = 1;
+		this.advert = null; this.advertAt = - Infinity; // what's been said of an open game, and when
 		this.stats = { handoffs: 0, claims: 0, sent: 0, received: 0 };
 
 		// visibility: the document's, unless given (tests). A hidden tab is throttled: it gives the simulation away
@@ -106,7 +107,7 @@ export class Session {
 		s.admitted = true;
 		s.ownerId = transport.id;
 		s.seed = seed;
-		s.config = config;
+		s.config = config; s.advert = '';
 		s.autoAccept = autoAccept;
 		s.members = [ { id: transport.id, name, look, order: 0 } ];
 		s.status.set( transport.id, { ready: false, active: s.visibility.get(), seen: s.now() } );
@@ -386,6 +387,7 @@ export class Session {
 		this.era = era; this.ownerId = id; this.lost = null;
 		for ( const s of this.status.values() ) s.lost = null;
 		this.isOwner = id === this.me;
+		this.advert = null;
 		if ( this.isOwner ) {
 
 			this.nextOrder = Math.max( ...this.members.map( ( m ) => m.order ) ) + 1;
@@ -419,6 +421,17 @@ export class Session {
 		this.config = { ...this.config, ...patch };
 		this.sendAll( { t: 'config', config: patch } );
 		this.emit( 'config', this.config );
+
+	}
+
+	/** (the host's machine, every second or so) the game as others find it, while config.public: said when it changes, and now and then */
+	advertise( data ) {
+
+		if ( ! this.isOwner || this.ended || ! this.t.publish ) return;
+		const open = !! this.config.public, ad = open ? JSON.stringify( data ) : '', since = this.now() - this.advertAt;
+		if ( ad === this.advert ? ! open || since < 30000 : open && since < 900 ) return;
+		this.advert = ad; this.advertAt = this.now();
+		this.t.publish( open, open ? { ...data, at: Date.now() } : {} ).catch( () => { this.advert = null; } );
 
 	}
 

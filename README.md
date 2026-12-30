@@ -28,6 +28,11 @@ each other, whether there's voice chat, and the extras: a jump or super jump (Sp
 The host's ••• next to a name: make them host, kick (they can come back with the code), or ban (they can't, until let back in).
 When the host leaves, whoever joined first is host, and the game goes on.
 
+**Open games.** A game is private (its code gets you in) until the host switches it to public in the lobby. Then it's in everyone's *Find a game*,
+with its name, players and what's being played, and *Quick game* joins one, or starts one if there's none. Voice starts off in a public game, and anyone
+can mute anyone. Only games of the same build are listed (`net/lobbies.js`, over Netlib's own lobby list); `tools/lobbies.mjs` checks all of it in two windows.
+
+
 Points for a stage: 100, 80, 65, 50, 40, 30, 20, 10 by place, one for each second left, ten a banana (a bunch is ten
 bananas). Each banana can be taken once. Once someone's in, the rest have at most 30 seconds.
 

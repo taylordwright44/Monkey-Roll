@@ -6,6 +6,7 @@ import { CHARACTERS } from '../game/characters.js';
 import { USUAL } from '../game/tilt.js';
 import { controlsIcon } from './controls.js';
 import { createChatLog } from './chatlog.js';
+import { createFinderPanel } from './finder.js';
 import { COLORS } from '../game/colors.js';
 import { MUSIC } from '../game/music.js';
 import { READY, RESULTS, MIX, COUNTS, LIVES } from '../game/match.js';
@@ -25,7 +26,7 @@ export function createUI( { me, on } ) {
 	<section id="title" hidden>
 		<h1>${ esc( GAME_NAME ).replace( ' ', ' <br>' ) }</h1>
 		<div class="who"><div class="name"><input id="pname"maxlength="18" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"><div class="picks"></div></div><div class="swatches"></div></div>
-		<div class="go"><button class="big" data-a="solo">Play solo</button><button class="big alt" data-a="host">Host a game</button></div>
+		<div class="go"><button class="big" data-a="solo">Play solo</button><button class="big alt" data-a="host">Host a game</button><button data-a="quick">Quick game</button><button class="alt" data-a="find">Find a game</button></div>
 		<form class="join"><input id="code" maxlength="8" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Game code"><button class="alt">Join</button></form>
 		<p class="status" role="status"></p>
 	</section>
@@ -67,7 +68,7 @@ export function createUI( { me, on } ) {
 	<section id="over" hidden><div class="card"><h2>That's all</h2><p></p><button class="big" data-a="title">Back to the title</button></div></section>`;
 	document.body.append( root );
 	const $ = ( s ) => root.querySelector( s );
-	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( ! a || a.disabled ) return; if ( a.dataset.a === 'usual' ) return; if ( a.dataset.a === 'fold' ) folded = true; else if ( a.dataset.a === 'manage' ) managed = managed === a.dataset.v ? null : a.dataset.v; else { if ( [ 'kick', 'ban', 'pass' ].includes( a.dataset.a ) ) managed = null; on[ a.dataset.a ]?.( a.dataset.v, a ); } } );
+	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( ! a || a.disabled ) return; if ( a.dataset.a === 'usual' ) return; if ( a.dataset.a === 'find' ) { finder.open(); return; } if ( a.dataset.a === 'fold' ) folded = true; else if ( a.dataset.a === 'manage' ) managed = managed === a.dataset.v ? null : a.dataset.v; else { if ( [ 'kick', 'ban', 'pass' ].includes( a.dataset.a ) ) managed = null; on[ a.dataset.a ]?.( a.dataset.v, a ); } } );
 	for ( const b of root.querySelectorAll( '#powers button' ) ) b.addEventListener( 'pointerdown', ( e ) => { e.preventDefault(); input?.press( b.dataset.p ); } );
 
 	const name = $( '#pname' ), code = $( '#code' );
@@ -142,11 +143,17 @@ export function createUI( { me, on } ) {
 
 	// everyone here; with voice on, a way to mute each (their own machine isn't told). Who's talking is marked apart, so a
 	// voice doesn't take a button away from under a click
-	const peopleHtml = ( list, s, kick ) => { const vc = on.voice(), hear = vc && vc.state !== 'none' && vc.state !== 'unavailable'; return list.map( ( p ) => `<li data-id="${ esc( p.id ) }" style="--c:${ p.color }"><i></i>${ controlsIcon( p.controls ) }<span>${ esc( p.name ) }${ p.me ? ' <em>you</em>' : '' }${ p.host ? ' <em>host</em>' : '' }${ p.away ? ' <em>away</em>' : '' }</span>${ hear && ! p.me ? `<button class="kick" data-a="mute" data-v="${ esc( p.id ) }" aria-pressed="${ vc.muted( p.id ) }" aria-label="${ vc.muted( p.id ) ? 'Unmute' : 'Mute' } ${ esc( p.name ) }">${ vc.muted( p.id ) ? '🔇' : '🔊' }</button>` : '' }${ kick && s.isOwner && ! p.me ? `<button class="kick" data-a="manage" data-v="${ esc( p.id ) }" aria-expanded="${ managed === p.id }" aria-label="Host's options for ${ esc( p.name ) }">•••</button>` : '' }</li>${ kick && s.isOwner && ! p.me && managed === p.id ? `<li class="manage"><button data-a="pass" data-v="${ esc( p.id ) }">Make host</button><button data-a="kick" data-v="${ esc( p.id ) }">Kick</button><button data-a="ban" data-v="${ esc( p.id ) }">Ban</button></li>` : '' }` ).join( '' ) + ( kick && s.isOwner ? s.bans.map( ( b ) => `<li class="banned"><span>${ esc( b.name ) } <em>banned</em></span><button class="kick" data-a="unban" data-v="${ esc( b.tag ) }">Let back in</button></li>` ).join( '' ) : '' ); };
+	const peopleHtml = ( list, s, kick ) => { const vc = on.voice(), hear = vc && vc.state !== 'none' && vc.state !== 'unavailable'; return list.map( ( p ) => `<li data-id="${ esc( p.id ) }" style="--c:${ p.color }"><i></i>${ controlsIcon( p.controls ) }<span>${ esc( p.name ) }${ p.me ? ' <em>you</em>' : '' }${ p.host ? ' <em>host</em>' : '' }${ p.away ? ' <em>away</em>' : '' }</span>${ ( hear || s?.config.public ) && ! p.me ? `<button class="kick" data-a="mute" data-v="${ esc( p.id ) }" aria-pressed="${ vc.muted( p.id ) }" aria-label="${ vc.muted( p.id ) ? 'Unmute' : 'Mute' } ${ esc( p.name ) }">${ vc.muted( p.id ) ? '🔇' : '🔊' }</button>` : '' }${ kick && s.isOwner && ! p.me ? `<button class="kick" data-a="manage" data-v="${ esc( p.id ) }" aria-expanded="${ managed === p.id }" aria-label="Host's options for ${ esc( p.name ) }">•••</button>` : '' }</li>${ kick && s.isOwner && ! p.me && managed === p.id ? `<li class="manage"><button data-a="pass" data-v="${ esc( p.id ) }">Make host</button><button data-a="kick" data-v="${ esc( p.id ) }">Kick</button><button data-a="ban" data-v="${ esc( p.id ) }">Ban</button></li>` : '' }` ).join( '' ) + ( kick && s.isOwner ? s.bans.map( ( b ) => `<li class="banned"><span>${ esc( b.name ) } <em>banned</em></span><button class="kick" data-a="unban" data-v="${ esc( b.tag ) }">Let back in</button></li>` ).join( '' ) : '' ); };
 	let menuHtml = '', resets = false; // (resets: it can be started over just now)
 	const speaking = ( id, my ) => { const vc = on.voice(); return !! vc && ( id === my ? vc.speaking : vc.talking( id ) ); };
 
+	const finder = createFinderPanel( { root, words: { quick: 'Quick game', busy: 'Playing' }, on } );
+	// (what the host calls it: kept as it's typed; the panel around it isn't drawn anew meanwhile)
+	const lobbyEl = $( '#lobby' ), naming = () => document.activeElement?.id === 'room'; lobbyEl.addEventListener( 'input', ( e ) => { if ( e.target.id === 'room' ) on.room( e.target.value ); } ); lobbyEl.addEventListener( 'keydown', ( e ) => { if ( e.target.id === 'room' && e.key === 'Enter' ) e.target.blur(); } );
+	const named = () => { const e = $( '#room' ); if ( e && ! e.placeholder ) { e.placeholder = me.name ? `${ me.name }'s game` : 'Open game'; e.value = saved( 'room', '' ); } };
+
 	const ui = {
+		finder,
 		say,
 		/** in a game: the chat it had, if this browser was in it before */
 		chatOf( code ) { log.innerHTML = ''; for ( const l of kept.open( code ) ) put( ...l, true ); },
@@ -176,13 +183,14 @@ export function createUI( { me, on } ) {
 			document.body.classList.toggle( 'touch', touch ); $( '#chat-btn' ).hidden = ! touch || ! G.net || title;
 			resets = ! title && ( h.phase === 'play' || h.phase === 'lobby' ) && $( '#menu' ).hidden && $( '#over' ).hidden; $( '#reset-btn' ).hidden = ! touch || ! resets || ! lobby.hidden;
 			G.input.sticks = [ 'lobby', 'ready', 'play' ].includes( h.phase ) && lobby.hidden && $( '#menu' ).hidden && $( '#over' ).hidden;
-			if ( ! lobby.hidden ) {
+			if ( ! lobby.hidden && ! naming() ) {
 
 				const s = G.net?.session, o = S.opts, dis = host ? '' : 'disabled';
 				const seg = ( label, act, now, all ) => `<div class="row"><span>${ label }</span><span class="seg">${ all.map( ( [ v, l ] ) => `<button data-a="${ act }" data-v="${ v }" class="${ now === v ? 'on' : '' }" aria-pressed="${ now === v }" ${ dis }>${ l }</button>` ).join( '' ) }</span></div>`;
 				const html = `
 				${ s ? `<div class="code"><small>Game code</small><b>${ esc( s.code ) }</b><button class="alt" data-a="copy">Copy invite link</button></div>` : '<h2>Solo</h2>' }
 				${ s ? `<ul class="players">${ peopleHtml( list, s, true ) }</ul><small class="count">${ list.length } of ${ MAX_PLAYERS } players</small>` : '' }
+				${ s ? `<div class="row"><span>Public: anyone can find and join</span><button role="switch" aria-checked="${ !! s.config.public }" aria-label="Public: anyone can find and join" class="switch ${ s.config.public ? 'on' : '' }" data-a="pub" ${ dis }><i></i></button></div>${ s.isOwner && s.config.public ? '<label class="row"><span>Listed as</span><input id="room" maxlength="24" autocomplete="off" spellcheck="false"></label>' : '' }` : '' }
 				<div class="picks">${ picks() }</div><div class="swatches">${ swatches() }</div>
 				<h3>Course</h3><div class="courses">${ COURSES.map( ( c, i ) => `<button data-a="course" data-v="${ i }" ${ dis } class="${ c.theme } ${ i === S.pick ? 'on' : '' }"><b>${ c.name }</b><small>${ c.level } · ${ c.stages.length } stages</small></button>` ).join( '' ) }<button data-a="course" data-v="${ MIX }" ${ dis } class="mix ${ S.pick === MIX ? 'on' : '' }"><b>Random mix</b><small>Any stage, any order</small></button></div>
 				${ S.pick === MIX ? seg( 'How many stages', 'count', o.count, COUNTS.map( ( n ) => [ n, n || 'All' ] ) ) : seg( 'Play', 'level', S.only, [ [ - 1, 'Whole course' ], [ Math.max( 0, S.only ), 'Just one level' ] ] ) }
@@ -197,7 +205,7 @@ export function createUI( { me, on } ) {
 				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start. Have a roll about!</p>' }
 				${ touch ? '<button class="alt" data-a="fold">Try the playground</button>' : '' }
 				<small class="keys">${ touch ? 'The left stick rolls, the right one looks. Tilt to turn: see the menu.' : `WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back. R to start over.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>`;
-				if ( html !== lobbyHtml ) { const y = lobby.scrollTop; lobbyHtml = html; lobby.innerHTML = html; lobby.scrollTop = y; if ( host && S.only >= 0 && ! listed ) lobby.querySelector( '.levels' )?.scrollIntoView( { block: 'center' } ); listed = S.only >= 0; }
+				if ( html !== lobbyHtml ) { const y = lobby.scrollTop; lobbyHtml = html; lobby.innerHTML = html; named(); lobby.scrollTop = y; if ( host && S.only >= 0 && ! listed ) lobby.querySelector( '.levels' )?.scrollIntoView( { block: 'center' } ); listed = S.only >= 0; }
 
 			}
 

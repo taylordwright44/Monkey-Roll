@@ -6,7 +6,7 @@
 //   full.wanted = v   the player's own say, kept
 import { outerPage } from './outer.js';
 
-const GO = 'solo, host, start, again, next, resume, fold'.split( ', ' ).map( ( a ) => `[data-a=${ a }]` ).join() + ',.join button';
+const GO = 'solo, host, quick, joinGame, start, again, next, resume, fold'.split( ', ' ).map( ( a ) => `[data-a=${ a }]` ).join() + ',.join button';
 
 /** the way up to hold the picture, from how it's now: that one alone. ('landscape' would let it turn over whenever the phone's tipped past flat.)
     Upright it's as the frame lies in it: sideways.js */

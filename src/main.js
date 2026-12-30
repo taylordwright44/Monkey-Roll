@@ -15,6 +15,9 @@ import { createUI } from './ui/ui.js';
 import { Session } from './net/session.js';
 import { NetlibTransport, LoopbackTransport } from './net/transport.js';
 import { link } from './net/link.js';
+import { createFinder, lobbies, quickest, VERSION } from './net/lobbies.js';
+import { COURSES } from './game/levels.js';
+import { MIX } from './game/match.js';
 import { createVoice } from './net/voice.js';
 import { GAME_NAME, saved, save } from './game/name.js';
 import { unlock, setVolume } from './game/audio.js';
@@ -61,7 +64,7 @@ try {
 		const mine = s.member( s.me )?.look?.color, other = COLORS.includes( mine ) && mine !== me.color;
 		if ( other ) { me.color = mine; ui.redraw(); }
 		voice = createVoice( { transport: s.t, session: s } ); voice.volume = saved( 'voices', 1 ); voice.input = saved( 'mic', 'ptt' );
-		s.on( 'chat', ( id, text ) => { const o = G.net?.others.get( id ); ui.say( o?.name ?? '?', text, o?.color ); } );
+		s.on( 'chat', ( id, text ) => { if ( voice?.muted( id ) ) return; const o = G.net?.others.get( id ); ui.say( o?.name ?? '?', text, o?.color ); } );
 		s.on( 'request', ( id, r ) => ui.ask( r.name, () => s.accept( id ), () => s.deny( id ) ) );
 		s.on( 'owner', ( id ) => { ui.clearAsks(); ui.say( '', id === s.me ? 'You\'re the host now' : `${ s.member( id )?.name ?? 'Someone else' } is the host now` ); } );
 		s.on( 'direct', ( id, d ) => G.direct( id, d ) );
@@ -75,31 +78,47 @@ try {
 
 	};
 	const failed = ( e ) => { ui.status( e?.message ? e.message[ 0 ].toUpperCase() + e.message.slice( 1 ) + '.' : 'Something went wrong.' ); ui.busy( false ); };
+	const open = async ( pub ) => { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { public: pub, voice: pub ? false : saved( 'voice', true ) } } ) ); advertise(); };
+	// into someone's game. patient: the host may be asked first; otherwise there's an answer soon, or nobody's there
+	const reach = async ( code, patient ) => {
+
+		const t = transport(); let s; try { s = await Session.join( { transport: t, code, name: myName(), look: look(), tag } ); } catch ( e ) { t.close(); throw e; }
+		ui.status( 'Waiting to be let in…' );
+		await new Promise( ( done, fail ) => {
+
+			const no = ( why ) => { clearTimeout( timer ); s.finish( why ); t.close(); fail( new Error( why ) ); }, timer = patient ? 0 : setTimeout( () => no( 'that game isn\'t answering' ), 10000 );
+			s.on( 'denied', no ); s.on( 'ended', ( why ) => { if ( online !== s ) no( why ); } ); s.on( 'welcome', ( w ) => { clearTimeout( timer ); G.M.stop(); G.M.apply( w.snap, true ); enter( s ); done(); } );
+
+		} );
+
+	};
+	// ---- open games: what mine says of itself, and the list of the others'
+	const room = () => saved( 'room', '' ) || ( me.name ? `${ myName() }'s game` : 'Open game' );
+	const advertise = () => { if ( ! online?.isOwner ) return; const S = state(); online.advertise( { v: VERSION, name: room(), host: myName(), ...( S.pick === MIX ? { where: 'Random mix', how: 'Any stage, any order' } : { where: COURSES[ S.pick ].name, how: S.only >= 0 ? COURSES[ S.pick ].stages[ S.only ].name : COURSES[ S.pick ].level } ), busy: S.phase !== 'lobby', ask: ! online.autoAccept } ); };
+	setInterval( advertise, 1000 );
+	let seen = []; const finder = createFinder( { transport, show: ( r ) => { seen = r?.games ?? []; ui.finder.show( r ); } } );
 	const ui = createUI( { me, on: {
 		online: () => !! online,
 		solo() { G.play( null ); },
-		async host() {
+		async host() { ui.busy( true ); ui.status( 'Making a game…' ); try { await open( false ); } catch ( e ) { failed( e ); } },
+		async join( code ) { if ( ! code.trim() ) { ui.status( 'Type the code your friend gave you.' ); return; } ui.busy( true ); ui.status( 'Joining…' ); try { await reach( code, true ); } catch ( e ) { failed( e ); } },
+		// ---- open games
+		find( v ) { if ( v ) finder.open(); else finder.close(); }, nofind() { ui.finder.close(); },
+		async joinGame( code ) { const g = seen.find( ( x ) => x.code === code ); ui.finder.close(); ui.busy( true ); ui.status( 'Joining…' ); try { await reach( code, g?.ask ); } catch ( e ) { failed( e ); } },
+		async quick() {
 
-			ui.busy( true ); ui.status( 'Making a game…' );
-			try { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { voice: saved( 'voice', true ) } } ) ); } catch ( e ) { failed( e ); }
-
-		},
-		async join( code ) {
-
-			if ( ! code.trim() ) { ui.status( 'Type the code your friend gave you.' ); return; }
-			ui.busy( true ); ui.status( 'Joining…' );
+			ui.finder.close(); ui.busy( true ); ui.status( 'Looking for a game…' ); const t = transport();
 			try {
 
-				const s = await Session.join( { transport: transport(), code, name: myName(), look: look(), tag } );
-				ui.status( 'Waiting to be let in…' );
-				let snap = null;
-				s.on( 'denied', ( why ) => failed( new Error( why ) ) );
-				s.on( 'ended', ( why ) => { if ( ! online ) failed( new Error( why ) ); } );
-				s.on( 'welcome', ( w ) => { snap = w.snap; G.M.stop(); G.M.apply( snap, true ); enter( s ); } );
+				const { games } = await lobbies( t ).finally( () => t.close() );
+				for ( const g of quickest( games ) ) { ui.status( 'Joining…' ); try { await reach( g.code ); return; } catch { /* (gone, or full by now: the next) */ } }
+				ui.status( 'Starting one…' ); await open( true ); ui.say( '', 'No open games just now, so this is one: others can find it and join.' );
 
 			} catch ( e ) { failed( e ); }
 
 		},
+		pub() { const v = ! online.config.public; online.setConfig( { public: v, voice: v ? false : saved( 'voice', true ) } ); advertise(); ui.say( '', v ? 'Anyone can find this game now. Voice chat is off: the switch turns it on' : 'Only those with the code can join now' ); },
+		room( v ) { save( 'room', v.trim().slice( 0, 24 ) ); advertise(); },
 		color( c ) { me.color = c; save( 'color', c ); online?.setLook( look() ); ui.redraw(); },
 		character( c ) { me.character = known( c ); save( 'character', me.character ); online?.setLook( look() ); ui.redraw(); },
 		async copy( _, b ) { const url = `${ location.origin }${ location.pathname }?join=${ online.code }`; try { await navigator.clipboard.writeText( url ); b.textContent = 'Copied'; } catch { prompt( 'Invite link:', url ); } },
@@ -108,7 +127,7 @@ try {
 		unban( t ) { online?.unban( t ); },
 		pass( id ) { online?.passHost( id ); },
 		voice: () => voice,
-		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); save( 'voice', v ); },
+		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); if ( ! online.config.public ) save( 'voice', v ); },
 		mute( id ) { voice?.mute( id ); },
 		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); },
 		voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
