@@ -17,14 +17,15 @@ import { TURN } from './steer.js';
 import { createPad } from './pad.js';
 import { saved, save } from './name.js';
 
-const BUTTONS = { jump: [ 'Jump', [ 'b0' ] ], boost: [ 'Boost', [ 'b1', 'b2' ] ], reset: [ 'Start over', [ 'b8' ] ], talk: [ 'Hold to talk', [] ] };
+const BUTTONS = { jump: [ 'Jump', [ 'b0' ] ], boost: [ 'Boost', [ 'b1', 'b2' ] ], reset: [ 'Start over', [ 'b8' ] ], talk: [ 'Hold to talk', [ 'b6' ] ] };
+const PAST = [ '{"jump":["b0"],"boost":["b1","b2"],"reset":["b8"],"talk":[]}' ];
 
 const REACH = 60, SEE = 0.0023; // px: a thumb's full tilt; rad a pixel of mouse
 
 export function createInput( el ) {
 
 	const keys = new Set(), asked = { jump: false, boost: false }, gyro = createTilt(), padWas = { jump: false, boost: false };
-	const pad = createPad( { actions: BUTTONS, saved, save } );
+	const pad = createPad( { actions: BUTTONS, saved, save, past: PAST } );
 	const typing = ( e ) => e.target?.closest?.( 'input, textarea, select' );
 	addEventListener( 'keydown', ( e ) => { if ( typing( e ) || e.ctrlKey || e.metaKey || e.altKey ) return; keys.add( e.code ); if ( e.code === 'Space' && e.target?.closest?.( 'button' ) ) return; if ( ! e.repeat ) { if ( e.code === 'Space' ) asked.jump = true; if ( /^Shift/.test( e.code ) ) asked.boost = true; } if ( /^(Arrow|Space|Tab)/.test( e.code ) ) e.preventDefault(); } );
 	addEventListener( 'keyup', ( e ) => keys.delete( e.code ) );

@@ -27,6 +27,7 @@ test( 'a changed button: whoever had it gets the old one, it is kept, and Start 
 	pad.assign( 'go', 0, 'b0' ); assert.deepEqual( pad.binds.go, [ 'b0', 'b2' ], 'its own two change places' ); pad.assign( 'go', 1, 'b2' ); assert.deepEqual( pad.binds.go, [ 'b0' ], 'the same again clears it' );
 	assert.equal( pad.assign( 'go', 0, 'b9' ), false ); assert.equal( pad.assign( 'go', 0, 'a0+' ), false ); assert.deepEqual( kept.pad, pad.binds );
 	assert.deepEqual( setup( kept ).pad.binds, pad.binds, 'and there next time' ); pad.usual(); assert.deepEqual( pad.binds.go, [ 'b7', 'b0' ] );
+	assert.deepEqual( setup( { pad: { go: [ 'b1' ] } }, undefined, { past: [ '{"go":["b1"]}' ] } ).pad.binds.go, [ 'b7', 'b0' ], 'the old usual ones, kept: never changed, so the new ones' );
 
 } );
 test( 'what was kept is checked', () => {
@@ -43,7 +44,7 @@ test( 'what a menu had counts for nothing till it\'s let go', () => {
 } );
 test( 'named as they are on the controller', () => {
 
-	assert.equal( setup().pad.name( 'go' ), 'RT' ); assert.equal( setup( {}, 'DualSense Wireless Controller (Vendor: 054c)' ).pad.name( 'go' ), 'R2' ); assert.equal( setup( {}, 'Pro Controller (Vendor: 057e)' ).pad.label( 'b0' ), 'B' );
+	assert.equal( setup().pad.name( 'go' ), 'RT' ); assert.equal( setup( {}, 'DualSense Wireless Controller (Vendor: 054c)' ).pad.name( 'go' ), 'R2' ); assert.equal( setup( {}, 'Logitech Logitech Dual Action (STANDARD GAMEPAD Vendor: 046d Product: c216)' ).pad.name( 'jump' ), 'Button 1' ); assert.equal( setup( {}, 'Pro Controller (Vendor: 057e)' ).pad.label( 'b0' ), 'B' );
 
 } );
 test( 'the motors: heavy for blows, light for speed, as strong as it\'s set, still in a menu', () => {

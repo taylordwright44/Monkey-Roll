@@ -13,18 +13,19 @@
 // A button is 'b0' … 'b15' (the standard layout: w3c.github.io/gamepad), a stick pushed one way 'a3+' or 'a2-' (only the right one's: the
 // left steers). Start ( b9 ) is always the menu's.
 const XBOX = [ 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'Left stick click', 'Right stick click' ], SONY = [ '✕', '◯', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3' ], NINTENDO = [ 'B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'Left stick click', 'Right stick click' ];
+const LOGITECH = [ 2, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12 ].map( ( n ) => `Button ${ n }` ); // (Dual Action, Rumblepad 2, F710 set to D: only numbers on them)
 const CROSS = [ 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right' ], PUSHED = { 'a2-': 'Right stick left', 'a2+': 'Right stick right', 'a3-': 'Right stick up', 'a3+': 'Right stick down' };
 export const MENU = 9, SLOTS = 2, FULL = 0.5; // (FULL: pressed, from here)
 const OURS = [ MENU, 16 ], EVERY = 90, LONG = 170; // (16: the maker's own button. ms: the motors are told again this often, for this long)
 
-export function createPad( { actions, sticks = false, list = () => navigator.getGamepads?.() ?? [], saved = () => null, save = () => {} } ) {
+export function createPad( { actions, sticks = false, list = () => navigator.getGamepads?.() ?? [], saved = () => null, save = () => {}, past = [] } ) {
 
 	const names = Object.keys( actions ), usual = () => Object.fromEntries( names.map( ( a ) => [ a, [ ...actions[ a ][ 1 ] ] ] ) );
 	const valid = ( c ) => typeof c === 'string' && ( /^b(\d|[12]\d)$/.test( c ) && ! OURS.includes( + c.slice( 1 ) ) || sticks && Object.hasOwn( PUSHED, c ) );
 	// (what was kept: only what's known, no button twice; an action that's new since then gets its own, if they're free)
 	const clean = ( kept ) => {
 
-		if ( ! kept || typeof kept !== 'object' ) return usual();
+		if ( ! kept || typeof kept !== 'object' || past.includes( JSON.stringify( kept ) ) ) return usual(); // (past: what used to be usual; never changed, so it's what is now)
 		const had = new Set(), out = {}, take = ( l ) => ( Array.isArray( l ) ? l : [] ).filter( ( c ) => valid( c ) && ! had.has( c ) && had.add( c ) ).slice( 0, SLOTS );
 		for ( const a of names ) if ( a in kept ) out[ a ] = take( kept[ a ] );
 		for ( const a of names ) out[ a ] ??= take( actions[ a ][ 1 ] );
@@ -79,8 +80,8 @@ export function createPad( { actions, sticks = false, list = () => navigator.get
 			save( 'pad', binds ); return true;
 
 		},
-		usual() { binds = usual(); save( 'pad', binds ); },
-		label( c ) { if ( c[ 0 ] === 'a' ) return PUSHED[ c ]; const i = + c.slice( 1 ), id = last?.id ?? ''; if ( last && last.mapping !== 'standard' ) return `Button ${ i + 1 }`; return ( /sony|playstation|dualsense|dualshock|054c/i.test( id ) ? SONY : /nintendo|switch|joy-?con|057e/i.test( id ) ? NINTENDO : XBOX )[ i ] ?? CROSS[ i - 12 ] ?? `Button ${ i + 1 }`; },
+		usual() { binds = usual(); save( 'pad', null ); },
+		label( c ) { if ( c[ 0 ] === 'a' ) return PUSHED[ c ]; const i = + c.slice( 1 ), id = last?.id ?? ''; if ( last && last.mapping !== 'standard' ) return `Button ${ i + 1 }`; return ( /046d.*c21[689]/i.test( id ) ? LOGITECH : /sony|playstation|dualsense|dualshock|054c/i.test( id ) ? SONY : /nintendo|switch|joy-?con|057e/i.test( id ) ? NINTENDO : XBOX )[ i ] ?? CROSS[ i - 12 ] ?? `Button ${ i + 1 }`; },
 		/** how to say it: the action's first button */
 		name: ( a ) => ( binds[ a ][ 0 ] ? P.label( binds[ a ][ 0 ] ) : 'its button (none set)' ),
 		hit( k ) { k = Math.max( 0, Math.min( 1, k ) ); if ( k < 0.05 ) return; hits.push( { k, t, long: 130 + 270 * k } ); motor( true, t ); }

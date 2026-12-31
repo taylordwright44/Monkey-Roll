@@ -3,28 +3,30 @@
 //
 //   const pads = createPadUI( { root, pad, screens: [ [ '#menu', '.big' ], … ], shared, on } )
 //      screens: the one on top first; and what's picked in it to begin with      shared: a screen where the stick is the game's, the D-pad the panel's
+//      switches: [ name, () → on?, ( v ) => set it ], in the panel
 //      on: menu( open ), reset(), talk( v )
 //   pads.tick( now )     every picture, after pad.poll()        pads.open = true | false     the panel
 import { MENU, SLOTS } from '../game/pad.js';
 const FIRST = 380, AGAIN = 110, UP = 12, PRESS = 0, BACK = 1, NAV = [ 'b0', 'b1', 'b12', 'b13', 'b14', 'b15' ]; // (ms: held, it goes on)
 const DIRS = [ [ 0, - 1 ], [ 0, 1 ], [ - 1, 0 ], [ 1, 0 ] ];
 
-export function createPadUI( { root, pad, screens, shared = null, on } ) {
+export function createPadUI( { root, pad, screens, shared = null, switches = [], on } ) {
 
 	const el = document.createElement( 'section' ); el.id = 'pads'; el.hidden = true; root.append( el );
 	let drawn = '', ask = null, held = - 1, since = 0, steps = 0, talking = false, away = false, mine = false, was = false, down = new Set();
 	const kept = new Map(), all = [ [ '#pads', '[data-pad=bind]' ], ...screens ], esc = ( s ) => String( s ).replace( /[&<>"']/g, ( c ) => `&#${ c.charCodeAt( 0 ) };` );
 	const draw = () => {
 
-		const html = `<div class="card"><h2>Controller</h2><p>${ ask ? 'Press a button for it, or Start to leave it as it is.' : ! pad.on ? 'No controller found. Plug one in and press a button on it.' : 'Pick a box, then press the button you want. The same button again clears it.' }</p>
+		const html = `<div class="card"><h2>Controller</h2><p>${ ask ? `Press a button for it, or ${ esc( pad.label( 'b' + MENU ) ) } to leave it as it is.` : ! pad.on ? 'No controller found. Plug one in and press a button on it.' : 'Pick a box, then press the button you want. The same button again clears it.' }</p>
 			<ul>${ pad.names.map( ( a ) => `<li><span>${ esc( pad.actions[ a ][ 0 ] ) }</span>${ Array.from( { length: SLOTS }, ( _, i ) => { const c = pad.binds[ a ][ i ], now = ask && ask.a === a && ask.i === i; return `<button data-pad="bind" data-v="${ a },${ i }" class="${ now ? 'ask' : c ? '' : 'none' }" aria-label="${ esc( pad.actions[ a ][ 0 ] ) }: ${ c ? esc( pad.label( c ) ) : 'nothing' }. Change it">${ now ? 'Press…' : c ? esc( pad.label( c ) ) : '+' }</button>`; } ).join( '' ) }</li>` ).join( '' ) }</ul>
 			<label>Rumble <input type="range" id="rumble" min="0" max="1" step="0.1" aria-label="Rumble"></label>${ pad.on && ! pad.rumbles ? '<p class="note">This browser or controller can\'t rumble. Chrome and Edge can, with most controllers.</p>' : '' }
+			${ switches.map( ( [ n, get ], i ) => `<div class="row"><span>${ esc( n ) }</span><button role="switch" class="switch ${ get() ? 'on' : '' }" aria-checked="${ get() }" aria-label="${ esc( n ) }" data-pad="flip" data-v="${ i }"><i></i></button></div>` ).join( '' ) }
 			<button class="alt" data-pad="usual">Reset the buttons</button><button class="big" data-pad="done">Done</button></div>`;
 		if ( html !== drawn ) { const y = el.firstChild?.scrollTop ?? 0; drawn = html; el.innerHTML = html; el.firstChild.scrollTop = y; el.querySelector( '#rumble' ).value = pad.strength; }
 
 	};
 	const open = ( v ) => { ask = null; el.hidden = ! v; if ( v ) draw(); };
-	root.addEventListener( 'click', ( e ) => { const b = e.target.closest( '[data-pad]' ); if ( ! b ) return; const k = b.dataset.pad; if ( k === 'open' ) open( true ); if ( k === 'done' ) open( false ); if ( k === 'usual' ) { ask = null; pad.usual(); } if ( k === 'bind' ) { const [ a, i ] = b.dataset.v.split( ',' ); ask = { a, i: + i, armed: false }; } if ( ! el.hidden ) draw(); } );
+	root.addEventListener( 'click', ( e ) => { const b = e.target.closest( '[data-pad]' ); if ( ! b ) return; const k = b.dataset.pad; if ( k === 'open' ) open( true ); if ( k === 'done' ) open( false ); if ( k === 'flip' ) { const q = switches[ + b.dataset.v ]; q[ 2 ]( ! q[ 1 ]() ); } if ( k === 'usual' ) { ask = null; pad.usual(); } if ( k === 'bind' ) { const [ a, i ] = b.dataset.v.split( ',' ); ask = { a, i: + i, armed: false }; } if ( ! el.hidden ) draw(); } );
 	el.addEventListener( 'input', ( e ) => { if ( e.target.id === 'rumble' ) { pad.strength = + e.target.value; pad.trying = true; pad.hit( 0.8 ); setTimeout( () => { pad.trying = false; }, 450 ); } } );
 	addEventListener( 'keydown', ( e ) => { if ( e.key === 'Escape' && ! el.hidden ) { if ( ask ) { ask = null; draw(); } else open( false ); e.stopImmediatePropagation(); } }, true );
 	for ( const e of [ 'keydown', 'pointerdown' ] ) addEventListener( e, () => { if ( pad.using && root.contains( document.activeElement ) && document.activeElement.matches( 'button' ) ) document.activeElement.blur(); pad.using = false; }, true );

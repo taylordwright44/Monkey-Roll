@@ -81,14 +81,15 @@ try {
 	let retry = ''; // (the code to come back with)
 	const failed = ( e ) => { ui.status( e?.message ? e.message[ 0 ].toUpperCase() + e.message.slice( 1 ) + '.' : 'Something went wrong.' ); if ( e?.old ) { retry = e.old; ui.reload(); } ui.busy( false ); };
 	const open = async ( pub ) => { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { public: pub, voice: pub ? false : saved( 'voice', true ) } } ) ); advertise(); };
-	// into someone's game. patient: the host may be asked first; otherwise there's an answer soon, or nobody's there
+	// into someone's game. (there's an answer soon, or word that the host's been asked, or nobody's there. patient: it may be a slow connection)
 	const reach = async ( code, patient ) => {
 
 		const t = transport(); let s; try { s = await Session.join( { transport: t, code, name: myName(), look: look(), tag } ); } catch ( e ) { t.close(); throw e; }
-		ui.status( 'Waiting to be let in…' );
+		ui.status( 'Connecting…' );
 		await new Promise( ( done, fail ) => {
 
-			const no = ( why ) => { clearTimeout( timer ); s.finish( why ); t.close(); fail( Object.assign( new Error( why ), { old: s.outdated === 'mine' && code.trim().toUpperCase() } ) ); }, timer = patient ? 0 : setTimeout( () => no( 'that game isn\'t answering' ), 10000 );
+			let silent = false; const no = ( why ) => { clearTimeout( timer ); s.finish( why ); t.close(); fail( Object.assign( new Error( why ), { old: ( s.outdated === 'mine' || silent ) && code.trim().toUpperCase() } ) ); }, timer = setTimeout( () => { silent = true; no( 'that game isn\'t answering. Reload the page and try again' ); }, patient ? 15000 : 10000 );
+			s.on( 'asked', () => { clearTimeout( timer ); ui.status( 'Waiting for the host to let you in…' ); } );
 			s.on( 'denied', no ); s.on( 'ended', ( why ) => { if ( online !== s ) no( why ); } ); s.on( 'welcome', ( w ) => { clearTimeout( timer ); G.M.stop(); G.M.apply( w.snap, true ); enter( s ); done(); } );
 
 		} );

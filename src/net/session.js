@@ -12,6 +12,7 @@
 // Events
 //   welcome( { seed, config, snap } )     joiner admitted: build the world from seed, then load snap (may be null)
 //   denied( reason )                       joiner turned away; s.outdated: 'mine' or 'theirs' (the host's), if it's an old version
+//   asked()                                joiner: the host has been asked, and has yet to answer
 //   mismatch( name, whose )                owner: turned away for being on another version; whose is older
 //   request( id, { name } )                owner: someone asks to join → s.accept( id ) / s.deny( id )
 //   roster( members )                      [ { id, name, look, order } ]
@@ -45,6 +46,7 @@ export const PROTOCOL = 4; // (3: places packed; 4: builds compared)
 export const BUILD = typeof __BUILD__ === 'undefined' ? { id: '', time: 0 } : __BUILD__;
 /** two greetings: null, the same version; or whose is older, 'mine' or 'theirs' */
 export const older = ( mine, theirs ) => { if ( mine.v === theirs.v && mine.b?.id === theirs.b?.id ) return null; const n = ( x ) => ( Number.isFinite( x ) ? x : 0 ), d = n( mine.v ) - n( theirs.v ) || n( mine.b?.time ) - n( theirs.b?.time ); return d > 0 ? 'theirs' : 'mine'; };
+const TOLD_MS = 1000, UNTOLD_MS = 2500; // turned away: the line's kept open this long, or word of it may never arrive; every greeting from another version, and no word this long: that's why
 const LOST_MS = 20000; // the host gone for me but not for others, this long: it's my connection
 export const CHAT_MAX = 200;
 // one line of plain text (shown with textContent, never as HTML), at most CHAT_MAX characters
@@ -72,6 +74,7 @@ export class Session {
 		this.bans = []; // { tag, name }: not let in again however they come
 		this.tag = tag;
 		this.tags = new Map(); // id → its tag (each says it as it connects, to everyone: whoever becomes host has them)
+		this.greeted = new Map(); this.unlike = null; // (joining) who greeted me: id → how; since when they're all of another version
 		this.strangers = new Map(); // id → its greeting, not let in yet (for whoever becomes host meanwhile)
 		this.era = 0; // how many times the host has changed
 		this.lost = null; // the host's gone: { id, at, others }
@@ -144,7 +147,7 @@ export class Session {
 	connected( id ) {
 
 		// everyone greets a new connection; only the owner answers a stranger's greeting
-		this.sendTo( id, { t: 'hello', name: this.name, look: this.look, v: PROTOCOL, b: this.build, tag: this.tag } );
+		this.sendTo( id, { t: 'hello', name: this.name, look: this.look, v: PROTOCOL, b: this.build, tag: this.tag, in: this.admitted } );
 
 	}
 
@@ -152,7 +155,7 @@ export class Session {
 
 		if ( this.ended ) return;
 		this.pending.delete( id ); this.strangers.delete( id ); this.tags.delete( id );
-		if ( ! this.admitted ) return;
+		if ( ! this.admitted ) { if ( this.greeted.has( id ) && this.behind() ) this.turned(); return; }
 		if ( id === this.ownerId && ! this.isOwner ) { this.lost = { id, at: this.now(), others: this.members.length - 2 }; this.sendAll( { t: 'lost', id } ); }
 		if ( ! this.member( id ) ) return;
 		this.status.delete( id );
@@ -180,6 +183,7 @@ export class Session {
 			case 'hello':
 				if ( typeof m.tag === 'string' ) this.tags.set( from, m.tag.slice( 0, 40 ) );
 				if ( known ) return;
+				if ( ! this.admitted ) this.greeted.set( from, m );
 				if ( this.isOwner ) this.request( from, m ); else this.strangers.set( from, m );
 				return;
 
@@ -200,11 +204,12 @@ export class Session {
 				this.sendAll( { t: 'vis', active: this.visibility.get(), ready: false } );
 				return;
 
+			case 'asked': if ( ! this.admitted ) this.emit( 'asked' ); return;
+
 			case 'deny':
 				if ( this.admitted ) return;
 				// (the host's greeting came first: who has to reload is plain from that)
-				if ( this.strangers.has( from ) ) this.outdated = older( { v: PROTOCOL, b: this.build }, this.strangers.get( from ) );
-				this.finish( this.outdated === 'mine' ? 'you\'re on an older version of the game' : this.outdated ? 'the host is on an older version of the game. Ask them to reload the page and send you the new code' : m.reason ?? 'the host said no', 'denied' );
+				this.turned( this.greeted.has( from ) ? older( { v: PROTOCOL, b: this.build }, this.greeted.get( from ) ) : null, m.reason );
 				return;
 
 		}
@@ -323,16 +328,28 @@ export class Session {
 
 	setMembers( members ) { this.members = members; this.emit( 'roster', members ); }
 
+	/** (joining) is everyone in there on another version than I am? null, or whose is older. (Others still waiting to be let in don't count) */
+	behind() { const l = [ ...this.greeted.values() ].filter( ( m ) => m.in !== false ).map( ( m ) => older( { v: PROTOCOL, b: this.build }, m ) ); return l.length && l.every( Boolean ) ? l[ 0 ] : null; }
+	/** (joining) not let in; whose: whose version is older, if it's that */
+	turned( whose = this.behind(), reason ) {
+
+		this.outdated = whose;
+		this.finish( whose === 'mine' ? 'you\'re on an older version of the game' : whose ? 'the host is on an older version of the game. Ask them to reload the page and send you the new code' : reason ?? 'the host said no', 'denied' );
+
+	}
+
 	// ---------------------------------------------------------------- admission (owner)
+	/** not let in, and told why */
+	away( id, reason ) { this.sendTo( id, { t: 'deny', reason } ); setTimeout( () => this.t.drop( id ), TOLD_MS ); }
 	request( id, m ) {
 
 		const tag = this.tags.get( id );
-		if ( this.banned.has( id ) || ( tag && this.bans.some( ( b ) => b.tag === tag ) ) ) { this.sendTo( id, { t: 'deny', reason: 'the host doesn\'t want you in this game' } ); this.t.drop( id ); return; }
+		if ( this.banned.has( id ) || ( tag && this.bans.some( ( b ) => b.tag === tag ) ) ) { this.away( id, 'the host doesn\'t want you in this game' ); return; }
 		const whose = older( { v: PROTOCOL, b: this.build }, m ); if ( whose ) this.emit( 'mismatch', String( m.name ?? 'Someone' ).slice( 0, 24 ), whose );
-		if ( whose ) { this.sendTo( id, { t: 'deny', reason: 'a different version of the game: reload the page' } ); this.t.drop( id ); return; }
-		if ( this.members.length >= MAX_PLAYERS ) { this.sendTo( id, { t: 'deny', reason: 'the session is full' } ); this.t.drop( id ); return; }
+		if ( whose ) { this.away( id, 'a different version of the game: reload the page' ); return; }
+		if ( this.members.length >= MAX_PLAYERS ) { this.away( id, 'the session is full' ); return; }
 		this.pending.set( id, { name: String( m.name ?? 'player' ).slice( 0, 24 ), look: m.look ?? null } );
-		if ( this.autoAccept ) this.accept( id ); else this.emit( 'request', id, this.pending.get( id ) );
+		if ( this.autoAccept ) this.accept( id ); else { this.sendTo( id, { t: 'asked' } ); this.emit( 'request', id, this.pending.get( id ) ); }
 
 	}
 
@@ -496,7 +513,8 @@ export class Session {
 
 	tick() {
 
-		if ( this.ended || ! this.admitted ) return;
+		if ( this.ended ) return;
+		if ( ! this.admitted ) { if ( ! this.behind() ) this.unlike = null; else if ( this.now() - ( this.unlike ??= this.now() ) > UNTOLD_MS ) this.turned(); return; }
 		const s = this.status.get( this.me );
 		s.seen = this.now();
 		// (hidden too: its timers still fire, ~1/s — so whoever sees it behind can tell it, and it stays current)

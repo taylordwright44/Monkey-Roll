@@ -400,3 +400,12 @@ test( 'another build isn\'t let in, and both sides are told whose is older', asy
 	}
 
 } );
+test( 'another build: known even if the host\'s word never arrives; not from others who are waiting too; and a host who\'s asked, says so', async () => {
+
+	const join = async ( hub, n, build ) => { const p = player( hub, n ); p.asked = 0; p.wire( await Session.join( { transport: p.t, code: 'CODE', name: n, now, visibility: p.visibility, build } ) ); p.s.on( 'asked', () => p.asked ++ ); return p; }, host = async ( hub, more = {} ) => { const A = player( hub, 'A' ); A.wire( await Session.host( { transport: A.t, name: 'A', seed: 1, now, visibility: A.visibility, build: { id: 'now', time: 5 }, ...more } ) ); A.s.setReady(); return A; };
+	// (the denial lost on its way: told by the greeting, as the line goes dead, or a little later)
+	for ( const cut of [ true, false ] ) { const hub = new Hub(), push = hub.push; hub.push = function ( i ) { if ( i[ 1 ] === 'message' && String( i[ 4 ] ).includes( '"deny"' ) ) return; push.call( this, i ); }; await host( hub ); const E = await join( hub, 'E', { id: 'old', time: 1 } ); hub.flush(); assert.equal( E.denied, undefined ); if ( cut ) E.t.emit( 'disconnected', 'A' ); else { E.s.tick(); clock += 1500; E.s.tick(); assert.equal( E.denied, undefined ); clock += 1500; E.s.tick(); } assert.match( E.denied, /you're on an older/ ); assert.equal( E.s.outdated, 'mine' ); }
+	const hub = new Hub(), A = await host( hub, { autoAccept: false } ), E = await join( hub, 'E', { id: 'now', time: 5 } ); hub.flush(); assert.equal( E.asked, 1 );
+	E.s.receive( 'X', 'reliable', JSON.stringify( { t: 'hello', name: 'X', v: 1, b: { id: 'x', time: 1 }, in: false } ) ); E.s.tick(); clock += 9000; E.s.tick(); assert.equal( E.denied, undefined ); A.s.accept( 'E' ); hub.flush(); assert.ok( E.s.admitted );
+
+} );
