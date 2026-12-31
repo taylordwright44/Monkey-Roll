@@ -121,9 +121,17 @@ export function createGame( { engine, models, input, me } ) {
 	const does = ( act ) => { mine.play( act ); deed = ( ( deed >> 2 ) + 1 & 1023 ) << 2 | act; };
 	const knocked = ( h ) => { if ( h > 2.5 ) does( ACT.hit ); sound.knock( h + 3 ); fx.burst( b.x, b.y + 0.3, b.z, { n: 10, speed: 5, colors: [ me.color, 0xffffff ] } ); };
 
+	// (the stage that's next, built while there's nothing to steer: in the lobby, over the results)
+	let ahead = ''; const soon = ( S ) => {
+
+		const q = S.phase === 'lobby' ? ( S.pick < 0 ? null : [ S.pick, Math.max( 0, S.only ) ] ) : S.phase === 'results' && S.t > 1 ? S.list[ S.at + 1 ] : null; if ( ! q || title || ahead === q.join() ) return;
+		ahead = q.join(); setTimeout( () => getStage( ...q ), 60 );
+
+	};
 	function frame( dt, now ) {
 
 		const S = M.state, paused = net ? net.session.authority === null : false;
+		soon( S );
 		if ( ! title ) M.update( dt, paused );
 		const key = S.phase === 'lobby' ? `L${ S.n }` : `${ S.course }:${ S.idx }:${ S.n }`;
 		if ( key !== at ) { at = key; if ( S.phase === 'lobby' ) enter( - 1, 0 ); else enter( S.course, S.idx ); }
@@ -343,8 +351,17 @@ export function createGame( { engine, models, input, me } ) {
 			const o = net?.others.get( from ); if ( d?.k !== 'bump' || ! o || ! M.state.opts.collide || st !== 'roll' || ghost || ( M.state.phase !== 'play' && M.state.phase !== 'lobby' ) ) return; const h = bumps.receive( from, d, b, performance.now() ); if ( h ) knocked( h );
 
 		},
-		/** every place's materials used once, behind the loading screen */
-		async warm( say ) { for ( const [ i, c ] of COURSES.entries() ) { say( `Building ${ c.name }` ); at = '-'; enter( i, Math.max( 0, c.stages.findIndex( ( q, k ) => getStage( i, k ).warps.length || getStage( i, k ).mines.length ) ) ); if ( c.theme === 'canyon' ) enter( i, c.stages.findIndex( ( q, k ) => getStage( i, k ).rush ) ); if ( c.theme === 'sky' ) enter( i, c.stages.findIndex( ( q, k ) => getStage( i, k ).storms.length ) ); if ( c.theme === 'haunted' ) enter( i, c.stages.findIndex( ( q, k ) => getStage( i, k ).candles.length ) ); mineView.boom( b.x, b.y, b.z ); fx.burst( b.x, b.y, b.z, { life: 9 } ); for ( const d of [ 0, 0, 2 ] ) trail.at( 'warm', b.x, b.y, b.z + d, { speed: 30, color: me.color } ); frame( 0.001, performance.now() ); engine.render(); await new Promise( ( r ) => setTimeout( r, 20 ) ); } fx.update( 99 ); at = ''; }
+		/** the first stage, and every place's shaders, all at once, behind the loading screen (the other stages are built when they're near: soon) */
+		async warm( say ) {
+
+			const meadow = COURSES[ 0 ].stages.findIndex( ( q, k ) => getStage( 0, k ).warps.length || getStage( 0, k ).mines.length );
+			say( 'Building the first stage' ); await new Promise( ( r ) => setTimeout( r ) ); enter( 0, Math.max( 0, meadow ) );
+			mineView.boom( b.x, b.y, b.z ); fx.burst( b.x, b.y, b.z, { life: 9 } ); for ( const d of [ 0, 0, 2 ] ) trail.at( 'warm', b.x, b.y, b.z + d, { speed: 30, color: me.color } );
+			say( 'Mixing the paint' ); const was = []; scene.traverse( ( q ) => { was.push( [ q, q.visible, q.frustumCulled ] ); const empty = q.geometry && ! q.geometry.attributes.position?.count; /* (its points come with a stage) */ q.visible = ! empty; q.frustumCulled = false; } );
+			try { await engine.compile( ( e ) => say( `Mixing the paint: ${ Math.round( 100 * e.loaded / Math.max( 1, e.total ) ) }%` ) ); engine.render(); } finally { for ( const [ q, v, c ] of was ) { q.visible = v; q.frustumCulled = c; } }
+			fx.update( 99 ); at = ''; frame( 0.001, performance.now() ); engine.render(); await engine.renderer.backend.device?.queue?.onSubmittedWorkDone(); // (or the title would stand still for it)
+
+		}
 	};
 
 }

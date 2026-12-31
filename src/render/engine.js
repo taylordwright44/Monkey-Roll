@@ -67,6 +67,8 @@ export async function createEngine( { scale = 1 } = {} ) {
 		},
 		/** the shadows: about here */
 		light( x, y, z ) { const s = 2 * 68 / 2048; x = Math.round( x / s ) * s; z = Math.round( z / s ) * s; sun.target.position.set( x, y - 6, z ); sun.position.copy( U.sunDir.value ).multiplyScalar( 95 ).add( sun.target.position ); },
+		/** the shaders of all there is to see, many at once ( each( e ): how far it is ) */
+		compile( each ) { renderer.setRenderTarget( rt ); renderer.setMRT( sceneMRT ); try { return renderer.compileAsync( scene, camera, null, each ); } finally { renderer.setRenderTarget( null ); renderer.setMRT( null ); } },
 		render() {
 
 			const f = fov + speedFx.widen * ( W < H ? 0.7 : 1 );
