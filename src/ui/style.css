@@ -212,3 +212,11 @@ svg.with { width: 19px; height: 19px; flex: none; vertical-align: -4px; --cut: v
 @media (max-height: 480px) { #finder .card { gap: 8px; padding: 10px 14px; } #finder h2 { font-size: 17px; } #finder input { padding: 5px 10px; } #finder p { font-size: 13px; } #finder .go .big { padding: 7px 12px; font-size: 16px; } #title .go { gap: 7px 10px; } #title .go button { padding: 6px 10px; } }
 @media (max-height: 340px) { #title { gap: 6px; } #title h1 { font-size: 34px; } }
 #title .status button { color: var(--ink); text-shadow: none; padding: 5px 14px; margin-left: 6px; }
+
+/* ---- a gamepad: where it is in a menu, and its panel */
+body.pad :is(button, select, input):focus { outline: 5px solid var(--sky); outline-offset: 2px; } body.pad input[type=range]:focus { outline-offset: 5px; border-radius: 6px; }
+#ui.plain [data-a=start] { position: static; }
+#pads { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 33, 61, .45); z-index: 6; } #pads .card { width: min(470px, calc(100vw - 24px)); } #pads p { font-size: 14px; opacity: .85; }
+#pads ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } #pads li { display: grid; grid-template-columns: 1fr 128px 128px; align-items: center; gap: 8px; }
+#pads li button { box-shadow: none; background: #fff; padding: 6px 4px; font-size: 13px; min-height: 36px; } #pads li .none { opacity: .55; } #pads li .ask { background: var(--sun); } #pads label { display: flex; justify-content: space-between; align-items: center; gap: 14px; } #pads input { padding: 0; border: 0; accent-color: var(--sky); }
+@media (max-width: 480px) { #pads li { grid-template-columns: 1fr 88px 88px; } }

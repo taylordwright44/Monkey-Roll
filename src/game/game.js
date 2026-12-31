@@ -42,7 +42,7 @@ export function createGame( { engine, models, input, me } ) {
 
 	// ---- my ball
 	const b = newBall(), prev = { x: 0, y: 0, z: 0 }, lean = { x: 0, z: 0 }, tip = { x: 0, y: 0 };
-	let mines = null, jolt = 0, had = false; // (jolt: the camera's, from a blast)
+	let mines = null, shook = 0, jolt = 0, had = false; // (jolt: the camera's, from a blast)
 	let stage = null, C = null, at = '', st = 'wait', stT = 0, ghost = 0, acc = 0, asked = new Set(), playground = new Map(), wasPhase = '', beep = 9, face = 0;
 	const power = { hop: 0, wait: 0, on: 0, puff: 0, pad: 0, flung: 0 }; // s: a jump still wanted; till the next boost; boosting still; till the next puff; a pad's; thrown by a mine
 	const bumps = createBumps( { send: ( id, d ) => net?.session.sendDirect( id, d ) } );
@@ -94,7 +94,7 @@ export function createGame( { engine, models, input, me } ) {
 		}
 		if ( b.frame && ! turned ) sound.haunt();
 		if ( b.pressed ) { sound.unlock(); fx.burst( b.x, b.y, b.z, { n: 24, speed: 6, colors: [ 0x5dffb0, 0xffffff, 0xffd23f ] } ); }
-		if ( b.hit > 2.2 ) sound.knock( b.hit );
+		if ( b.hit > 2.2 ) { sound.knock( b.hit ); if ( ! title ) input.pad.hit( ( b.hit - 1 ) / 14 ); }
 		if ( b.bumped ) { sound.bumper(); fx.burst( b.x, b.y, b.z, { n: 8, speed: 5 } ); view.kick( b.by ); }
 		if ( b.sprung ) { sound.spring( stage.groups[ b.by ].spring ); fx.burst( b.x, b.y - 0.3, b.z, stage.theme === 'shrooms' ? { n: 22, speed: 3.4, up: 2.6, life: 1.5, g: 1.2, size: 0.07, colors: SPORES } : { n: 7, speed: 4, up: 1 } ); view.kick( b.by ); }
 		if ( b.boosted ) { if ( ! power.pad ) { sound.pad(); fx.burst( b.x, b.y, b.z, { n: 10, speed: 5, colors: [ 0xff8a1f, 0xffe27a, 0xffffff ] } ); } power.pad = 0.18; power.on = Math.max( power.on, 0.5 ); }
@@ -112,14 +112,14 @@ export function createGame( { engine, models, input, me } ) {
 			fx.burst( b.x, b.y + 1, b.z, { n: 90, speed: 9, up: 7, size: 0.16, life: 1.8, g: 9, colors: COLORS } );
 
 		}
-		if ( fallen( stage, b ) && st === 'roll' ) { setState( 'out' ); if ( b.crushed ) { sound.knock( 14 ); fx.burst( b.x, b.y, b.z, { n: 40, speed: 8, up: 2, colors: [ me.color, 0xffffff, 0xffd23f ] } ); } else sound.fall(); if ( M.state.phase === 'play' ) act( { type: 'fall', n: M.state.n } ); }
+		if ( fallen( stage, b ) && st === 'roll' ) { setState( 'out' ); if ( ! title ) input.pad.hit( b.crushed ? 1 : 0.75 ); if ( b.crushed ) { sound.knock( 14 ); fx.burst( b.x, b.y, b.z, { n: 40, speed: 8, up: 2, colors: [ me.color, 0xffffff, 0xffd23f ] } ); } else sound.fall(); if ( M.state.phase === 'play' ) act( { type: 'fall', n: M.state.n } ); }
 
 	}
 	// (what my monkey just did, for the others to see: a number that's new each time, the act its last two bits)
 	const came = { x: 0, y: 0, z: 0 }; // (where the ball was a picture ago)
 	let deed = 0, way = null; // (way: where a phone's player means to go)
 	const does = ( act ) => { mine.play( act ); deed = ( ( deed >> 2 ) + 1 & 1023 ) << 2 | act; };
-	const knocked = ( h ) => { if ( h > 2.5 ) does( ACT.hit ); sound.knock( h + 3 ); fx.burst( b.x, b.y + 0.3, b.z, { n: 10, speed: 5, colors: [ me.color, 0xffffff ] } ); };
+	const knocked = ( h ) => { if ( h > 2.5 ) does( ACT.hit ); sound.knock( h + 3 ); input.pad.hit( h / 9 ); fx.burst( b.x, b.y + 0.3, b.z, { n: 10, speed: 5, colors: [ me.color, 0xffffff ] } ); };
 
 	// (the stage that's next, built while there's nothing to steer: in the lobby, over the results)
 	let ahead = ''; const soon = ( S ) => {
@@ -185,7 +185,7 @@ export function createGame( { engine, models, input, me } ) {
 			if ( hit > 0.1 ) { does( ACT.hit ); power.flung = 1.4; }
 
 		}
-		jolt *= Math.exp( - 5 * dt );
+		if ( jolt > shook + 0.04 ) input.pad.hit( jolt ); shook = jolt *= Math.exp( - 5 * dt ); // (a gamepad feels it: blows with its heavy motor, speed with its light one)
 		// (out of lives: no more of this stage but to watch)
 		if ( S.phase === 'play' && S.players[ myId() ]?.out && ( st === 'roll' || ( st === 'out' && stT > OUT ) ) ) setState( 'dead' );
 		if ( st === 'out' && stT > OUT ) { place(); setState( 'roll' ); ghost = GHOST; cam.snap = true; }
@@ -315,7 +315,7 @@ export function createGame( { engine, models, input, me } ) {
 		camera.up.copy( upv );
 		if ( ! still ) { const k = title ? 0.28 : 0.75; camera.lookAt( v3.set( tx + U.x * k, ( drop ? y : cam.y ) + U.y * k, tz + U.z * k ) ); }
 		// (going fast, or whoever's watched is: speedfx.js)
-		rush.update( dt, title || still || st === 'in' && ! cam.watch ? 0 : Math.hypot( vx, vz, ! cam.watch && b.loop || b.ride ? b.vy : 0 ), ! cam.watch && st === 'roll' && power.on > 0 ); rush.shake( camera );
+		rush.update( dt, title || still || st === 'in' && ! cam.watch ? 0 : Math.hypot( vx, vz, ! cam.watch && b.loop || b.ride ? b.vy : 0 ), ! cam.watch && st === 'roll' && power.on > 0 ); rush.shake( camera ); input.pad.hum = title || paused || st !== 'roll' ? 0 : rush.rush ** 2;
 		if ( jolt > 0.01 ) { const j = jolt * jolt * 0.05; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
 		if ( title ) camera.setViewOffset( innerWidth, innerHeight, innerWidth > 800 ? - innerWidth * 0.17 : 0, innerWidth > 800 ? 0 : innerHeight * 0.24, innerWidth, innerHeight ); else if ( camera.view?.enabled ) camera.clearViewOffset();
 		if ( ! still ) engine.light( tx, ty, tz );

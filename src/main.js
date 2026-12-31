@@ -100,7 +100,7 @@ try {
 	setInterval( advertise, 1000 );
 	let seen = []; const finder = createFinder( { transport, show: ( r ) => { seen = r?.games ?? []; ui.finder.show( r ); } } );
 	const ui = createUI( { me, on: {
-		online: () => !! online,
+		online: () => !! online, pad: () => input.pad,
 		solo() { G.play( null ); },
 		async host() { ui.busy( true ); ui.status( 'Making a game…' ); try { await open( false ); } catch ( e ) { failed( e ); } },
 		async join( code ) { if ( ! code.trim() ) { ui.status( 'Type the code your friend gave you.' ); return; } ui.busy( true ); ui.status( 'Joining…' ); try { await reach( code, true ); } catch ( e ) { failed( e ); } },
@@ -186,6 +186,7 @@ try {
 		const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 );
 		last = now;
 		U.time.value = now / 1000;
+		input.pad.poll( now ); if ( input.pad.using && input.pad.any ) music.start( unlock() ); ui.pads.tick( now );
 		G.frame( dt, now );
 		if ( input.using !== using ) { using = input.using; since = now; } if ( using !== controls && ( ! controls || now - since > 1000 ) ) { controls = using; online?.setLook( look() ); }
 	 voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.hud.stage?.theme ) );

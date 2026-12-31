@@ -7,6 +7,7 @@ import { USUAL } from '../game/tilt.js';
 import { controlsIcon } from './controls.js';
 import { createChatLog } from './chatlog.js';
 import { createFinderPanel } from './finder.js';
+import { createPadUI } from './pad-ui.js';
 import { COLORS } from '../game/colors.js';
 import { MUSIC } from '../game/music.js';
 import { READY, RESULTS, MIX, COUNTS, LIVES } from '../game/match.js';
@@ -55,6 +56,7 @@ export function createUI( { me, on } ) {
 		<label class="gyro-on rolls" hidden><span>Forward and back strength</span> <input type="range" data-g="roll" min="0.2" max="2.5" step="0.1"></label>
 		<label class="gyro-on" hidden><span class="tip"></span> <input type="range" data-g="tip" min="10" max="60" step="5"></label>
 		<div class="row gyro-on bare" hidden><span>Hide the sticks</span><button role="switch" class="switch" data-a="bare" aria-label="Hide the sticks"><i></i></button></div>
+		<button data-pad="open" class="alt">Controller</button>
 		<label class="voice">Microphone <select id="mic"><option value="ptt">Hold T to talk</option><option value="open">Always on</option><option value="off">Off</option></select></label>
 		<label class="voice">Voices <input type="range" id="voices" min="0" max="2" step="0.1"></label>
 		<label>Picture <select id="res"><option value="1">Sharp</option><option value="0.75">Balanced</option><option value="0.5">Fast</option></select></label>
@@ -169,7 +171,7 @@ export function createUI( { me, on } ) {
 		ask( who, yes, no ) { const d = document.createElement( 'div' ); d.innerHTML = '<span></span><button>Let in</button><button class="alt">No</button>'; d.firstChild.textContent = `${ who } wants to join`; const [ a, b ] = d.querySelectorAll( 'button' ); a.onclick = () => { yes(); d.remove(); }; b.onclick = () => { no(); d.remove(); }; $( '#asks' ).append( d ); },
 		update( G ) {
 
-			const h = G.hud, S = G.M.state, title = h.phase === 'title';
+			const h = G.hud, S = G.M.state, title = h.phase === 'title', pad = G.input.pad, padded = pad.using;
 			if ( titleOn !== title ) { titleOn = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).hidden = false; $( '#menu-btn' ).textContent = title ? '⚙️' : '☰'; $( '#menu-btn' ).ariaLabel = title ? 'Settings' : 'Menu'; $( '#menu h2' ).textContent = title ? 'Settings' : 'Paused?'; $( '#menu [data-a=resume]' ).textContent = title ? 'Done' : 'Back to the game'; $( '#menu h2 + .note' ).hidden = $( '#menu [data-a=leave]' ).hidden = title; $( '#chat' ).hidden = title; if ( title ) { log.innerHTML = ''; $( '#asks' ).innerHTML = ''; } }
 			const list = people( G ), by = new Map( list.map( ( p ) => [ p.id, p ] ) ), host = isHost( G );
 			root.classList.toggle( 'host', host );
@@ -204,7 +206,8 @@ export function createUI( { me, on } ) {
 				${ s?.isOwner ? `<div class="row"><span>Ask me before letting people in</span><button role="switch" aria-checked="${ ! s.autoAccept }" class="switch ${ s.autoAccept ? '' : 'on' }" data-a="auto"><i></i></button></div>` : '' }
 				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start. Have a roll about!</p>' }
 				${ touch ? '<button class="alt" data-a="fold">Try the playground</button>' : '' }
-				<small class="keys">${ touch ? 'The left stick rolls, the right one looks. Tilt to turn: see the menu.' : `WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back. R to start over.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>`;
+				${ pad.on ? '<button class="alt" data-pad="open">Controller buttons and rumble</button>' : '' }
+				<small class="keys">${ padded ? `The D-pad is for this panel, the sticks to roll about and look. Jump: ${ esc( pad.name( 'jump' ) ) }. Boost: ${ esc( pad.name( 'boost' ) ) }. Start over: ${ esc( pad.name( 'reset' ) ) }.` : touch ? 'The left stick rolls, the right one looks. Tilt to turn: see the menu.' : `WASD or arrows to roll. Click the playground to look with the mouse, Esc to get it back. R to start over.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>`;
 				if ( html !== lobbyHtml ) { const y = lobby.scrollTop; lobbyHtml = html; lobby.innerHTML = html; named(); lobby.scrollTop = y; if ( host && S.only >= 0 && ! listed ) lobby.querySelector( '.levels' )?.scrollIntoView( { block: 'center' } ); listed = S.only >= 0; }
 
 			}
@@ -213,7 +216,7 @@ export function createUI( { me, on } ) {
 			for ( const s of [ 'left', 'right' ] ) document.body.classList.toggle( `bare-${ s }`, G.input.away( s ) );
 			const pw = $( '#powers' ), able = [ 'lobby', 'ready', 'play' ].includes( h.phase ) && h.st !== 'in' && h.st !== 'dead';
 			pw.hidden = ! able || ( touch && h.phase === 'lobby' && ! folded ) || ! $( '#menu' ).hidden || ! ( S.opts.jump || S.opts.boost );
-			if ( ! pw.hidden ) { const [ j, q ] = pw.children, l = S.opts.jump > 1 ? 'Super jump' : 'Jump'; j.hidden = ! S.opts.jump; q.hidden = ! S.opts.boost; if ( j.firstChild.textContent !== l ) j.firstChild.textContent = l; q.style.setProperty( '--f', `${ Math.round( h.charge * 100 ) }%` ); q.classList.toggle( 'full', h.charge >= 1 ); }
+			if ( ! pw.hidden ) { const [ j, q ] = pw.children, l = S.opts.jump > 1 ? 'Super jump' : 'Jump'; j.hidden = ! S.opts.jump; { const w = padded ? [ pad.name( 'jump' ), pad.name( 'boost' ) ] : [ 'Space', 'Shift or click' ]; w.forEach( ( t, i ) => { const e = pw.children[ i ].lastChild; if ( e.textContent !== t ) e.textContent = t; } ); } q.hidden = ! S.opts.boost; if ( j.firstChild.textContent !== l ) j.firstChild.textContent = l; q.style.setProperty( '--f', `${ Math.round( h.charge * 100 ) }%` ); q.classList.toggle( 'full', h.charge >= 1 ); }
 
 			// ---- leaving: who'd be host then
 			const heir = host && G.net ? G.net.session.member( G.net.session.heir() ) : null, lv = heir ? `Leave (${ heir.name } becomes host)` : 'Leave';
@@ -249,7 +252,7 @@ export function createUI( { me, on } ) {
 			}
 
 			// ---- the big words
-			let w = '', sub = ''; const watching = h.watch ? `Watching ${ h.watch }${ h.others > 1 ? ( G.input.touch ? ' · tap a side to switch' : ' · click to switch' ) : '' }` : '';
+			let w = '', sub = ''; const watching = h.watch ? `Watching ${ h.watch }${ h.others > 1 ? ( padded ? ` · ${ pad.name( 'jump' ) } to switch` : G.input.touch ? ' · tap a side to switch' : ' · click to switch' ) : '' }` : '';
 			if ( h.paused && ! title ) { w = 'Paused'; sub = 'Everyone is tabbed out'; }
 			else if ( h.phase === 'ready' ) { w = h.t < 1.9 ? h.stage.name : 'Ready'; if ( S.at === 0 && G.input.touch && G.input.gyro.state === 'on' ) sub = G.input.gyro.rolls ? 'Hold the phone comfortably, then tip it to roll and steer' : 'Tip the phone to steer'; }
 			else if ( h.phase === 'play' && h.t < 0.9 ) w = 'Go!';
@@ -296,6 +299,8 @@ export function createUI( { me, on } ) {
 		}
 	};
 	void READY;
+	// (a gamepad: through the menus, and its own panel. In the lobby the sticks roll about, the D-pad works the panel)
+	ui.pads = createPadUI( { root, pad: on.pad(), shared: '#lobby', screens: [ [ '#over', '.big' ], [ '#menu', '.big' ], [ '#finder', '.big' ], [ '#results', '.big:not(.alt)' ], [ '#lobby', '.courses .on' ], [ '#title', '.big' ] ], on: { menu: ( v ) => { if ( v ) input?.unlock(); ui.menu( v ); }, reset: () => { if ( resets ) on.reset(); }, talk: ( v ) => on.talk( v ) } } );
 	$( '#menu-btn' ).addEventListener( 'click', () => ui.menu() );
 	drawSwatches();
 	return ui;

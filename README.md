@@ -15,7 +15,8 @@ layouts and sticks, without a window.
 ## Playing
 
 WASD or the arrows roll, the mouse looks: click the picture to give it the mouse, Esc to get it back. Or a gamepad's two
-sticks. A phone always shows the game wide, however it's held (`ui/sideways.js`: the game in a frame, turned a quarter; `tools/sideways.mjs` checks it), and locks it so where the browser can. On a phone or tablet two sticks appear on the screen (left rolls, right looks), with jump and boost by the right thumb
+sticks: A jumps, B or X boosts, View starts over, Start is the menu, and the D-pad or the stick with A and B goes through the menus (in the lobby the sticks roll about, so there the D-pad has the panel). The menu's **Controller** changes the buttons (`game/pad.js`, `ui/pad-ui.js`) and sets the rumble:
+the heavy motor for falls, knocks and mines, the light one while speed shakes the picture (Chrome, Edge, Safari on a Mac; not Firefox). `tools/pad.mjs` plays with a pretend one, on Linux. A phone always shows the game wide, however it's held (`ui/sideways.js`: the game in a frame, turned a quarter; `tools/sideways.mjs` checks it), and locks it so where the browser can. On a phone or tablet two sticks appear on the screen (left rolls, right looks), with jump and boost by the right thumb
 if the host allows them. R starts over (on a phone ↺, at the top): alone the whole
 level, clock and all; with others you're back at the start, and it counts as a fall. A phone goes full screen with the first
 tap (the menu has a switch; an iPhone only does from its Home Screen: Share, Add to Home Screen). The menu also has
