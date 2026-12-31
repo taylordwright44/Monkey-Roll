@@ -25,6 +25,7 @@
 //   look( id, look )                       another player changed their look
 //   direct( id, d )                        something from one player to me alone
 //   chat( id, text )                       a chat message (from a member; mine are not echoed)
+//                                          s.said: all of it, [ name, text, color ] each: everyone keeps it, whoever's host gives it to who comes in
 //   action( id, act )                      (authority) a player asks for something to happen in the world
 //   left( id )                             a player is gone
 //   owner( id, was )                       someone else is the host now (passHost, or the last one left)
@@ -49,8 +50,15 @@ export const older = ( mine, theirs ) => { if ( mine.v === theirs.v && mine.b?.i
 const TOLD_MS = 1000, UNTOLD_MS = 2500; // turned away: the line's kept open this long, or word of it may never arrive; every greeting from another version, and no word this long: that's why
 const LOST_MS = 20000; // the host gone for me but not for others, this long: it's my connection
 export const CHAT_MAX = 200;
+// how fast anyone may talk: so many at once, then one every so many ms. Kept to by who sends, and by everyone who hears them (a little looser: they arrive unevenly)
+const TALK = { most: 4, each: 2500 }, HEARD = { most: 7, each: 2000 };
 // one line of plain text (shown with textContent, never as HTML), at most CHAT_MAX characters
 const cleanChat = ( t ) => ( typeof t === 'string' ? t.replace( /[\s\u0000-\u001f\u007f]+/g, ' ' ).trim().slice( 0, CHAT_MAX ) : '' );
+
+// what's been said, as it's handed on: not more than goes in one message
+const SAID = 200, SAID_MAX = 40000;
+const cleanSaid = ( l ) => ( Array.isArray( l ) ? l.slice( - SAID ) : [] ).filter( ( q ) => Array.isArray( q ) && typeof q[ 0 ] === 'string' && cleanChat( q[ 1 ] ) ).map( ( [ who, text, color ] ) => [ cleanChat( who ).slice( 0, 24 ), cleanChat( text ), /^#[0-9a-f]{6}$/i.test( color ) ? color : '#cccccc' ] );
+const lately = ( l ) => { let n = 0, i = l.length; while ( i > 0 && ( n += JSON.stringify( l[ i - 1 ] ).length + 1 ) < SAID_MAX ) i --; return l.slice( i ); };
 
 export class Session {
 
@@ -67,7 +75,7 @@ export class Session {
 		this.code = null;
 		this.seed = null;
 		this.config = {};
-		this.members = [];
+		this.members = []; this.said = []; this.talk = new Map(); // (talk: who may say how much more just now)
 		this.status = new Map(); // id → { ready, active, seen }
 		this.pending = new Map(); // owner: id → { name, look } asking to join
 		this.banned = new Set(); // ids: kicked or banned (the same connection isn't let back in)
@@ -154,7 +162,7 @@ export class Session {
 	disconnected( id ) {
 
 		if ( this.ended ) return;
-		this.pending.delete( id ); this.strangers.delete( id ); this.tags.delete( id );
+		this.pending.delete( id ); this.strangers.delete( id ); this.tags.delete( id ); this.talk.delete( id );
 		if ( ! this.admitted ) { if ( this.greeted.has( id ) && this.behind() ) this.turned(); return; }
 		if ( id === this.ownerId && ! this.isOwner ) { this.lost = { id, at: this.now(), others: this.members.length - 2 }; this.sendAll( { t: 'lost', id } ); }
 		if ( ! this.member( id ) ) return;
@@ -194,7 +202,7 @@ export class Session {
 				this.seed = m.seed;
 				this.config = m.config;
 				this.term = m.term;
-				this.era = m.era ?? 0; this.bans = m.bans ?? [];
+				this.era = m.era ?? 0; this.bans = m.bans ?? []; this.said = cleanSaid( m.said );
 				this.authority = m.authority;
 				this.setMembers( m.members ); this.look = this.member( this.me )?.look ?? this.look;
 				for ( const mem of m.members ) if ( mem.id !== this.me ) this.status.set( mem.id, { ...m.status?.[ mem.id ], seen: this.now() } );
@@ -317,7 +325,7 @@ export class Session {
 			case 'chat': { // (members only: not someone still asking to join, nor one kicked)
 
 				const text = cleanChat( m.text );
-				if ( known && text ) this.emit( 'chat', from, text );
+				if ( known && text && ! this.tooFast( from, HEARD ) ) { this.keep( from, text ); this.emit( 'chat', from, text ); }
 				break;
 
 			}
@@ -361,7 +369,7 @@ export class Session {
 		this.members = [ ...this.members, { id, name: p.name, look: this.fit ? this.fit( p.look, this.members ) : p.look, order: this.nextOrder ++ } ];
 		this.status.set( id, { ready: false, active: false, seen: this.now() } );
 		const status = Object.fromEntries( [ ...this.status ].map( ( [ k, v ] ) => [ k, { ready: v.ready, active: v.active } ] ) );
-		this.sendTo( id, { t: 'welcome', seed: this.seed, config: this.config, members: this.members, status, term: this.term, authority: this.authority, era: this.era, bans: this.bans, snap: this.provider() } );
+		this.sendTo( id, { t: 'welcome', seed: this.seed, config: this.config, members: this.members, status, term: this.term, authority: this.authority, era: this.era, bans: this.bans, said: lately( this.said ), snap: this.provider() } );
 		this.sendAll( { t: 'roster', members: this.members } );
 		this.emit( 'roster', this.members );
 
@@ -656,12 +664,21 @@ export class Session {
 
 	}
 
-	// a chat message to everyone; returns what was sent ('' if nothing)
+	/** ms till they may say something more; 0: now, and that's counted */
+	tooFast( id, { most, each } ) {
+
+		const now = this.now(), b = this.talk.get( id ) ?? { left: most, at: now }; b.left = Math.min( most, b.left + ( now - b.at ) / each ); b.at = now; this.talk.set( id, b );
+		if ( b.left < 1 ) return this.wait = Math.ceil( ( 1 - b.left ) * each ); b.left --; return this.wait = 0;
+
+	}
+	keep( id, text ) { const m = this.member( id ); this.said = [ ...this.said, ...cleanSaid( [ [ String( m?.name ?? '?' ), text, m?.look?.color ] ] ) ].slice( - SAID ); }
+
+	// a chat message to everyone; returns what was sent ('' if nothing; too fast: s.wait, ms)
 	chat( text ) {
 
 		text = cleanChat( text );
-		if ( ! text || ! this.admitted || this.ended ) return '';
-		this.sendAll( { t: 'chat', text } );
+		if ( ! text || ! this.admitted || this.ended || this.tooFast( this.me, TALK ) ) return '';
+		this.sendAll( { t: 'chat', text } ); this.keep( this.me, text );
 		return text;
 
 	}

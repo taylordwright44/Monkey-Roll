@@ -6,6 +6,7 @@ import { CHARACTERS } from '../game/characters.js';
 import { USUAL } from '../game/tilt.js';
 import { controlsIcon } from './controls.js';
 import { createChatLog } from './chatlog.js';
+import { createChatBox } from './chatbox.js';
 import { createFinderPanel } from './finder.js';
 import { createPadUI } from './pad-ui.js';
 import { COLORS } from '../game/colors.js';
@@ -104,24 +105,7 @@ export function createUI( { me, on } ) {
 	for ( const t of [ 'pointerup', 'pointercancel', 'lostpointercapture' ] ) talk.addEventListener( t, () => on.talk( false ) );
 
 	// ---- chat
-	const log = $( '#chat .log' ), line = $( '#chat input' ), kept = createChatLog( { saved, save } );
-	// (closed: the last few words, fading. Open, to type: all of it, to scroll through; it keeps to the newest unless scrolled up from there)
-	const newest = () => { log.scrollTop = log.scrollHeight; }, atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 24, isOpen = () => ! line.hidden;
-	const openChat = ( v ) => { if ( v === isOpen() ) return; line.hidden = ! v; $( '#chat' ).classList.toggle( 'open', v ); newest(); if ( v ) line.focus(); else line.blur(); };
-	new ResizeObserver( () => { if ( ! isOpen() ) newest(); } ).observe( log );
-	const put = ( who, text, color, old ) => {
-
-		const stay = isOpen() && ! atEnd(), d = document.createElement( 'div' ); d.classList.toggle( 'old', !! old );
-		if ( who ) { const n = document.createElement( 'b' ); n.style.color = safe( color ); n.textContent = who + ' '; d.append( n ); }
-		d.append( text ); log.append( d ); while ( log.children.length > kept.KEPT ) log.firstChild.remove();
-		if ( ! stay ) newest(); if ( ! old ) setTimeout( () => d.classList.add( 'old' ), 9000 );
-
-	};
-	log.addEventListener( 'mousedown', ( e ) => { if ( input?.touch ) e.preventDefault(); } ); // (a thumb on it doesn't close it)
-	addEventListener( 'wheel', ( e ) => { if ( isOpen() && ! log.contains( e.target ) ) log.scrollTop += e.deltaY; }, { passive: true } ); // (the mouse may be held)
-	addEventListener( 'pointerdown', ( e ) => { if ( isOpen() && ! e.target.closest?.( '#chat, #chat-btn' ) ) openChat( false ); } );
-	const say = ( who, text, color = '#fff' ) => { put( who, text, color ); kept.add( who, text, color ); };
-	line.addEventListener( 'keydown', ( e ) => { e.stopPropagation(); if ( e.key === 'Enter' ) { if ( line.value.trim() ) on.chat( line.value ); line.value = ''; } if ( e.key === 'Enter' || e.key === 'Escape' ) openChat( false ); const by = { ArrowUp: - 40, ArrowDown: 40, PageUp: - 200, PageDown: 200 }[ e.key ]; if ( by ) { log.scrollTop += by; e.preventDefault(); } } );
+	const chat = createChatBox( { root, kept: createChatLog( { saved, save } ), send: ( t ) => on.chat( t ), touch: () => !! input?.touch } ), { say, open: openChat } = chat;
 	addEventListener( 'keydown', ( e ) => {
 
 		if ( e.target.closest?.( 'input, textarea, select' ) ) return;
@@ -133,7 +117,6 @@ export function createUI( { me, on } ) {
 	} );
 
 	$( '#chat-btn' ).addEventListener( 'click', () => openChat( true ) );
-	line.addEventListener( 'blur', () => { if ( input?.touch ) openChat( false ); } );
 	$( '#unfold' ).addEventListener( 'click', () => { folded = false; } );
 
 	let justFreed = false;
@@ -158,7 +141,7 @@ export function createUI( { me, on } ) {
 		finder,
 		say,
 		/** in a game: the chat it had, if this browser was in it before */
-		chatOf( code ) { log.innerHTML = ''; for ( const l of kept.open( code ) ) put( ...l, true ); },
+		chatOf: chat.of,
 		toast( text ) { const d = document.createElement( 'div' ); d.textContent = text; $( '#toasts' ).append( d ); setTimeout( () => d.remove(), 3500 ); },
 		status( text ) { $( '#title .status' ).textContent = text; }, reload() { const b = document.createElement( 'button' ); b.dataset.a = 'reload'; b.textContent = 'Reload'; $( '#title .status' ).append( ' ', b ); },
 		busy( b ) { for ( const x of root.querySelectorAll( '#title button' ) ) x.disabled = b; },
@@ -172,7 +155,7 @@ export function createUI( { me, on } ) {
 		update( G ) {
 
 			const h = G.hud, S = G.M.state, title = h.phase === 'title', pad = G.input.pad, padded = pad.using;
-			if ( titleOn !== title ) { titleOn = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).hidden = false; $( '#menu-btn' ).textContent = title ? '⚙️' : '☰'; $( '#menu-btn' ).ariaLabel = title ? 'Settings' : 'Menu'; $( '#menu h2' ).textContent = title ? 'Settings' : 'Paused?'; $( '#menu [data-a=resume]' ).textContent = title ? 'Done' : 'Back to the game'; $( '#menu h2 + .note' ).hidden = $( '#menu [data-a=leave]' ).hidden = title; $( '#chat' ).hidden = title; if ( title ) { log.innerHTML = ''; $( '#asks' ).innerHTML = ''; } }
+			if ( titleOn !== title ) { titleOn = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).hidden = false; $( '#menu-btn' ).textContent = title ? '⚙️' : '☰'; $( '#menu-btn' ).ariaLabel = title ? 'Settings' : 'Menu'; $( '#menu h2' ).textContent = title ? 'Settings' : 'Paused?'; $( '#menu [data-a=resume]' ).textContent = title ? 'Done' : 'Back to the game'; $( '#menu h2 + .note' ).hidden = $( '#menu [data-a=leave]' ).hidden = title; $( '#chat' ).hidden = title; if ( title ) { chat.of( null ); $( '#asks' ).innerHTML = ''; } }
 			const list = people( G ), by = new Map( list.map( ( p ) => [ p.id, p ] ) ), host = isHost( G );
 			root.classList.toggle( 'host', host );
 			$( '#menu h2 + .note' ).textContent = G.net ? 'The others play on.' : 'The clock keeps going.';

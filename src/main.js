@@ -59,7 +59,7 @@ try {
 	const transport = () => ( q.get( 't' ) === 'loop' ? new LoopbackTransport( { lag: + ( q.get( 'lag' ) ?? 0 ) } ) : new NetlibTransport() );
 	const enter = ( s ) => {
 
-		online = s; s.fit = ownColor; ui.chatOf( s.code );
+		online = s; s.fit = ownColor; ui.chatOf( s.code, s.said );
 		// (someone had my colour: the host gave me another, for this game; the one I like stays saved)
 		const mine = s.member( s.me )?.look?.color, other = COLORS.includes( mine ) && mine !== me.color;
 		if ( other ) { me.color = mine; ui.redraw(); }
@@ -168,7 +168,7 @@ try {
 		leave() { ui.menu( false ); if ( online ) online.leave(); else { G.stopped(); G.M.start( { ...G.M.full(), phase: 'lobby', players: {}, taken: {}, n: state().n + 1 } ); G.M.stop(); } },
 		end() { ui.menu( false ); online?.end(); },
 		title() { location.assign( location.pathname + ( outerPage() ? '?in=1' : '' ) ); },
-		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },
+		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); return t || ! online ? 0 : online.wait; },
 		leans( v ) { G.cam.leans = v; save( 'leans', v ); },
 		rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); },
 		music( v ) { music.volume = v; save( 'music', v ); },

@@ -107,7 +107,7 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 #tags span { position: absolute; left: 0; top: 0; background: rgba(20, 33, 61, .72); color: #fff; border: 2px solid; border-radius: 99px; padding: 1px 10px; font-size: 13px; white-space: nowrap; will-change: transform; }
 #chat { position: absolute; left: 20px; bottom: 50px; width: min(360px, 60vw); display: grid; gap: 8px; }
 #lobby:not([hidden]) ~ #chat { left: 390px; }
-#chat .log div { color: #fff; text-shadow: 0 1px 2px var(--ink), 0 0 3px var(--ink); transition: opacity .5s; overflow-wrap: anywhere; user-select: text; } #chat .old { opacity: 0; }
+#chat .line { color: #fff; text-shadow: 0 1px 2px var(--ink), 0 0 3px var(--ink); transition: opacity .5s; overflow-wrap: anywhere; user-select: text; } #chat .old { opacity: 0; }
 #asks { position: absolute; right: 18px; top: 74px; display: grid; gap: 8px; } #asks > div { background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; } #asks button { padding: 4px 10px; box-shadow: none; }
 #toasts { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); display: grid; gap: 6px; } #toasts div { background: var(--ink); color: #fff; border-radius: 99px; padding: 8px 16px; }
 #reset-btn { position: absolute; width: 44px; height: 44px; padding: 0; background: var(--paper); box-shadow: none; font-size: 22px; line-height: 1; touch-action: manipulation; }
@@ -185,10 +185,10 @@ body:has(#results:not([hidden])) #tags { visibility: hidden; } /* (the names ove
 
 /* the chat: closed, its last few words; open, all of it, to scroll through */
 #chat .log { max-height: 170px; overflow: hidden; } #chat.open { z-index: 6; }
-#chat.open .log { max-height: min(40vh, 320px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto; touch-action: pan-y; padding: 8px 12px; border-radius: 14px; background: rgba(20, 33, 61, .88); } #chat.open .old { opacity: 1; }
-.touch #lobby:not([hidden]) ~ #chat.open { display: grid; } .touch #chat.open .log { position: fixed; left: 12px; right: 12px; top: calc(116px + var(--safe-top, env(safe-area-inset-top))); max-height: 28vh; }
+#chat.open .log { position: relative; box-sizing: border-box; height: min(40vh, 320px); max-height: none; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto; touch-action: pan-y; padding: 8px 12px; border-radius: 14px; background: rgba(20, 33, 61, .88); } #chat.open .old { opacity: 1; }
+.touch #lobby:not([hidden]) ~ #chat.open { display: grid; } .touch #chat.open .log { position: fixed; left: 12px; right: 12px; top: calc(116px + var(--safe-top, env(safe-area-inset-top))); height: 28vh; }
 @media (max-width: 700px) { #lobby:not([hidden]) ~ #chat.open { display: grid; left: 20px; } }
-@media (max-height: 480px) { .touch #chat.open input { top: 8px; } .touch #chat.open .log { top: 58px; max-height: 38vh; } }
+@media (max-height: 480px) { .touch #chat.open input { top: 8px; } .touch #chat.open .log { top: 58px; height: 38vh; } }
 
 /* the sticks put away for tilting: jump where the right one was, and boost where the left one was, for the thumbs that are there anyway */
 .touch.bare-right #powers [data-p=jump], .touch.bare-left #powers [data-p=boost] { width: 112px; height: 112px; font-size: 19px; bottom: calc(28px + var(--safe-bottom, env(safe-area-inset-bottom))); }
@@ -220,3 +220,7 @@ body.pad :is(button, select, input):focus { outline: 5px solid var(--sky); outli
 #pads ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } #pads li { display: grid; grid-template-columns: 1fr 128px 128px; align-items: center; gap: 8px; }
 #pads li button { box-shadow: none; background: #fff; padding: 6px 4px; font-size: 13px; min-height: 36px; } #pads li .none { opacity: .55; } #pads li .ask { background: var(--sun); } #pads .row { display: flex; justify-content: space-between; align-items: center; gap: 14px; } #pads label { display: flex; justify-content: space-between; align-items: center; gap: 14px; } #pads input { padding: 0; border: 0; accent-color: var(--sky); }
 @media (max-width: 480px) { #pads li { grid-template-columns: 1fr 88px 88px; } }
+/* open: what's out of sight is skipped; nothing said yet; more below, while scrolled up */
+#chat.open .line { content-visibility: auto; contain-intrinsic-size: auto 1.35em; } #chat.open .lines:empty::before { content: 'No messages yet'; color: rgba(255, 255, 255, .65); }
+#chat .more { display: none; } #chat.open .more:not([hidden]) { display: block; position: sticky; bottom: 0; margin: 6px auto 0; padding: 3px 12px; font-size: 13px; box-shadow: none; pointer-events: auto; }
+#chat .slow[hidden] { display: none; } #chat .slow { justify-self: start; padding: 3px 12px; border-radius: 99px; background: rgba(20, 33, 61, .88); color: #fff; } .touch #chat.open .slow { position: fixed; left: 12px; top: calc(4px + var(--safe-top, env(safe-area-inset-top))); z-index: 7; }

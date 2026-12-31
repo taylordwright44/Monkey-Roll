@@ -409,3 +409,20 @@ test( 'another build: known even if the host\'s word never arrives; not from oth
 	E.s.receive( 'X', 'reliable', JSON.stringify( { t: 'hello', name: 'X', v: 1, b: { id: 'x', time: 1 }, in: false } ) ); E.s.tick(); clock += 9000; E.s.tick(); assert.equal( E.denied, undefined ); A.s.accept( 'E' ); hub.flush(); assert.ok( E.s.admitted );
 
 } );
+test( 'the chat so far: given to who comes in, by whoever\'s host by then; not too much of it; nothing odd in it', async () => {
+
+	const hub = new Hub(), A = player( hub, 'A' ), all = async ( n ) => { const p = player( hub, n ); p.wire( await Session.join( { transport: p.t, code: 'CODE', name: n, look: { color: '#112233' }, now, visibility: p.visibility } ) ); hub.flush(); p.s.setReady(); hub.flush(); return p; };
+	A.wire( await Session.host( { transport: A.t, name: 'A', look: { color: '#aabbcc' }, seed: 1, now, visibility: A.visibility } ) ); A.s.setReady(); A.s.chat( 'alone' ); const B = await all( 'B' ); assert.deepEqual( B.s.said, [ [ 'A', 'alone', '#aabbcc' ] ] );
+	B.s.chat( 'hi <b>' ); hub.flush(); const so = [ [ 'A', 'alone', '#aabbcc' ], [ 'B', 'hi <b>', '#112233' ] ]; assert.deepEqual( A.s.said, so ); assert.deepEqual( B.s.said, so );
+	A.s.passHost( 'B' ); hub.flush(); assert.ok( B.s.isOwner ); A.s.leave(); hub.flush(); const C = await all( 'C' ); assert.deepEqual( C.s.said, so, 'from the new host, who was given some of it' );
+	for ( let i = 0; i < 260; i ++ ) { clock += 3000; B.s.chat( i + ' ' + 'x'.repeat( 190 ) ); hub.flush(); } const D = await all( 'D' ); assert.ok( D.s.said.length > 100 && D.s.said.length < 201 && D.s.said.at( - 1 )[ 1 ].startsWith( '259 ' ) && JSON.stringify( D.s.said ).length < 41000 );
+
+} );
+test( 'chat: a few at once, then one now and then; whoever sends more anyway isn\'t heard', async () => {
+
+	const hub = new Hub(), A = player( hub, 'A' ), B = player( hub, 'B' ), got = []; A.wire( await Session.host( { transport: A.t, name: 'A', seed: 1, now, visibility: A.visibility } ) ); A.s.setReady(); B.wire( await Session.join( { transport: B.t, code: 'CODE', name: 'B', now, visibility: B.visibility } ) ); hub.flush();
+	A.s.on( 'chat', ( id, t ) => got.push( t ) ); const say = ( n ) => { const l = Array.from( { length: n }, ( _, i ) => B.s.chat( 'm' + i ) ).filter( Boolean ).length; hub.flush(); return l; };
+	assert.equal( say( 10 ), 4 ); assert.ok( B.s.wait > 2000 && B.s.wait <= 2500 ); clock += 2500; assert.equal( say( 5 ), 1 ); clock += 60000; assert.equal( say( 9 ), 4 ); hub.flush(); assert.equal( got.length, 9 );
+	clock += 60000; got.length = 0; for ( let i = 0; i < 100; i ++ ) B.s.sendAll( { t: 'chat', text: 'y'.repeat( 9000 ) } ); hub.flush(); assert.equal( got.length, 7 ); assert.equal( got[ 0 ].length, 200 ); assert.equal( A.s.chat( 'fine' ), 'fine', 'others can still talk' );
+
+} );
