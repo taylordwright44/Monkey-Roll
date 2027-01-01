@@ -9,7 +9,7 @@ import { createChatLog } from './chatlog.js';
 import { createChatBox } from './chatbox.js';
 import { createFinderPanel } from './finder.js';
 import { createPadUI } from './pad-ui.js';
-import { COLORS } from '../game/colors.js';
+import { COLORS, PAINTS } from '../game/colors.js';
 import { MUSIC } from '../game/music.js';
 import { READY, RESULTS, MIX, COUNTS, LIVES } from '../game/match.js';
 
@@ -17,6 +17,8 @@ const esc = ( s ) => String( s ).replace( /[&<>"']/g, ( c ) => `&#${ c.charCodeA
 const safe = ( c ) => ( /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? c : '#cccccc' );
 const secs = ( t ) => t.toFixed( 2 );
 const nth = ( n ) => n + ( [ 'th', 'st', 'nd', 'rd' ][ n % 100 >> 3 ^ 1 && n % 10 ] || 'th' );
+
+const NAMES = Object.fromEntries( [ 'Red', 'Blue', 'Yellow', 'Green', 'Purple', 'Orange', 'Teal', 'Pink', 'Lime', 'White', 'Navy', 'Brown', 'Cream', 'Gray', 'Charcoal' ].map( ( n, i ) => [ PAINTS[ i ], n ] ) );
 
 export function createUI( { me, on } ) {
 
@@ -27,7 +29,7 @@ export function createUI( { me, on } ) {
 	root.innerHTML = `
 	<section id="title" hidden>
 		<h1>${ esc( GAME_NAME ).replace( ' ', ' <br>' ) }</h1>
-		<div class="who"><div class="name"><input id="pname"maxlength="18" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"><div class="picks"></div></div><div class="swatches"></div></div>
+		<div class="who"><div class="name"><input id="pname"maxlength="18" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"><div class="picks"></div></div><button class="alt tuner" data-a="garage">Customize</button></div>
 		<div class="go"><button class="big" data-a="solo">Play solo</button><button class="big alt" data-a="host">Host a game</button><button data-a="quick">Quick game</button><button class="alt" data-a="find">Find a game</button></div>
 		<form class="join"><input id="code" maxlength="8" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Game code"><button class="alt">Join</button></form>
 		<p class="status" role="status"></p>
@@ -68,19 +70,24 @@ export function createUI( { me, on } ) {
 		<button data-a="usual" class="alt">Reset control sliders</button>
 		<label>Speed effects <select id="rush"><option value="1">On</option><option value="0">Off</option></select></label>
 		<button data-a="skip" class="alt host">Skip this stage</button><button data-a="lobby" class="alt host">Back to the lobby</button><button data-a="leave" class="alt">Leave</button><button data-a="end" class="alt">End the game for everyone</button></div></section>
+	<section id="garage" hidden></section>
 	<section id="over" hidden><div class="card"><h2>That's all</h2><p></p><button class="big" data-a="title">Back to the title</button></div></section>`;
 	document.body.append( root );
 	const $ = ( s ) => root.querySelector( s );
-	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( ! a || a.disabled ) return; if ( a.dataset.a === 'usual' ) return; if ( a.dataset.a === 'find' ) { finder.open(); return; } if ( a.dataset.a === 'fold' ) folded = true; else if ( a.dataset.a === 'manage' ) managed = managed === a.dataset.v ? null : a.dataset.v; else { if ( [ 'kick', 'ban', 'pass' ].includes( a.dataset.a ) ) managed = null; on[ a.dataset.a ]?.( a.dataset.v, a ); } } );
+	root.addEventListener( 'click', ( e ) => { const a = e.target.closest( '[data-a]' ); if ( ! a || a.disabled ) return; if ( a.dataset.a === 'usual' ) return; if ( a.dataset.a === 'find' ) { finder.open(); return; } if ( a.dataset.a === 'tab' ) { tab = + a.dataset.v; return; } if ( a.dataset.a === 'garage' ) { garage = ! garage; a.blur(); return; } if ( a.dataset.a === 'fold' ) folded = true; else if ( a.dataset.a === 'manage' ) managed = managed === a.dataset.v ? null : a.dataset.v; else { if ( [ 'kick', 'ban', 'pass' ].includes( a.dataset.a ) ) managed = null; on[ a.dataset.a ]?.( a.dataset.v, a ); } } );
 	for ( const b of root.querySelectorAll( '#powers button' ) ) b.addEventListener( 'pointerdown', ( e ) => { e.preventDefault(); input?.press( b.dataset.p ); } );
 
 	const name = $( '#pname' ), code = $( '#code' );
 	name.value = me.name ?? '';
 	name.addEventListener( 'change', () => { me.name = name.value.trim(); save( 'name', me.name ); } );
 	$( '.join' ).addEventListener( 'submit', ( e ) => { e.preventDefault(); on.join( code.value ); } );
-	const swatches = () => COLORS.map( ( c ) => `<button data-a="color" data-v="${ c }" style="--c:${ c }" class="${ c === me.color ? 'on' : '' }" aria-label="ball colour ${ c }"></button>` ).join( '' );
+	// ---- how they look: their character and its colours, their ball and its bumpers ( null: as it comes; the ball's own colour is nobody else's )
+	let garage = false, tab = 0;
+	const paints = ( name, part, bare = null ) => { const own = part === 'color', now = own || part === 'trim' ? me[ part ] : me.dyes[ me.character ][ part ], one = ( c, label, more ) => `<button data-a="${ own ? 'color' : 'dye' }" data-v="${ own ? c : `${ part },${ c ?? '' }` }" class="${ c === now ? 'on' : '' }${ c ? '' : ' bare' }" aria-pressed="${ c === now }" aria-label="${ name }: ${ label }" title="${ label }" ${ more }></button>`; return `<div class="paints"><b>${ name }</b><div class="swatches">${ bare ? one( null, bare, '' ) : '' }${ ( own ? COLORS : PAINTS ).map( ( c ) => one( c, NAMES[ c ], `style="--c:${ c }"` ) ).join( '' ) }</div></div>`; };
+	const wardrobe = () => `<div class="card"><h2>Customize</h2><div class="tabs" role="tablist">${ [ 'Character', 'Ball' ].map( ( n, i ) => `<button role="tab" data-a="tab" data-v="${ i }" class="${ tab === i ? 'on' : '' }" aria-selected="${ tab === i }">${ n }</button>` ).join( '' ) }</div><div class="body" data-tab="${ tab }">${ tab === 0 ? `<div class="picks">${ picks() }</div>${ CHARACTERS[ me.character ].fur.map( ( [ part, n ] ) => paints( n, part, 'Natural' ) ).join( '' ) }` : paints( 'Ball', 'color' ) + paints( 'Bumpers', 'trim', 'Same as the ball' ) }</div><button class="big" data-a="garage">Done</button></div>`;
+	let garageHtml = ''; const drawGarage = () => { const el = $( '#garage' ); el.hidden = ! garage; if ( ! garage ) return; const h = wardrobe(); if ( h === garageHtml ) return; garageHtml = h; const body = el.querySelector( '.body' ), at = body?.dataset.tab === `${ tab }` ? body.scrollTop : 0; el.innerHTML = h; el.querySelector( '.body' ).scrollTop = at; };
 	const picks = () => Object.entries( CHARACTERS ).map( ( [ id, c ] ) => `<button data-a="character" data-v="${ id }" class="${ id === me.character ? 'on' : '' }" aria-pressed="${ id === me.character }" title="${ c.name }"><img src="${ import.meta.env.BASE_URL }models/${ id }.webp" alt=""><span>${ c.name }</span></button>` ).join( '' );
-	const drawSwatches = () => { $( '#title .swatches' ).innerHTML = swatches(); $( '#title .picks' ).innerHTML = picks(); lobbyHtml = ''; };
+	const drawSwatches = () => { $( '#title .picks' ).innerHTML = picks(); lobbyHtml = ''; };
 	$( '#music' ).value = saved( 'music', MUSIC ); $( '#music' ).addEventListener( 'input', ( e ) => on.music( + e.target.value ) );
 	$( '#vol' ).value = saved( 'volume', 0.6 ); $( '#vol' ).addEventListener( 'input', ( e ) => on.volume( + e.target.value ) );
 	$( '#res' ).value = String( saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) ); $( '#res' ).addEventListener( 'change', ( e ) => on.scale( + e.target.value ) );
@@ -112,6 +119,7 @@ export function createUI( { me, on } ) {
 		if ( ! on.online() && ! e.repeat && ! e.ctrlKey && ! e.metaKey && $( '#menu' ).hidden && ! e.target.closest?.( 'button' ) && ( e.key === 'Enter' || e.code === 'KeyR' ) ) $( `#results:not([hidden]) [data-a=${ e.key === 'Enter' ? 'next' : 'again' }]` )?.click(); // (alone: Enter for the next, R for the same again)
 		if ( e.code === 'KeyR' && ! e.repeat && ! e.ctrlKey && ! e.metaKey && ! e.altKey && resets ) on.reset();
 		if ( e.key === 'Enter' && on.online() && ! e.target.closest?.( 'button' ) ) { openChat( true ); e.preventDefault(); }
+		if ( e.key === 'Escape' && garage ) { garage = false; return; }
 		if ( e.key === 'Escape' && ! e.repeat && ! justFreed && ( $( '#title' ).hidden || ! $( '#menu' ).hidden ) && $( '#over' ).hidden ) ui.menu();
 
 	} );
@@ -154,6 +162,8 @@ export function createUI( { me, on } ) {
 		ask( who, yes, no ) { const d = document.createElement( 'div' ); d.innerHTML = '<span></span><button>Let in</button><button class="alt">No</button>'; d.firstChild.textContent = `${ who } wants to join`; const [ a, b ] = d.querySelectorAll( 'button' ); a.onclick = () => { yes(); d.remove(); }; b.onclick = () => { no(); d.remove(); }; $( '#asks' ).append( d ); },
 		update( G ) {
 
+			if ( G.hud.phase !== 'title' && G.hud.phase !== 'lobby' ) garage = false; G.dressing = garage; drawGarage();
+
 			const h = G.hud, S = G.M.state, title = h.phase === 'title', pad = G.input.pad, padded = pad.using;
 			if ( titleOn !== title ) { titleOn = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).hidden = false; $( '#menu-btn' ).textContent = title ? '⚙️' : '☰'; $( '#menu-btn' ).ariaLabel = title ? 'Settings' : 'Menu'; $( '#menu h2' ).textContent = title ? 'Settings' : 'Paused?'; $( '#menu [data-a=resume]' ).textContent = title ? 'Done' : 'Back to the game'; $( '#menu h2 + .note' ).hidden = $( '#menu [data-a=leave]' ).hidden = title; $( '#chat' ).hidden = title; if ( title ) { chat.of( null ); $( '#asks' ).innerHTML = ''; } }
 			const list = people( G ), by = new Map( list.map( ( p ) => [ p.id, p ] ) ), host = isHost( G );
@@ -176,7 +186,7 @@ export function createUI( { me, on } ) {
 				${ s ? `<div class="code"><small>Game code</small><b>${ esc( s.code ) }</b><button class="alt" data-a="copy">Copy invite link</button></div>` : '<h2>Solo</h2>' }
 				${ s ? `<ul class="players">${ peopleHtml( list, s, true ) }</ul><small class="count">${ list.length } of ${ MAX_PLAYERS } players</small>` : '' }
 				${ s ? `<div class="row"><span>Public: anyone can find and join</span><button role="switch" aria-checked="${ !! s.config.public }" aria-label="Public: anyone can find and join" class="switch ${ s.config.public ? 'on' : '' }" data-a="pub" ${ dis }><i></i></button></div>${ s.isOwner && s.config.public ? '<label class="row"><span>Listed as</span><input id="room" maxlength="24" autocomplete="off" spellcheck="false"></label>' : '' }` : '' }
-				<div class="picks">${ picks() }</div><div class="swatches">${ swatches() }</div>
+				<div class="picks">${ picks() }</div><button class="alt tuner" data-a="garage">Customize</button>
 				<h3>Course</h3><div class="courses">${ COURSES.map( ( c, i ) => `<button data-a="course" data-v="${ i }" ${ dis } class="${ c.theme } ${ i === S.pick ? 'on' : '' }"><b>${ c.name }</b><small>${ c.level } · ${ c.stages.length } stages</small></button>` ).join( '' ) }<button data-a="course" data-v="${ MIX }" ${ dis } class="mix ${ S.pick === MIX ? 'on' : '' }"><b>Random mix</b><small>Any stage, any order</small></button></div>
 				${ S.pick === MIX ? seg( 'How many stages', 'count', o.count, COUNTS.map( ( n ) => [ n, n || 'All' ] ) ) : seg( 'Play', 'level', S.only, [ [ - 1, 'Whole course' ], [ Math.max( 0, S.only ), 'Just one level' ] ] ) }
 				${ S.pick !== MIX && S.only >= 0 ? `<div class="levels">${ COURSES[ S.pick ].stages.map( ( q, i ) => `<button data-a="level" data-v="${ i }" ${ dis } class="${ i === S.only ? 'on' : '' }" aria-pressed="${ i === S.only }"><small>${ i + 1 }</small>${ esc( q.name ) }</button>` ).join( '' ) }</div>` : '' }
@@ -283,7 +293,7 @@ export function createUI( { me, on } ) {
 	};
 	void READY;
 	// (a gamepad: through the menus, and its own panel. In the lobby the sticks roll about, the D-pad works the panel)
-	ui.pads = createPadUI( { root, pad: on.pad(), shared: '#lobby', screens: [ [ '#over', '.big' ], [ '#menu', '.big' ], [ '#finder', '.big' ], [ '#results', '.big:not(.alt)' ], [ '#lobby', '.courses .on' ], [ '#title', '.big' ] ], on: { menu: ( v ) => { if ( v ) input?.unlock(); ui.menu( v ); }, reset: () => { if ( resets ) on.reset(); }, talk: ( v ) => on.talk( v ) } } );
+	ui.pads = createPadUI( { root, pad: on.pad(), shared: '#lobby', screens: [ [ '#over', '.big' ], [ '#menu', '.big' ], [ '#finder', '.big' ], [ '#garage', '.tabs .on' ], [ '#results', '.big:not(.alt)' ], [ '#lobby', '.courses .on' ], [ '#title', '.big' ] ], on: { menu: ( v ) => { if ( v ) input?.unlock(); ui.menu( v ); }, reset: () => { if ( resets ) on.reset(); }, talk: ( v ) => on.talk( v ) } } );
 	$( '#menu-btn' ).addEventListener( 'click', () => ui.menu() );
 	drawSwatches();
 	return ui;

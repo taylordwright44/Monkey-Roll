@@ -101,8 +101,14 @@ bananas). Each banana can be taken once. Once someone's in, the rest have at mos
 
 ## The models
 
-`public/models` is made by `tools/make-models.mjs` from two character packs made for this game: the monkey, the snailcat and
-the ball they share. Meshes are packed with Draco and pictures are KTX2, which stay compressed on the graphics card; anything
-added should be too (`npm test` checks). three's decoders are copied next to a build by `vite.config.js`. **Who made the packs,
-and on what terms, isn't recorded here yet.** Another character with the same eight animations: add it to
-`game/characters.js`. Which animation plays when: `render/moves.js`.
+The monkey and Snailcat are drawn by code: `render/creatures.js`, smooth shapes in flat colours with their faces painted on by
+sums, which is why any part of them can take another colour cleanly (which parts: `fur` in `game/characters.js`; who chose what:
+`game/looks.js`). They hang on the bones of the models they had at first and move by those models' eight animations, kept as whole
+numbers in `render/clips.js` (made by `tools/make-moves.mjs`, which takes the old models out of this repository's past). Which
+animation plays when: `render/moves.js`. On the dev server, `tools/creatures.html` shows them by themselves, and
+`tools/portraits.mjs` makes their small pictures for the menus. Another character: shapes in `creatures.js`, moves in `clips.js`,
+and a line in `game/characters.js`.
+
+The ball, `public/models/ball.glb`, is made by `tools/make-models.mjs`. Meshes are packed with Draco, and pictures, if any, should be
+KTX2, which stay compressed on the graphics card (`npm test` checks). three's decoders are copied next to a build by
+`vite.config.js`. **Who made the packs the ball and the animations come from, and on what terms, isn't recorded here yet.**

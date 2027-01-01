@@ -33,11 +33,14 @@ const GRADIENT = ( () => {
 
 } )();
 
-export function toon( { colorNode = null, color = 0xffffff, rim = 0.3, ...o } = {} ) {
+// (for who's drawn close to: from light to shade little by little)
+const ease = ( t ) => { const k = Math.min( 1, Math.max( 0, ( t - 0.36 ) / 0.42 ) ); return k * k * ( 3 - 2 * k ); }, SOFT = ( () => { const n = 256, data = new Uint8Array( n * 4 ); for ( let i = 0; i < n; i ++ ) { const v = 255 * ( SHADE + ( 1 - SHADE ) * ease( i / ( n - 1 ) ) ); data.set( [ v, v, v, 255 ], i * 4 ); } const t = new THREE.DataTexture( data, n, 1 ); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; } )();
 
-	const m = new THREE.MeshToonNodeMaterial( { color, gradientMap: GRADIENT, ...o } );
+export function toon( { colorNode = null, color = 0xffffff, rim = 0.3, soft = false, ...o } = {} ) {
+
+	const m = new THREE.MeshToonNodeMaterial( { color, gradientMap: soft ? SOFT : GRADIENT, ...o } );
 	if ( colorNode ) m.colorNode = colorNode;
-	m.receivedShadowNode = ( s ) => mix( float( SHADE ).div( mix( float( SHADE ), float( 1 ), dot( normalWorld, U.sunDir ).sub( 0.14 ).div( 0.1 ).clamp( 0, 1 ) ) ), float( 1 ), s ); // (times the ramp above: SHADE)
+	m.receivedShadowNode = ( s ) => mix( float( SHADE ).div( mix( float( SHADE ), float( 1 ), soft ? smoothstep( 0.36, 0.78, dot( normalWorld, U.sunDir ).mul( 0.5 ).add( 0.5 ) ) : dot( normalWorld, U.sunDir ).sub( 0.14 ).div( 0.1 ).clamp( 0, 1 ) ) ), float( 1 ), s ); // (times the ramp above: SHADE)
 	const edge = pow( float( 1 ).sub( max( dot( normalView, positionViewDirection ), 0 ) ), 3 );
 	m.emissiveNode = U.sunCol.mul( edge.mul( smoothstep( - 0.2, 0.6, dot( normalWorld, U.sunDir ) ) ).mul( rim ) );
 	return m;

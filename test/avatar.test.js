@@ -1,4 +1,4 @@
-// The monkey in its ball: the models as shipped, its animations picked by what the ball does, and always inside the glass
+// Who's in the ball: drawn, their animations picked by what the ball does, and always inside the glass
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,6 +9,9 @@ import { KHRDracoMeshCompression, KHRTextureBasisu } from '@gltf-transform/exten
 import draco3d from 'draco3dgltf';
 import { CHARACTERS } from '../src/game/characters.js';
 import { createMoves, ACT } from '../src/render/moves.js';
+import { createCreature } from '../src/render/creatures.js';
+import { PAINTS } from '../src/game/colors.js';
+import { heardLook, lookOf, readLooks } from '../src/game/looks.js';
 import { R } from '../src/game/physics.js';
 
 // (node has no pictures and no workers: unpacked here, the model without its own)
@@ -24,20 +27,20 @@ test( 'the ball\'s three parts, as big as the ball that rolls', async () => {
 	for ( const r of Object.values( names ) ) assert.ok( r < R * 1.05, JSON.stringify( names ) );
 
 } );
-for ( const [ id, who ] of Object.entries( CHARACTERS ) ) test( `${ id }: the monkey: each thing it does has its animation, and it stays in the ball`, async () => {
+for ( const [ id, who ] of Object.entries( CHARACTERS ) ) test( `${ id }: each thing it does has its animation, and it stays in the ball`, () => {
 
-	const m = await load( id ), body = m.scene, moves = createMoves( body, m.animations, who.once ), v = new THREE.Vector3();
-	let mesh; body.traverse( ( o ) => { if ( o.isSkinnedMesh ) mesh = o; } ); body.scale.setScalar( SCALE ); body.position.y = who.feet * SCALE;
-	const N = mesh.geometry.attributes.position.count, far = {};
+	const m = createCreature( id ), body = m.root, moves = createMoves( body, m.clips, who.once ), v = new THREE.Vector3();
+	body.scale.setScalar( SCALE ); body.position.y = who.feet * SCALE;
+	const far = {};
 	const go = ( st, s, name, act ) => {
 
 		if ( act ) moves.play( act );
 		for ( let t = 0; t < s; t += 1 / 60 ) {
 
-			moves.update( { ground: true, ...st }, 1 / 60 );
+			moves.update( { ground: true, ...st }, 1 / 60 ); m.update( { now: moves.now, quick: Math.min( 1, ( st.speed ?? 0 ) / 16 ), g: st.ground ?? true, boost: st.boost }, 1 / 60 );
 			if ( Math.round( t * 60 ) % 6 ) continue;
-			body.updateMatrixWorld( true ); mesh.skeleton.update();
-			for ( let i = 0; i < N; i += 23 ) { mesh.getVertexPosition( i, v ).applyMatrix4( mesh.matrixWorld ); far[ name ] = Math.max( far[ name ] ?? 0, v.length() ); }
+			body.updateMatrixWorld( true );
+			for ( const mesh of m.meshes ) for ( let i = 0, P = mesh.geometry.attributes.position; i < P.count; i += 97 ) { ( mesh.isSkinnedMesh ? mesh.getVertexPosition( i, v ) : v.fromBufferAttribute( P, i ) ).applyMatrix4( mesh.matrixWorld ); assert.ok( v.length() < 9, name ); far[ name ] = Math.max( far[ name ] ?? 0, v.length() ); }
 			if ( t > 0.4 && ! act || act && t < 0.2 ) assert.equal( moves.now, name );
 
 		}
@@ -51,9 +54,19 @@ for ( const [ id, who ] of Object.entries( CHARACTERS ) ) test( `${ id }: the mo
 
 } );
 
+test( 'looks: each character keeps its own colours, and what others send is checked', () => {
+
+	const kept = { dyes: { monkey: { fur: PAINTS[ 3 ], fur2: 'url(x)' }, ghost: { fur: PAINTS[ 1 ] } }, trim: PAINTS[ 2 ] }, me = { color: PAINTS[ 0 ], character: 'monkey', ...readLooks( ( k ) => kept[ k ] ) };
+	assert.deepEqual( lookOf( me ), { color: PAINTS[ 0 ], trim: PAINTS[ 2 ], fur: PAINTS[ 3 ], fur2: null, fur3: null, character: 'monkey' } );
+	me.character = 'snailcat'; assert.equal( lookOf( me ).fur, null ); assert.deepEqual( heardLook( JSON.parse( JSON.stringify( lookOf( me ) ) ) ), lookOf( me ) );
+	const odd = heardLook( { fur: '"><img>', fur2: 7, trim: {}, color: 3 } ); for ( const k of [ 'fur', 'fur2', 'fur3', 'trim' ] ) assert.equal( odd[ k ], null ); assert.equal( heardLook( undefined ).fur, null );
+	for ( const c of Object.values( CHARACTERS ) ) for ( const [ part, name ] of c.fur ) assert.ok( [ 'fur', 'fur2', 'fur3' ].includes( part ) && name );
+
+} );
+
 test( 'packed: meshes with Draco, pictures as KTX2', async () => {
 
-	for ( const id of [ 'ball', ...Object.keys( CHARACTERS ) ] ) {
+	for ( const id of [ 'ball' ] ) {
 
 		const b = readFileSync( file( id ) ), j = JSON.parse( b.subarray( 20, 20 + b.readUInt32LE( 12 ) ) );
 		for ( const m of j.meshes ) for ( const p of m.primitives ) assert.ok( p.extensions?.KHR_draco_mesh_compression, id );

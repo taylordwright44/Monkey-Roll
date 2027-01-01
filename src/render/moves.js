@@ -1,13 +1,31 @@
 // Which of the monkey's animations play, and how much of each: standing, walking, running, sprinting on a boost, by how fast
 // the ball rolls; feet going faster still in the air; cheering; and once through: a jump, a super jump, a knock.
 //   const m = createMoves( body, clips );  m.play( ACT.jump );  m.update( { speed, ground, boost, cheer }, dt )
-import { AnimationMixer, LoopOnce } from 'three';
+import { AnimationClip, AnimationMixer, LoopOnce, QuaternionKeyframeTrack, VectorKeyframeTrack } from 'three';
 
 export const ACT = { jump: 1, super: 2, hit: 3 };
 // (from here in, s, and this much faster than made: the ball leaves the floor at once, so the crouch before is left out, and
 // they land together: 0.7 s for a jump, 1.2 s for a super jump)
 const ONCE = { [ ACT.jump ]: [ 'Jump', 0.4, 1.1 ], [ ACT.super ]: [ 'Super_Jump', 0.9, 1.15 ], [ ACT.hit ]: [ 'Collision_Hit', 0, 1.6 ] };
 const ease = ( a, b, v ) => { const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
+
+/** the clips of someone in clips.js: a row of whole numbers for each bone that moves ( q: turned, its w left out; p: moved; s: stretched, both from how it rests ) */
+export function clipsOf( { bones, clips } ) {
+
+	return Object.entries( clips ).map( ( [ name, { long, n, tracks, d } ] ) => {
+
+		const raw = atob( d ), v = new Int16Array( raw.length / 2 ), times = Float32Array.from( { length: n }, ( _, i ) => i / ( n - 1 ) * long ); for ( let i = 0; i < v.length; i ++ ) v[ i ] = raw.charCodeAt( i * 2 ) | raw.charCodeAt( i * 2 + 1 ) << 8;
+		return new AnimationClip( name, long, tracks.split( ' ' ).map( ( t, k ) => {
+
+			const [ bone, , at ] = bones[ + t.slice( 1 ) ], row = v.subarray( k * n * 3, ( k + 1 ) * n * 3 ), turned = t[ 0 ] === 'q', out = new Float32Array( n * ( turned ? 4 : 3 ) );
+			for ( let i = 0; i < n; i ++ ) { const [ x, y, z ] = [ 0, 1, 2 ].map( ( e ) => row[ i * 3 + e ] / 32767 ); if ( turned ) out.set( [ x, y, z, Math.sqrt( Math.max( 0, 1 - x * x - y * y - z * z ) ) ], i * 4 ); else out.set( t[ 0 ] === 'p' ? [ at[ 0 ] + x, at[ 1 ] + y, at[ 2 ] + z ] : [ 1 + x, 1 + y, 1 + z ], i * 3 ); }
+			return turned ? new QuaternionKeyframeTrack( `${ bone }.quaternion`, times, out ) : new VectorKeyframeTrack( `${ bone }.${ t[ 0 ] === 'p' ? 'position' : 'scale' }`, times, out );
+
+		} ) );
+
+	} );
+
+}
 
 export function createMoves( body, clips, other = {} ) { // (other: { Jump: [ from, faster ] }, where not as above)
 

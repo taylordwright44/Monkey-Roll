@@ -6,7 +6,7 @@ import { song } from './render/themes.js';
 import { createEngine } from './render/engine.js';
 import { loadModels } from './render/avatar.js';
 import { createGame } from './game/game.js';
-import { COLORS, ownColor } from './game/colors.js';
+import { COLORS, hex, ownColor } from './game/colors.js';
 import { createInput } from './game/input.js';
 import { createAwake } from './ui/awake.js';
 import { USUAL } from './game/tilt.js';
@@ -23,14 +23,15 @@ import { GAME_NAME, saved, save } from './game/name.js';
 import { unlock, setVolume } from './game/audio.js';
 import { createMusic, MUSIC } from './game/music.js';
 import { known } from './game/characters.js';
+import { lookOf, readLooks } from './game/looks.js';
 import { U } from './render/shade.js';
 
 const q = new URLSearchParams( location.search ), load = document.querySelector( '#load' );
 document.title = GAME_NAME;
-const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ), color: saved( 'color' ) ?? COLORS[ Math.floor( Math.random() * COLORS.length ) ] };
+const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ), color: saved( 'color' ) ?? COLORS[ Math.floor( Math.random() * COLORS.length ) ], ...readLooks( saved ) };
 if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ 0 ];
 let controls = null, using = null, since = 0; // (what they play with: told to the others once it's been that for a second)
-const look = () => ( { color: me.color, character: me.character, controls } );
+const look = () => ( { ...lookOf( me ), controls } );
 const myName = () => ( me.name || 'Monkey' ).slice( 0, 18 );
 // (what a ban goes by: made up here, says nothing about anyone)
 let tag = saved( 'tag' );
@@ -124,6 +125,7 @@ try {
 		pub() { const v = ! online.config.public; online.setConfig( { public: v, voice: v ? false : saved( 'voice', true ) } ); advertise(); ui.say( '', v ? 'Anyone can find this game now. Voice chat is off: the switch turns it on' : 'Only those with the code can join now' ); },
 		room( v ) { save( 'room', v.trim().slice( 0, 24 ) ); advertise(); },
 		color( c ) { me.color = c; save( 'color', c ); online?.setLook( look() ); ui.redraw(); },
+		dye( v ) { const [ part, c ] = v.split( ',' ); if ( part === 'trim' ) save( 'trim', me.trim = hex( c ) ); else { me.dyes[ me.character ][ part ] = hex( c ); save( 'dyes', me.dyes ); } online?.setLook( look() ); ui.redraw(); },
 		character( c ) { me.character = known( c ); save( 'character', me.character ); online?.setLook( look() ); ui.redraw(); },
 		async copy( _, b ) { const url = `${ location.origin }${ location.pathname }?join=${ online.code }`; try { await navigator.clipboard.writeText( url ); b.textContent = 'Copied'; } catch { prompt( 'Invite link:', url ); } },
 		kick( id ) { online?.kick( id ); },

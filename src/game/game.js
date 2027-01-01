@@ -33,8 +33,8 @@ const OUT = 1.2, GHOST = 1.6; // s: falling, before being put back; then not to 
 export function createGame( { engine, models, input, me } ) {
 
 	const { scene, camera } = engine, land = createLand( scene ), view = createStageView( scene ), fx = createFx( scene ), trail = createTrail( scene, models.ball, SCALE ), rush = engine.speedFx, mineView = createMineView( scene ), ghosts = createGhostView( scene ), wind = createWindView( scene ), twisters = createTornadoView( scene ), candles = createCandleView( scene ), spores = createSporeView( scene ), past = createRush( scene ), burst = new Map(), trains = createTrainView( scene ), rung = new Map();
-	const mine = createAvatar( models, scene, me.character ), avatars = new Map();
-	let net = null, title = true;
+	const mine = createAvatar( models, scene, me.character ), avatars = new Map(), dressed = ( a, { trim }, { fur, fur2, fur3 } ) => { a.trim = trim; a.fur = fur; a.fur2 = fur2; a.fur3 = fur3; };
+	let net = null, title = true, dressing = false; // (dressing: choosing colours, so they look this way)
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me ? true : !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
 	const myId = () => net?.session.me ?? 'me';
 	const M = createMatch( { roster: members, stage: ( c, i ) => getStage( c, i ), stages: ( c ) => COURSES[ c ]?.stages.length ?? 0, courses: COURSES.length } );
@@ -219,8 +219,8 @@ export function createGame( { engine, models, input, me } ) {
 
 		// ---- everyone drawn
 		const [ sx, , sz ] = toFrame( b, [ b.vx, b.vy, b.vz ] ), speed = Math.hypot( sx, sz ), cheer = st === 'in' || title;
-		mine.visible = st !== 'dead'; mine.color = me.color; mine.character = me.character; mine.alpha = ghost ? 0.45 + 0.25 * Math.sin( now / 60 ) : cam.clear < 0.4 && ! title ? 0.35 : 1;
-		mine.update( { frame: b.frame, up: b.ride ? b.up : null, x, y, z, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground || b.loop || ! free || b.air < 0.12, boost: power.on > 0, cheer: cheer && ( ! title || Math.sin( now / 2600 ) > 0.55 ), face: title || st === 'in' ? Math.atan2( camera.position.x - x, camera.position.z - z ) : face }, dt );
+		mine.visible = st !== 'dead'; mine.color = me.color; mine.character = me.character; dressed( mine, me, me.dyes[ me.character ] ); mine.alpha = ghost ? 0.45 + 0.25 * Math.sin( now / 60 ) : cam.clear < 0.4 && ! title ? 0.35 : 1;
+		mine.update( { frame: b.frame, up: b.ride ? b.up : null, x, y, z, vx: b.vx, vy: b.vy, vz: b.vz, ground: b.ground || b.loop || ! free || b.air < 0.12, boost: power.on > 0, cheer: cheer && ( ! title || Math.sin( now / 2600 ) > 0.55 ), face: title || dressing || st === 'in' ? Math.atan2( camera.position.x - x, camera.position.z - z ) : face }, dt );
 		if ( ! title && st === 'roll' ) trail.at( 'me', x, y, z, { speed: Math.hypot( speed, b.loop || b.ride ? b.vy : 0 ), boost: power.on > 0, color: me.color, turn: mine.turn } );
 		if ( speed > 0.7 ) face = mine.yaw;
 		sound.rolling( Math.hypot( speed, b.loop || b.ride ? b.vy : 0 ), ( b.ground || b.loop ) && st === 'roll' && free && ! title );
@@ -235,7 +235,7 @@ export function createGame( { engine, models, input, me } ) {
 				a.character = o.character;
 				a.visible = !! o.shown && o.st.n === S.n && o.st.s !== 4;
 				if ( ! a.visible ) continue;
-				a.color = /^#[0-9a-f]{6}$/i.test( o.color ?? '' ) ? o.color : '#cccccc';
+				a.color = /^#[0-9a-f]{6}$/i.test( o.color ?? '' ) ? o.color : '#cccccc'; dressed( a, o, o );
 				const near = Math.hypot( o.shown.x - camera.position.x, o.shown.y - camera.position.y, o.shown.z - camera.position.z );
 				a.alpha = o.away || o.st.s === 1 || near < 2.2 ? 0.4 : 1;
 				if ( a.deed !== o.st.a ) { if ( a.deed !== undefined ) a.play( o.st.a & 3 ); a.deed = o.st.a; }
@@ -343,6 +343,7 @@ export function createGame( { engine, models, input, me } ) {
 		get myId() { return myId(); },
 		get net() { return net; },
 		get title() { return title; },
+		set dressing( v ) { dressing = v; },
 		play( link = null ) { net = link; title = false; at = ''; wasPhase = ''; if ( ! net ) M.start( null ); },
 		stopped() { M.stop(); title = true; at = ''; for ( const a of avatars.values() ) a.dispose(); avatars.clear(); net = null; },
 		direct( from, d ) {

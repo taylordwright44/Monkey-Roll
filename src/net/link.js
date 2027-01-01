@@ -4,6 +4,8 @@
 //   net.frame( now, dt, clock, pose )   sends and receives; the others' balls moved to where they'd be by now
 //   net.act( a )                        a request to whoever runs the match
 
+import { heardLook } from '../game/looks.js';
+
 // (the match as it stands, when nothing's changed: what changes is sent at once)
 const SNAP_MS = 500, POSE_MS = 33;
 
@@ -18,12 +20,12 @@ export function link( session, M ) {
 	session.on( 'action', ( from, a ) => M.act( from, a, { ownerId: session.ownerId } ) );
 	const roster = ( members ) => {
 
-		for ( const m of members ) if ( m.id !== session.me ) { const o = others.get( m.id ) ?? { id: m.id, st: null, shown: null }; Object.assign( o, { name: String( m.name ).slice( 0, 24 ), color: m.look?.color, character: m.look?.character, controls: m.look?.controls, order: m.order } ); others.set( m.id, o ); }
+		for ( const m of members ) if ( m.id !== session.me ) { const o = others.get( m.id ) ?? { id: m.id, st: null, shown: null }; Object.assign( o, { name: String( m.name ).slice( 0, 24 ), ...heardLook( m.look ), controls: m.look?.controls, order: m.order } ); others.set( m.id, o ); }
 		for ( const id of [ ...others.keys() ] ) if ( ! members.some( ( m ) => m.id === id ) ) others.delete( id );
 
 	};
 	session.on( 'roster', roster ); roster( session.members );
-	session.on( 'look', ( id, look ) => { const o = others.get( id ); if ( o ) { o.color = look?.color; o.character = look?.character; o.controls = look?.controls; } } );
+	session.on( 'look', ( id, look ) => { const o = others.get( id ); if ( o ) Object.assign( o, heardLook( look ), { controls: look?.controls } ); } );
 	session.on( 'pose', ( id, p ) => {
 
 		const o = others.get( id );
